@@ -1,4 +1,6 @@
-from django.core.management.base import BaseCommand
+import os
+from datetime import date
+from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
 from django.contrib.auth.models import Group
 from apps.authentication.models import User
@@ -7,13 +9,19 @@ from apps.sacramentos.models import (
     CapillaModel,
     PersonaModel
 )
-from datetime import date
 
 class Command(BaseCommand):
     help = 'Poblar la base de datos con parroquias, capillas y usuarios para cada rol.'
 
     def handle(self, *args, **options):
         self.stdout.write(self.style.SUCCESS('--- INICIANDO POBLADO DE DATOS ---'))
+
+        seed_password = os.getenv('SEED_DEFAULT_PASSWORD')
+        if not seed_password:
+            raise CommandError(
+                "La variable de entorno 'SEED_DEFAULT_PASSWORD' no está configurada. "
+                "Defina SEED_DEFAULT_PASSWORD en su archivo .env para poblar los usuarios de forma segura."
+            )
 
         # Llamar al comando seed_roles para asegurar que existan los roles y permisos
         self.stdout.write(self.style.WARNING('Llamando a seed_roles...'))
@@ -83,7 +91,7 @@ class Command(BaseCommand):
                 'rol': 'SUPERADMIN',
                 'username': 'SuperAdmin',
                 'email': 'suad@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'SUPERADMIN',
                 'apellido_paterno': 'SISTEMA',
                 'apellido_materno': '',
@@ -95,7 +103,7 @@ class Command(BaseCommand):
                 'rol': 'ADMINISTRADOR',
                 'username': 'Administrador',
                 'email': 'admin@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'ADMIN',
                 'apellido_paterno': 'GENERAL',
                 'apellido_materno': '',
@@ -107,7 +115,7 @@ class Command(BaseCommand):
                 'rol': 'PARROCO',
                 'username': 'Parroco',
                 'email': 'parroco@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'PARROCO',
                 'apellido_paterno': 'TITULAR',
                 'apellido_materno': '',
@@ -119,7 +127,7 @@ class Command(BaseCommand):
                 'rol': 'RECTOR',
                 'username': 'Rector',
                 'email': 'rector@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'RECTOR',
                 'apellido_paterno': 'CAPILLA',
                 'apellido_materno': '',
@@ -131,7 +139,7 @@ class Command(BaseCommand):
                 'rol': 'SACERDOTE',
                 'username': 'Sacerdote',
                 'email': 'sacerdote@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'PADRE',
                 'apellido_paterno': 'CELEBRANTE',
                 'apellido_materno': '',
@@ -143,7 +151,7 @@ class Command(BaseCommand):
                 'rol': 'SECRETARIO',
                 'username': 'Secretario',
                 'email': 'secretario@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'SECRETARIO',
                 'apellido_paterno': 'PARROQUIAL',
                 'apellido_materno': '',
@@ -155,7 +163,7 @@ class Command(BaseCommand):
                 'rol': 'SECRETARIO',
                 'username': 'monicabuscador',
                 'email': 'monicabuscador@gmail.com',
-                'password': 'moni12SJ',
+                'password': seed_password,
                 'nombres': 'MONICA',
                 'apellido_paterno': 'ARCE',
                 'apellido_materno': 'ROJAS',
@@ -167,7 +175,7 @@ class Command(BaseCommand):
                 'rol': 'FELIGRES',
                 'username': 'Feligres',
                 'email': 'feligres@gmail.com',
-                'password': '12345678',
+                'password': seed_password,
                 'nombres': 'FELIGRES',
                 'apellido_paterno': 'COMUN',
                 'apellido_materno': '',

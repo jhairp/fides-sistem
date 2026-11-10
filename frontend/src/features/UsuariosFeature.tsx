@@ -13,8 +13,6 @@ import { apiService } from '../services/api';
 
 const ROLES = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'];
 
-const DEFAULT_PASSWORD = '12345678';
-
 const inputClass = 'w-full p-2 rounded-xl bg-blue-50/50 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-slate-900 dark:text-slate-100';
 const labelClass = 'text-[10px] text-slate-500 block mb-1 uppercase tracking-wider font-bold';
 
@@ -49,7 +47,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
   // Campos del usuario
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState(DEFAULT_PASSWORD);
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState(availableRoles[0] || 'SECRETARIO');
   const [selectedCapillas, setSelectedCapillas] = useState<string[]>([]);
 
@@ -95,7 +93,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
   const resetForm = () => {
     setUsername('');
     setEmail('');
-    setPassword(DEFAULT_PASSWORD);
+    setPassword('');
     setRole(availableRoles[0] || 'SECRETARIO');
     setSelectedCapillas([]);
     setNombres('');
@@ -382,7 +380,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className={labelClass}>Contraseña {isEditing ? '(dejar vacío para no cambiar)' : '*'}</label>
-                <input type="password" required={!isEditing} value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} placeholder={isEditing ? '••••••••' : DEFAULT_PASSWORD} />
+                <input type="password" required={!isEditing} value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} placeholder={isEditing ? '••••••••' : 'Ingrese contraseña'} />
               </div>
               <div>
                 <label className={labelClass}>Rol en el Sistema</label>

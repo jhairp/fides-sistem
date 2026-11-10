@@ -8,18 +8,18 @@ Plataforma web centralizada desarrollada para la **Parroquia Santísima Trinidad
 
 ## 👥 Usuarios de Prueba y Credenciales de Acceso
 
-Al ejecutar la carga inicial de datos (`python backend/manage.py seed_data` o `reset_db`), el sistema puebla automáticamente las capillas base y los usuarios correspondientes a cada rol eclesiástico:
+Al ejecutar la carga inicial de datos (`python backend/manage.py seed_data` o `reset_db`), el sistema puebla automáticamente las capillas base y los usuarios correspondientes a cada rol eclesiástico. La contraseña de estos usuarios se configura mediante la variable de entorno `SEED_DEFAULT_PASSWORD`:
 
-| Usuario (`username`) | Correo Electrónico | Contraseña | Rol / Grupo | Nombre y Asignación |
+| Usuario (`username`) | Correo Electrónico | Contraseña Inicial | Rol / Grupo | Nombre y Asignación |
 | :--- | :--- | :--- | :--- | :--- |
-| **`SuperAdmin`** | `suad@gmail.com` | `12345678` | `SUPERADMIN` | SUPERADMIN SISTEMA (Modo Dios / Total) |
-| **`Administrador`** | `admin@gmail.com` | `12345678` | `ADMINISTRADOR` | ADMIN GENERAL (Gestión global) |
-| **`Parroco`** | `parroco@gmail.com` | `12345678` | `PARROCO` | PARROCO TITULAR (Santísima Trinidad) |
-| **`Rector`** | `rector@gmail.com` | `12345678` | `RECTOR` | RECTOR CAPILLA (Santa Mónica) |
-| **`Sacerdote`** | `sacerdote@gmail.com` | `12345678` | `SACERDOTE` | PADRE CELEBRANTE (Santísima Trinidad) |
-| **`Secretario`** | `secretario@gmail.com` | `12345678` | `SECRETARIO` | SECRETARIO PARROQUIAL (Santísima Trinidad) |
-| **`monicabuscador`** | `monicabuscador@gmail.com` | `moni12SJ` | `SECRETARIO` | MONICA ARCE ROJAS (Santísima Trinidad) |
-| **`Feligres`** | `feligres@gmail.com` | `12345678` | `FELIGRES` | FELIGRES COMUN (Santa Mónica) |
+| **`SuperAdmin`** | `suad@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `SUPERADMIN` | SUPERADMIN SISTEMA (Modo Dios / Total) |
+| **`Administrador`** | `admin@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `ADMINISTRADOR` | ADMIN GENERAL (Gestión global) |
+| **`Parroco`** | `parroco@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `PARROCO` | PARROCO TITULAR (Santísima Trinidad) |
+| **`Rector`** | `rector@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `RECTOR` | RECTOR CAPILLA (Santa Mónica) |
+| **`Sacerdote`** | `sacerdote@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `SACERDOTE` | PADRE CELEBRANTE (Santísima Trinidad) |
+| **`Secretario`** | `secretario@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `SECRETARIO` | SECRETARIO PARROQUIAL (Santísima Trinidad) |
+| **`monicabuscador`** | `monicabuscador@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `SECRETARIO` | MONICA ARCE ROJAS (Santísima Trinidad) |
+| **`Feligres`** | `feligres@gmail.com` | *Definida en .env (`SEED_DEFAULT_PASSWORD`)* | `FELIGRES` | FELIGRES COMUN (Santa Mónica) |
 
 ---
 
