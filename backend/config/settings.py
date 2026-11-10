@@ -12,9 +12,10 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
-# Cargar variables de entorno locales desde .env si existe
-load_dotenv(BASE_DIR / '.env')
-load_dotenv(BASE_DIR.parent / '.env')
+# Cargar variables de entorno locales desde .env si existe (salvo que se desactive explícitamente en pruebas)
+if not os.getenv('SKIP_DOTENV'):
+    load_dotenv(BASE_DIR / '.env')
+    load_dotenv(BASE_DIR.parent / '.env')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Por defecto True para desarrollo local cómodo; en producción debe ser explícitamente False
