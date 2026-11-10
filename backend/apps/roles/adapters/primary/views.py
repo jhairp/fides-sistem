@@ -1,12 +1,15 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from django.contrib.auth.models import Permission
 from .serializers import RolSerializer, PermissionSerializer
 from ..secondary.repositories import DjangoRolRepository
 from ...application.use_cases import ListarRolesUseCase, ObtenerRolUseCase, CrearRolUseCase, ActualizarRolUseCase
 
 class RolViewSet(viewsets.ViewSet):
+    permission_classes = [IsAuthenticated]
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.repository = DjangoRolRepository()

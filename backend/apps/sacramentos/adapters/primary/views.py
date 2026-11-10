@@ -1,5 +1,5 @@
 from rest_framework import viewsets, filters
-from rest_framework.permissions import IsAuthenticatedOrReadOnly, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
@@ -30,14 +30,14 @@ from .serializers import (
 class ParroquiaViewSet(viewsets.ModelViewSet):
     queryset = ParroquiaModel.objects.all().order_by('nombre')
     serializer_class = ParroquiaSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre', 'diocesis']
 
 
 class CapillaViewSet(viewsets.ModelViewSet):
     serializer_class = CapillaSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre', 'ciudad']
 
@@ -74,7 +74,7 @@ class CapillaViewSet(viewsets.ModelViewSet):
 class PersonaViewSet(viewsets.ModelViewSet):
     queryset = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
     serializer_class = PersonaSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombres', 'apellido_paterno', 'apellido_materno', 'ci']
 
@@ -82,7 +82,7 @@ class PersonaViewSet(viewsets.ModelViewSet):
 class LibroSacramentalViewSet(viewsets.ModelViewSet):
     queryset = LibroSacramentalModel.objects.all().order_by('tipo_sacramento', 'numero_libro', 'id')
     serializer_class = LibroSacramentalSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_libro', 'tipo_sacramento']
 
@@ -90,7 +90,7 @@ class LibroSacramentalViewSet(viewsets.ModelViewSet):
 class PartidaBaseViewSet(viewsets.ModelViewSet):
     queryset = PartidaBaseModel.objects.all().order_by('fecha_sacramento', 'numero_folio', 'numero_partida', 'id')
     serializer_class = PartidaBaseSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_folio', 'numero_partida']
 
@@ -98,19 +98,19 @@ class PartidaBaseViewSet(viewsets.ModelViewSet):
 class PartidaBautismoViewSet(viewsets.ModelViewSet):
     queryset = PartidaBautismoModel.objects.all().order_by('partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
     serializer_class = PartidaBautismoSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
 
 
 class PartidaMatrimonioViewSet(viewsets.ModelViewSet):
     queryset = PartidaMatrimonioModel.objects.all().order_by('partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
     serializer_class = PartidaMatrimonioSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
 
 
 class NotaMarginalViewSet(viewsets.ModelViewSet):
     queryset = NotaMarginalModel.objects.all().order_by('fecha_decreto', 'id')
     serializer_class = NotaMarginalSerializer
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
 
 
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
@@ -142,7 +142,7 @@ class SacramentoPagination(PageNumberPagination):
 
 
 class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [IsAuthenticatedOrReadOnly]
+    permission_classes = [IsAuthenticated]
     pagination_class = SacramentoPagination
 
     def get_serializer_class(self):
