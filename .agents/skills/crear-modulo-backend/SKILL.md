@@ -1,43 +1,91 @@
 ---
 name: crear-modulo-backend
-description: Scaffolding completo para crear un nuevo módulo de backend en Django usando Arquitectura Hexagonal y los estándares de base de datos de FidesSystem.
+description: Scaffolding guiado para crear un nuevo módulo en el backend de FidesSystem, evaluando previamente si requiere Arquitectura Hexagonal o DRF Clásico e incorporando suite de pruebas.
 ---
 
 # Procedimiento: Crear Nuevo Módulo Backend (FidesSystem)
 
-Cuando el usuario solicite crear un nuevo módulo en el backend (ej. "Crea el backend para Libros Sacramentales"), sigue estrictamente estos pasos:
+Aplica cuando el desarrollador solicite crear una nueva funcionalidad o módulo en el backend de Django (ej. "Crea el backend para Misas e Intenciones" o "Crea el módulo para Catálogo de Parroquias").
 
-## Paso 1: Adaptadores Secundarios (Base de Datos)
-1. Modifica o crea el archivo `models.py` correspondiente.
-2. Sigue las reglas de `database-rules.md`:
-   - El modelo debe terminar en `Model`.
-   - Define `db_table` en minúsculas y snake_case.
-   - Usa `UUIDField` como clave primaria.
-   - Si tiene ForeignKeys, usa `models.PROTECT` o `models.SET_NULL` (NUNCA CASCADE).
-   - Hereda de la clase base de auditoría si existe, o añade `created_at` y `updated_at`.
+Sigue estrictamente estos pasos:
 
-## Paso 2: Dominio (Domain)
-1. Crea/edita el archivo `domain/entities.py`.
-2. Escribe una `@dataclass` pura de Python que represente la entidad.
-3. ¡Cero dependencias de Django aquí!
+---
 
-## Paso 3: Puertos (Ports)
-1. Crea/edita el archivo `ports/repositories.py`.
-2. Define una clase abstracta (`abc.ABC`) con los métodos requeridos (ej. `guardar`, `obtener_por_id`).
+## Paso 0: Clasificación Arquitectónica (Preguntar al Desarrollador)
 
-## Paso 4: Casos de Uso (Application)
-1. Crea/edita el archivo `application/use_cases.py`.
-2. Crea la clase del caso de uso.
-3. Inyecta el puerto del repositorio en el `__init__`.
-4. La función principal debe recibir y devolver DTOs/Dataclasses, no modelos de Django.
+Antes de crear ningún archivo, evalúa el módulo contra `backend-architecture.md`:
 
-## Paso 5: Adaptadores Primarios (Controladores API)
-1. Crea el Serializador (`adapters/primary/serializers.py`).
-2. Crea la Vista/ViewSet (`adapters/primary/views.py`).
-3. En la vista, atrapa las excepciones de dominio y devuélvelas como HTTP 400.
-4. Conecta la vista en `urls.py`.
+1. **¿Contiene reglas canónicas de la Iglesia, cálculos o emisión de certificados oficiales?**
+   - **SÍ:** Corresponde a **Arquitectura Hexagonal** (ej. bautizos, matrimonios, notas marginales, misas, contabilidad).
+2. **¿Es un catálogo directo o CRUD administrativo simple sin lógica de negocio?**
+   - **SÍ:** Corresponde a **DRF Clásico** (ej. capillas, libros, diócesis).
+3. **Regla Obligatoria:** Ante la duda, presenta la clasificación al desarrollador y **espera su confirmación** antes de iniciar el scaffolding.
 
-## Paso 6: Verificación y Migraciones (CRÍTICO)
-1. **Registrar App:** Si creaste una nueva App de Django, asegúrate de registrarla en `INSTALLED_APPS` en `config/settings.py` y de conectar sus URLs en `config/urls.py`.
-2. **Ejecutar Migraciones:** SIEMPRE que crees un modelo que mapee a una tabla nueva, DEBES ejecutar obligatoriamente `python manage.py makemigrations [app]` y `python manage.py migrate [app]` usando el entorno virtual (`venv/Scripts/python.exe` o `venv/bin/python`). Nunca asumas que las tablas ya existen aunque estén en el esquema SQL, ya que el esquema V2 puede no haberse aplicado por completo.
-3. Verifica que el código cumpla con la regla de Cero Bajas Físicas (Soft Delete). Si todo está bien, notifica al usuario que el módulo backend está listo.
+---
+
+## Opción A: Flujo para Módulo Hexagonal
+
+Sigue este orden estricto de capas:
+
+### 1. Dominio (`apps/<modulo>/domain/`)
+- Crea `entities.py` con `@dataclass` puras de Python.
+- Crea `exceptions.py` con excepciones de negocio personalizadas.
+- **Regla:** CERO dependencias de Django o DRF en esta capa.
+
+### 2. Puertos (`apps/<modulo>/ports/`)
+- Crea `repositories.py` con clases abstractas (`abc.ABC`) que definan los métodos de persistencia requeridos.
+
+### 3. Casos de Uso (`apps/<modulo>/application/`)
+- Crea `use_cases.py` orquestando las reglas de negocio.
+- Inyecta el puerto del repositorio en el constructor `__init__`.
+- Recibe y retorna DTOs o primitivas, nunca instancias del ORM ni `request`.
+
+### 4. Adaptadores Secundarios / Persistencia (`apps/<modulo>/adapters/secondary/`)
+- Crea `models.py` siguiendo `database-rules.md`:
+  - Sufijo `*Model`, `db_table` en minúsculas/plural/snake_case.
+  - Clave primaria `UUIDField`.
+  - Integridad referencial con `PROTECT` o `RESTRICT` (prohibido `CASCADE`).
+  - Hereda de `BaseModel` si aplica.
+- Crea `repositories.py` implementando el puerto mediante el ORM de Django.
+- En la raíz de la app (`apps/<modulo>/models.py`), reexporta los modelos para Django.
+
+### 5. Adaptadores Primarios / API (`apps/<modulo>/adapters/primary/`)
+- Crea `serializers.py` para validación de entrada/salida.
+- Crea `views.py` conectando la vista con el caso de uso mediante una fábrica simple fuera de la vista.
+- Atrapa excepciones de dominio y tradúcelas a códigos HTTP adecuados (400, 404, 409).
+- Exige `permission_classes = [IsAuthenticated]`.
+- Bloquea el borrado físico en `destroy()` convirtiéndolo en baja lógica o retornando HTTP 405.
+
+---
+
+## Opción B: Flujo para Módulo DRF Clásico (CRUD Simple)
+
+### 1. Modelo ORM (`apps/<modulo>/adapters/secondary/models.py`)
+- Define el modelo con `UUIDField`, `db_table` explícito y campos de estado oficiales (`'ACTIVA'`, `'INACTIVA'`, etc. según `database-rules.md`).
+- Reexporta en `apps/<modulo>/models.py`.
+
+### 2. Serializador (`apps/<modulo>/serializers.py`)
+- Crea `ModelSerializer` de DRF validando campos en `snake_case`.
+
+### 3. Vista (`apps/<modulo>/views.py`)
+- Hereda de `viewsets.ModelViewSet`.
+- Define `permission_classes = [IsAuthenticated]`.
+- **Sobrescribe obligatoriamente `destroy()`** para ejecutar baja lógica sobre el campo de estado o devolver HTTP 405 si el modelo no tiene estado. Prohibido permitir borrado físico.
+
+---
+
+## Paso Final Común: URLs, Migraciones y Pruebas Mínimas
+
+1. **Registrar y Enrutar:**
+   - Registra la app en `INSTALLED_APPS` en `config/settings.py` si es nueva.
+   - Conecta las rutas en `urls.py` de la app y enlázala en `config/urls.py`.
+2. **Migraciones:**
+   - Ejecuta `python backend/manage.py makemigrations <modulo>` y `python backend/manage.py migrate <modulo>`.
+3. **Suite de Pruebas Automatizadas (Obligatoria):**
+   - Crea `apps/<modulo>/tests/test_<modulo>.py` con las 4 pruebas mínimas requeridas por `api-and-testing.md`:
+     1. Solicitud anónima = 401.
+     2. Rol no autorizado = 403.
+     3. Petición DELETE = baja lógica o 405 (sin SQL DELETE).
+     4. Datos inválidos/duplicados = 400.
+4. **Verificación:**
+   - Ejecuta `python backend/manage.py check` y `python backend/manage.py test apps.<modulo>`.

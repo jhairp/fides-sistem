@@ -1,63 +1,106 @@
 ---
-name: FidesSystem UI Components Guideline
-description: Standards and guidelines for using common React UI components (Table actions, Status toggles) across all modules to prevent code redundancy.
+name: Frontend UI Components Guideline
+description: Guía de uso obligatorio para componentes visuales comunes de React en FidesSystem (tablas, botones de acción, filtros y modales estandarizados).
 trigger: always_on
 ---
 
-# FidesSystem Frontend Component Guidelines
+# Guía de Componentes UI Comunes (FidesSystem)
 
-When modifying or creating new features/tables in the React frontend of `FidesSystem`, **always** use the existing generic UI components located in `frontend/src/components/common/` instead of hardcoding HTML buttons or repetitive Tailwind classes.
+Aplica al crear o modificar vistas con tablas, formularios y filtros en React (`frontend/src/`). Cubre el uso obligatorio de los componentes compartidos de `frontend/src/components/common/`.
 
-## Available Common Components
+---
 
-### 1. Table Buttons (`frontend/src/components/common/TableButtons.tsx`)
+## 1. Obligatoriedad de Componentes Genéricos
 
-Used primarily in the `render` functions of table columns.
+Al construir o modificar pantallas en el frontend de FidesSystem, está **PROHIBIDO** maquetar tablas HTML manuales, botones con clases Tailwind repetidas o barras de búsqueda ad-hoc. Siempre debes reutilizar los componentes estandarizados de `frontend/src/components/common/`.
 
-- **`StatusToggleButton`**: For boolean active/inactive state changes.
-  ```tsx
-  import { StatusToggleButton } from '../components/common/TableButtons';
-  // Usage:
-  <StatusToggleButton 
-    isActive={item.estado === 'ACTIVO'} 
-    onToggle={() => toggleStatus(item.id)} 
-    activeText="ACTIVO"      // Optional (Default: ACTIVO)
-    inactiveText="INACTIVO"  // Optional (Default: INACTIVO)
-  />
-  ```
+---
 
-- **`EditButton`**: A standardized square, yellow edit button with a pencil icon that matches the project's aesthetics.
-  ```tsx
-  import { EditButton } from '../components/common/TableButtons';
-  // Usage:
-  <EditButton onClick={() => handleEdit(item)} title="Editar Registro" />
-  ```
+## 2. Componentes Comunes Disponibles
 
-### 2. Search and Advanced Filters (`frontend/src/components/common/FeatureSearchFilters.tsx`)
+### A. Cabecera Estándar (`FeatureHeader.tsx`)
+Renderiza el título de la página, descripción y el botón de acción principal ("Nuevo Registro"):
+```tsx
+import { FeatureHeader } from '../components/common/FeatureHeader';
 
-Always use this component for table filtering instead of building a new search bar. It supports both a text search and an array of dropdown selects.
+<FeatureHeader
+  title="Gestión de Bautismos"
+  description="Registro canónico y emisión de partidas sacramentales"
+  onAdd={() => setShowCreateModal(true)}
+  addLabel="REGISTRAR BAUTISMO"
+/>
+```
 
-- **`FeatureSearchFilters`**:
-  ```tsx
-  import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
-  // Usage:
-  <FeatureSearchFilters
-    searchTerm={searchTerm}
-    onSearchTermChange={setSearchTerm}
-    placeholder="BUSCAR..."
-    selectFilters={[
-      {
-        value: filterStatus,
-        onChange: setFilterStatus,
-        placeholder: 'TODOS LOS ESTADOS',
-        options: [{ label: 'ACTIVOS', value: 'ACTIVO' }, { label: 'INACTIVOS', value: 'INACTIVO' }]
-      }
-    ]}
-  />
-  ```
+### B. Barra de Búsqueda y Filtros (`FeatureSearchFilters.tsx`)
+Unifica el cuadro de búsqueda textual con uno o más selectores desplegables:
+```tsx
+import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
 
-## General Rules
-1. Never hardcode repetitive Tailwind styling for basic action buttons in tables. Import them from `TableButtons.tsx`.
-2. Center your "Acciones" columns. (`className: 'text-center'` and `justify-center` for the cell flexbox).
-3. If a new generic action button is created (e.g. Delete, View Details), add it to `TableButtons.tsx` and export it instead of making it unique to one file.
-4. **Search Logic:** When using `FeatureSearchFilters`, do NOT include fields in the general text search (`searchTerm`) if they already have a dedicated dropdown filter (`selectFilters`). For example, if you have a dropdown for "Role" or "Status", the text search should only check names, emails, or descriptions, not roles or statuses.
+<FeatureSearchFilters
+  searchTerm={searchTerm}
+  onSearchTermChange={setSearchTerm}
+  placeholder="BUSCAR POR NOMBRE, CI O FOLIO..."
+  selectFilters={[
+    {
+      value: filterEstado,
+      onChange: setFilterEstado,
+      placeholder: 'TODOS LOS ESTADOS',
+      options: [
+        { label: 'ACTIVAS', value: 'ACTIVA' },
+        { label: 'ANULADAS', value: 'ANULADA' }
+      ]
+    }
+  ]}
+/>
+```
+
+> [!IMPORTANT]
+> **Regla de Búsqueda Exclusiva:** Los campos que tengan un filtro selector dedicado (como "Estado", "Rol" o "Capilla") **NO deben incluirse** en la búsqueda textual de `searchTerm`. La búsqueda de texto se reserva para nombres, números de cédula, folios o descripciones.
+
+### C. Tabla de Registros (`FeatureTable.tsx`)
+Componente base para el renderizado paginado o continuo de filas con estados y acciones:
+```tsx
+import { FeatureTable } from '../components/common/FeatureTable';
+import type { TableColumn } from '../components/common/FeatureTable';
+
+<FeatureTable
+  title="Partidas Registradas"
+  data={partidas}
+  columns={columns}
+  loading={loading}
+/>
+```
+
+### D. Botones de Tabla Estandarizados (`TableButtons.tsx`)
+Ubicados en las celdas de la columna "Acciones" (la cual debe estar siempre centrada con `className: 'text-center'`):
+
+1. **`StatusToggleButton`:** Para alternar estados activos/inactivos respetando la nomenclatura del modelo:
+   ```tsx
+   import { StatusToggleButton } from '../components/common/TableButtons';
+
+   // Para modelos en femenino (Capillas, Parroquias):
+   <StatusToggleButton
+     isActive={item.estado === 'ACTIVA'}
+     onToggle={() => handleToggle(item.id)}
+     activeText="ACTIVA"
+     inactiveText="INACTIVA"
+   />
+   ```
+2. **`EditButton`:** Botón cuadrado estandarizado amarillo con ícono de lápiz:
+   ```tsx
+   import { EditButton } from '../components/common/TableButtons';
+
+   <EditButton onClick={() => handleEdit(item)} title="Editar Registro" />
+   ```
+
+---
+
+## 3. Estándar de Modales Flotantes (Formularios)
+
+Todo modal de creación o edición debe respetar exactamente la estructura visual del proyecto:
+- **Backdrop:** `fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in`
+- **Contenedor:** `relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6`
+- **Inputs:** `w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-amber-500`
+- **Botones del Pie de Modal:**
+  - Cancelar: `px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800`
+  - Guardar: `px-5 py-2 text-sm font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-md`

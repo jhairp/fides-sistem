@@ -1,39 +1,76 @@
 ---
 name: crear-modulo-frontend
-description: Scaffolding completo para crear una nueva Feature de React en el frontend de FidesSystem, conectada a la API y usando los componentes comunes de interfaz.
+description: Scaffolding guiado para crear un nuevo módulo visual en React en FidesSystem usando Clean Feature Architecture, componentes comunes y conexión real con la API.
 ---
 
 # Procedimiento: Crear Nuevo Módulo Frontend (FidesSystem)
 
-Cuando el usuario solicite crear un nuevo módulo visual en React (ej. "Crea el frontend para Capillas"), sigue estrictamente estos pasos:
+Aplica cuando el desarrollador solicite crear una nueva pantalla o módulo en el frontend de React (ej. "Crea la pantalla para Gestión de Misas" o "Crea la interfaz de Bautismos").
 
-## Paso 1: Tipos del Dominio
-1. Abre `frontend/src/domain/types.ts`.
-2. Añade las interfaces necesarias que coincidan exactamente con la respuesta del Serializer del backend.
+Sigue estrictamente estos pasos:
 
-## Paso 2: Servicio API
-1. Abre `frontend/src/services/api.ts`.
-2. Crea los métodos de Axios necesarios (GET, POST, PUT, PATCH).
-3. Asegúrate de convertir a MAYÚSCULAS los datos en el payload (excepto emails y contraseñas) antes de enviarlos si la regla lo exige.
+---
 
-## Paso 3: Interfaz Principal (Feature)
-1. Crea un nuevo archivo en `frontend/src/features/[Nombre]Feature.tsx`.
-2. Configura el estado usando `useState` y la carga inicial usando `useEffect`.
-3. Importa el hook `useActionAlert` para manejar el feedback visual.
-4. Renderiza una tabla y un botón para crear nuevos registros.
+## Paso 1: Tipos del Dominio (`frontend/src/domain/types.ts`)
+1. Define las interfaces TypeScript puras correspondientes al módulo.
+2. Asegura la coherencia con el backend:
+   - `numero_libro`, `numero_folio`, `numero_partida` deben ser `string`.
+   - Claves estrictamente en `snake_case` coincidiendo con el serializador DRF.
 
-## Paso 4: Reutilización Estricta de Componentes UI (CRÍTICO)
-1. **NO construyas tablas o headers manualmente.** Debes usar:
-   - `<FeatureHeader />` para el título principal y el botón de creación principal.
-   - `<FeatureTable />` para renderizar los datos. SIEMPRE pasa la prop `title="[Nombre] Registrados"` para que muestre el conteo total de registros.
-   - `<FeatureSearchFilters />` para la barra de búsqueda y filtros. NUNCA lo envuelvas en divs adicionales que alteren su diseño nativo.
-2. Al configurar las columnas de `FeatureTable`, usa los botones estandarizados:
-   `import { StatusToggleButton, EditButton } from '../components/common/TableButtons';`
-3. Usa `import type` (ej. `import type { TableColumn } from ...`) para importar interfaces puras y evitar errores de Vite al compilar.
+---
 
-## Paso 5: Modal de Formulario y Alertas
-1. **Modal UI:** El formulario flotante debe seguir EXACTAMENTE el layout visual del proyecto (revisa `UsuariosFeature.tsx` como molde): un backdrop `bg-slate-950/60 backdrop-blur-sm`, un contenedor principal `max-w-md bg-white dark:bg-slate-900 rounded-2xl`, botones de 'CANCELAR' y 'GUARDAR' estandarizados, y los inputs con el estilo dark/light mode `bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800`.
-2. **Alertas:** Usa `const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();` y ASEGÚRATE de montar `<ActionOverlay isVisible={isVisible} type={alertType} message={alertMessage} />` en el return del componente. Llama a `triggerAlert('creado', 'Exito')` para dispararlas.
+## Paso 2: Servicio API Desacoplado (`frontend/src/services/`)
+1. Crea o extiende un cliente de servicio por dominio (ej. `misasService.ts`, `sacramentosService.ts`), evitando sobrecargar `api.ts`.
+2. Implementa los métodos HTTP con Axios:
+   - Aplica `.toUpperCase()` a los campos de texto en el payload antes de enviarlos (salvo `email`, `password`, `username`).
+   - Maneja respuestas y propagación de errores.
 
-## Paso 6: Verificación
-Asegúrate de que NO se crearon archivos `.css` (usa solo clases de Tailwind). Notifica al usuario cuando el módulo esté renderizado.
+---
+
+## Paso 3: Estructura del Feature según Complejidad
+
+Evalúa el tamaño orientativo del componente:
+
+- **Módulo Simple (< 350 líneas, CRUD directo):**
+  - Crea un único archivo: `frontend/src/features/[Nombre]Feature.tsx`.
+- **Módulo Complejo (> 350 líneas, múltiples modales o lógica pesada):**
+  - Crea una carpeta estructurada:
+    ```
+    frontend/src/features/[nombre]/
+    ├── [Nombre]Feature.tsx
+    ├── components/
+    │   └── [NombreCard].tsx
+    └── modals/
+        ├── [Nombre]FormModal.tsx
+        └── [Nombre]DetailModal.tsx
+    ```
+
+---
+
+## Paso 4: Reutilización Obligatoria de Componentes UI Comunes
+
+Está **PROHIBIDO** crear tablas HTML directas o barras de búsqueda sueltas. Debes importar y usar:
+1. `<FeatureHeader title="..." description="..." onAdd={...} />` para el encabezado.
+2. `<FeatureSearchFilters />` para filtros y buscador textual (no filtrar por texto campos que ya tienen dropdown selector).
+3. `<FeatureTable data={...} columns={...} />` para el listado tabular.
+4. `StatusToggleButton` y `EditButton` de `components/common/TableButtons` para las acciones de cada fila (centradas con `className: 'text-center'`).
+
+---
+
+## Paso 5: Feedback Visual y Conexión Real (PROHIBIDO SIMULAR)
+
+1. **Cero Lógica Simulada:**
+   - Todo botón de "Guardar", "Anular" o "Desactivar" debe invocar un endpoint real mediante el servicio de Axios.
+   - Si se trata de un prototipo en desarrollo, añade obligatoriamente la etiqueta visible:
+     `<span className="text-xs bg-amber-500/20 text-amber-500 px-2 py-0.5 rounded font-bold">[PROTOTIPO]</span>`.
+2. **Feedback Unificado:**
+   - Importa `useActionAlert` y monta `<ActionOverlay isVisible={isVisible} type={alertType} message={alertMessage} />`.
+   - Dispara `triggerAlert('creado', '...')` al recibir respuesta exitosa del servidor.
+3. **Manejo de Errores:**
+   - Muestra errores HTTP 400 dentro del modal en el campo respectivo o en un banner superior.
+
+---
+
+## Paso 6: Verificación de Estilos
+1. Verifica que no se hayan creado archivos `.css` ni usado estilos inline `style={{}}`.
+2. Comprueba que la vista sea totalmente responsiva y compatible con modo oscuro (`dark:`).
