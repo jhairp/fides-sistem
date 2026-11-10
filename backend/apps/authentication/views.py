@@ -4,12 +4,18 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from apps.authentication.models import User
 from .serializers import UserSerializer, UserCreateUpdateSerializer
+from .permissions import CanManageUsersPermission
 
 
 class UserViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageUsersPermission]
     filter_backends = [filters.SearchFilter]
     search_fields = ['username', 'email', 'persona__nombres', 'persona__apellido_paterno', 'persona__apellido_materno', 'persona__ci']
+
+    def get_permissions(self):
+        if self.action in ['me', 'change_password']:
+            return [IsAuthenticated()]
+        return [IsAuthenticated(), CanManageUsersPermission()]
 
     def get_queryset(self):
         user = self.request.user

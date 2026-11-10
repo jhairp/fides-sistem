@@ -87,6 +87,42 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
             if qs.exists():
                 raise serializers.ValidationError({"username": "Este nombre de usuario ya está en uso por otra cuenta."})
 
+        # Validate vertical role escalation (SEC-02)
+        request = self.context.get('request')
+        if request and request.user and request.user.is_authenticated:
+            creator = request.user
+            target_role = attrs.get('role')
+
+            if creator.is_superuser or creator.groups.filter(name='SUPERADMIN').exists():
+                creator_role = 'SUPERADMIN'
+            elif creator.groups.filter(name='ADMINISTRADOR').exists():
+                creator_role = 'ADMINISTRADOR'
+            elif creator.groups.filter(name='PARROCO').exists():
+                creator_role = 'PARROCO'
+            elif creator.groups.filter(name='RECTOR').exists():
+                creator_role = 'RECTOR'
+            else:
+                creator_role = creator.groups.first().name if creator.groups.exists() else None
+
+            allowed_roles = {
+                'SUPERADMIN': ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'],
+                'ADMINISTRADOR': ['PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'],
+                'PARROCO': ['RECTOR', 'SACERDOTE', 'SECRETARIO'],
+                'RECTOR': ['SECRETARIO'],
+            }.get(creator_role, [])
+
+            if target_role and target_role not in allowed_roles:
+                raise serializers.ValidationError({
+                    "role": f"Su rol ({creator_role or 'SIN_ROL'}) no tiene permisos para asignar el rol '{target_role}'."
+                })
+
+            if self.instance and not (creator.is_superuser or creator_role == 'SUPERADMIN'):
+                target_current_role = self.instance.groups.first().name if self.instance.groups.exists() else None
+                if self.instance.is_superuser or (target_current_role and target_current_role not in allowed_roles):
+                    raise serializers.ValidationError({
+                        "detail": "No tiene permisos para modificar un usuario de jerarquía igual o superior a la suya."
+                    })
+
         # Validate unique email
         email = attrs.get('email')
         if email:
