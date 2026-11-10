@@ -53,6 +53,16 @@ class UserViewSet(viewsets.ModelViewSet):
             return UserCreateUpdateSerializer
         return UserSerializer
 
+    def destroy(self, request, *args, **kwargs):
+        user = self.get_object()
+        user.is_active = False
+        user.save()
+        return Response({
+            "status": "success",
+            "message": f"Usuario {user.username} desactivado exitosamente (baja lógica).",
+            "is_active": user.is_active
+        }, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated])
     def me(self, request):
         serializer = self.get_serializer(request.user)

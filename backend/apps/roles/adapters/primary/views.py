@@ -66,6 +66,12 @@ class RolViewSet(viewsets.ViewSet):
                 return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    def destroy(self, request, pk=None):
+        return Response(
+            {'detail': 'El borrado físico de roles está estrictamente prohibido.'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
     @action(detail=False, methods=['get'])
     def permisos(self, request):
         # Excluir permisos innecesarios si se desea, o devolver todos.

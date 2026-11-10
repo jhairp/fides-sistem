@@ -1,4 +1,5 @@
-from rest_framework import viewsets, filters
+from rest_framework import viewsets, filters, status
+from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from apps.sacramentos.models import (
     ParroquiaModel,
@@ -33,6 +34,15 @@ class ParroquiaViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre', 'diocesis']
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.estado = 'INACTIVA'
+        instance.save()
+        return Response(
+            {"status": "success", "message": f"Parroquia {instance.nombre} dada de baja lógicamente."},
+            status=status.HTTP_200_OK
+        )
 
 
 class CapillaViewSet(viewsets.ModelViewSet):
@@ -70,6 +80,15 @@ class CapillaViewSet(viewsets.ModelViewSet):
             return None
         return super().paginate_queryset(queryset)
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.estado = 'INACTIVA'
+        instance.save()
+        return Response(
+            {"status": "success", "message": f"Capilla {instance.nombre} dada de baja lógicamente."},
+            status=status.HTTP_200_OK
+        )
+
 
 class PersonaViewSet(viewsets.ModelViewSet):
     queryset = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
@@ -77,6 +96,12 @@ class PersonaViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombres', 'apellido_paterno', 'apellido_materno', 'ci']
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {"detail": "El borrado físico de personas está estrictamente prohibido."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED
+        )
 
 
 class LibroSacramentalViewSet(viewsets.ModelViewSet):
@@ -86,6 +111,15 @@ class LibroSacramentalViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_libro', 'tipo_sacramento']
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.estado = 'ARCHIVADO'
+        instance.save()
+        return Response(
+            {"status": "success", "message": f"Libro {instance.numero_libro} archivado exitosamente (baja lógica)."},
+            status=status.HTTP_200_OK
+        )
+
 
 class PartidaBaseViewSet(viewsets.ModelViewSet):
     queryset = PartidaBaseModel.objects.all().order_by('fecha_sacramento', 'numero_folio', 'numero_partida', 'id')
@@ -94,11 +128,29 @@ class PartidaBaseViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_folio', 'numero_partida']
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.estado_partida = 'ANULADA'
+        instance.save()
+        return Response(
+            {"status": "success", "message": "Partida base anulada exitosamente (baja lógica)."},
+            status=status.HTTP_200_OK
+        )
+
 
 class PartidaBautismoViewSet(viewsets.ModelViewSet):
     queryset = PartidaBautismoModel.objects.all().order_by('partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
     serializer_class = PartidaBautismoSerializer
     permission_classes = [IsAuthenticated]
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.partida.estado_partida = 'ANULADA'
+        instance.partida.save()
+        return Response(
+            {"status": "success", "message": "Partida de bautismo anulada exitosamente (baja lógica)."},
+            status=status.HTTP_200_OK
+        )
 
 
 class PartidaMatrimonioViewSet(viewsets.ModelViewSet):
@@ -106,11 +158,26 @@ class PartidaMatrimonioViewSet(viewsets.ModelViewSet):
     serializer_class = PartidaMatrimonioSerializer
     permission_classes = [IsAuthenticated]
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.partida.estado_partida = 'ANULADA'
+        instance.partida.save()
+        return Response(
+            {"status": "success", "message": "Partida de matrimonio anulada exitosamente (baja lógica)."},
+            status=status.HTTP_200_OK
+        )
+
 
 class NotaMarginalViewSet(viewsets.ModelViewSet):
     queryset = NotaMarginalModel.objects.all().order_by('fecha_decreto', 'id')
     serializer_class = NotaMarginalSerializer
     permission_classes = [IsAuthenticated]
+
+    def destroy(self, request, *args, **kwargs):
+        return Response(
+            {"detail": "El borrado físico de notas marginales está estrictamente prohibido."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED
+        )
 
 
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
