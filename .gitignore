@@ -33,6 +33,9 @@ yarn-error.log*
 *.sql
 !schema_fidessystem_v2.sql
 *.log
+*.mdb
+backend/legacy_exports/
+legacy_exports/
 
 # IDE & System Files
 .vscode/
