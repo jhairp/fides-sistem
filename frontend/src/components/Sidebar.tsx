@@ -1,23 +1,9 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  Search,
-  BookOpenCheck,
-  BookOpen,
-  Heart,
-  FileText,
-  ScanLine,
-  Building2,
-  Users,
-  ShieldCheck,
-  Calendar,
-  QrCode,
-  ClipboardList,
-  X
-} from 'lucide-react';
+import { X } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
+import { NAV_SECTIONS, getDefaultPathForRole, type UserRole } from '../utils/navigationConfig';
 
 interface SidebarProps {
   isMobileMenuOpen: boolean;
@@ -32,108 +18,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navigate = useNavigate();
   const { user } = useAuth();
   
-  const isSecretario = user?.role === 'SECRETARIO';
-  const defaultTab = isSecretario ? 'busqueda-sacramentos' : 'dashboard';
+  const role = (user?.role || 'FELIGRES') as UserRole;
+  const defaultPath = getDefaultPathForRole(role);
+  const defaultTab = defaultPath.replace('/', '');
   const currentPath = location.pathname.substring(1) || defaultTab;
 
-  const menuSections = [
-    {
-      label: 'SACRAMENTOS',
-      items: [
-        {
-          id: 'dashboard',
-          label: 'Dashboard',
-          icon: LayoutDashboard,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES'],
-        },
-        {
-          id: 'busqueda',
-          label: 'Búsqueda Personas',
-          icon: Search,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-        {
-          id: 'busqueda-sacramentos',
-          label: 'Búsqueda Sacramentos',
-          icon: BookOpenCheck,
-          roles: ['SECRETARIO', 'SUPERADMIN'],
-        },
-        {
-          id: 'bautismos',
-          label: 'Bautismos',
-          icon: BookOpen,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-        {
-          id: 'matrimonios',
-          label: 'Matrimonios',
-          icon: Heart,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-        {
-          id: 'notas',
-          label: 'Notas Marginales',
-          icon: FileText,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-      ],
-    },
-    {
-      label: 'HERRAMIENTAS',
-      items: [
-        {
-          id: 'ocr',
-          label: 'OCR (IA)',
-          icon: ScanLine,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-        {
-          id: 'capillas',
-          label: 'Capillas',
-          icon: Building2,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-        {
-          id: 'eventos',
-          label: 'Eventos y Misas',
-          icon: Calendar,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES'],
-        },
-        {
-          id: 'comprobantes',
-          label: 'Certificados QR',
-          icon: QrCode,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'],
-        },
-      ],
-    },
-    {
-      label: 'ADMINISTRACIÓN',
-      items: [
-        {
-          id: 'usuarios',
-          label: 'Usuarios',
-          icon: Users,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'],
-        },
-        {
-          id: 'roles',
-          label: 'Roles y Permisos',
-          icon: ShieldCheck,
-          roles: ['SUPERADMIN'],
-        },
-        {
-          id: 'auditoria',
-          label: 'Auditoría',
-          icon: ClipboardList,
-          roles: ['SUPERADMIN', 'ADMINISTRADOR'],
-        },
-      ],
-    },
-  ];
-
-  const role = user?.role || 'FELIGRES';
-  const filteredSections = menuSections
+  const filteredSections = NAV_SECTIONS
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => item.roles.includes(role)),

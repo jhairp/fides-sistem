@@ -18,38 +18,23 @@ import { EventosFeature } from './features/EventosFeature';
 import { ComprobantesFeature } from './features/ComprobantesFeature';
 import { AuditoriaFeature } from './features/AuditoriaFeature';
 import { AuthFeature } from './features/AuthFeature';
+import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: string[];
-  forbiddenRoles?: string[];
+  path: string;
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles, forbiddenRoles }) => {
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, path }) => {
   const { user } = useAuth();
   
-  const userRole = user?.role || 'FELIGRES';
-  const defaultRedirect = userRole === 'SECRETARIO' ? '/busqueda-sacramentos' : '/dashboard';
+  const userRole = (user?.role || 'FELIGRES') as UserRole;
+  const defaultRedirect = getDefaultPathForRole(userRole);
 
   if (!user) return <Navigate to={defaultRedirect} replace />;
-  
-  // Regla estricta: los SECRETARIOS solo tienen permitido el módulo de búsqueda de sacramentos
-  if (userRole === 'SECRETARIO') {
-    if (allowedRoles && !allowedRoles.includes('SECRETARIO')) {
-      return <Navigate to="/busqueda-sacramentos" replace />;
-    }
-    if (forbiddenRoles && forbiddenRoles.includes('SECRETARIO')) {
-      return <Navigate to="/busqueda-sacramentos" replace />;
-    }
-  }
 
-  // Comprobar roles explícitamente prohibidos
-  if (forbiddenRoles && forbiddenRoles.includes(userRole)) {
-    return <Navigate to={defaultRedirect} replace />;
-  }
-  
-  // Comprobar roles permitidos
-  if (allowedRoles && !allowedRoles.includes(userRole)) {
+  const allowedRoles = getRouteRoles(path);
+  if (!allowedRoles.includes(userRole)) {
     return <Navigate to={defaultRedirect} replace />;
   }
   
@@ -64,13 +49,8 @@ const MainLayout: React.FC = () => {
     return <AuthFeature />;
   }
 
-  const isSecretario = user?.role === 'SECRETARIO';
-  const defaultPath = isSecretario ? '/busqueda-sacramentos' : '/dashboard';
-
-  // Personal administrativo estándar (sin SECRETARIO para el resto de módulos)
-  const staffRoles = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE'];
-  // Exclusivo para secretarios (y superadmin)
-  const sacramentosSearchRoles = ['SECRETARIO', 'SUPERADMIN'];
+  const userRole = (user?.role || 'FELIGRES') as UserRole;
+  const defaultPath = getDefaultPathForRole(userRole);
 
   return (
     <div className="min-h-screen bg-[#E0EBFF] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
@@ -89,47 +69,24 @@ const MainLayout: React.FC = () => {
           <Routes>
             <Route path="/" element={<Navigate to={defaultPath} replace />} />
             
-            {/* Dashboard y Eventos bloqueados para SECRETARIO */}
-            <Route
-              path="/dashboard"
-              element={
-                <ProtectedRoute forbiddenRoles={['SECRETARIO']}>
-                  <DashboardFeature />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/eventos"
-              element={
-                <ProtectedRoute forbiddenRoles={['SECRETARIO']}>
-                  <EventosFeature />
-                </ProtectedRoute>
-              }
-            />
-            
-            {/* Módulo exclusivo de búsqueda de sacramentos para SECRETARIOS */}
-            <Route
-              path="/busqueda-sacramentos"
-              element={
-                <ProtectedRoute allowedRoles={sacramentosSearchRoles}>
-                  <BusquedaSacramentosFeature />
-                </ProtectedRoute>
-              }
-            />
+            {/* Sección Sacramentos */}
+            <Route path="/dashboard" element={<ProtectedRoute path="/dashboard"><DashboardFeature /></ProtectedRoute>} />
+            <Route path="/busqueda" element={<ProtectedRoute path="/busqueda"><BusquedaFeature /></ProtectedRoute>} />
+            <Route path="/busqueda-sacramentos" element={<ProtectedRoute path="/busqueda-sacramentos"><BusquedaSacramentosFeature /></ProtectedRoute>} />
+            <Route path="/bautismos" element={<ProtectedRoute path="/bautismos"><BautismosFeature /></ProtectedRoute>} />
+            <Route path="/matrimonios" element={<ProtectedRoute path="/matrimonios"><MatrimoniosFeature /></ProtectedRoute>} />
+            <Route path="/notas" element={<ProtectedRoute path="/notas"><NotasMarginalesFeature /></ProtectedRoute>} />
 
-            {/* Resto de módulos operativos restringidos: secretarios tienen prohibido el acceso */}
-            <Route path="/busqueda" element={<ProtectedRoute allowedRoles={staffRoles}><BusquedaFeature /></ProtectedRoute>} />
-            <Route path="/bautismos" element={<ProtectedRoute allowedRoles={staffRoles}><BautismosFeature /></ProtectedRoute>} />
-            <Route path="/matrimonios" element={<ProtectedRoute allowedRoles={staffRoles}><MatrimoniosFeature /></ProtectedRoute>} />
-            <Route path="/notas" element={<ProtectedRoute allowedRoles={staffRoles}><NotasMarginalesFeature /></ProtectedRoute>} />
-            <Route path="/ocr" element={<ProtectedRoute allowedRoles={staffRoles}><OCRFeature /></ProtectedRoute>} />
-            <Route path="/capillas" element={<ProtectedRoute allowedRoles={staffRoles}><CapillasFeature /></ProtectedRoute>} />
-            <Route path="/comprobantes" element={<ProtectedRoute allowedRoles={staffRoles}><ComprobantesFeature /></ProtectedRoute>} />
+            {/* Sección Herramientas */}
+            <Route path="/ocr" element={<ProtectedRoute path="/ocr"><OCRFeature /></ProtectedRoute>} />
+            <Route path="/capillas" element={<ProtectedRoute path="/capillas"><CapillasFeature /></ProtectedRoute>} />
+            <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
+            <Route path="/comprobantes" element={<ProtectedRoute path="/comprobantes"><ComprobantesFeature /></ProtectedRoute>} />
             
-            {/* Módulos de administración */}
-            <Route path="/usuarios" element={<ProtectedRoute allowedRoles={['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']}><UsuariosFeature /></ProtectedRoute>} />
-            <Route path="/roles" element={<ProtectedRoute allowedRoles={['SUPERADMIN']}><RolesFeature /></ProtectedRoute>} />
-            <Route path="/auditoria" element={<ProtectedRoute allowedRoles={['SUPERADMIN', 'ADMINISTRADOR']}><AuditoriaFeature /></ProtectedRoute>} />
+            {/* Sección Administración */}
+            <Route path="/usuarios" element={<ProtectedRoute path="/usuarios"><UsuariosFeature /></ProtectedRoute>} />
+            <Route path="/roles" element={<ProtectedRoute path="/roles"><RolesFeature /></ProtectedRoute>} />
+            <Route path="/auditoria" element={<ProtectedRoute path="/auditoria"><AuditoriaFeature /></ProtectedRoute>} />
             
             <Route path="*" element={<Navigate to={defaultPath} replace />} />
           </Routes>
