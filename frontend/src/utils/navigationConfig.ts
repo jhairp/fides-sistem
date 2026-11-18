@@ -1,0 +1,195 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Search,
+  BookOpenCheck,
+  BookOpen,
+  Heart,
+  FileText,
+  ScanLine,
+  Building2,
+  Users,
+  ShieldCheck,
+  Calendar,
+  QrCode,
+  ClipboardList
+} from 'lucide-react';
+
+export type UserRole =
+  | 'SUPERADMIN'
+  | 'ADMINISTRADOR'
+  | 'PARROCO'
+  | 'RECTOR'
+  | 'SACERDOTE'
+  | 'SECRETARIO'
+  | 'FELIGRES';
+
+export interface NavItem {
+  id: string;
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  roles: UserRole[];
+}
+
+export interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
+// Grupos canónicos de roles
+const ALL_STAFF: UserRole[] = [
+  'SUPERADMIN',
+  'ADMINISTRADOR',
+  'PARROCO',
+  'RECTOR',
+  'SACERDOTE',
+  'SECRETARIO'
+];
+
+const CLERGY_AND_ADMIN: UserRole[] = [
+  'SUPERADMIN',
+  'ADMINISTRADOR',
+  'PARROCO',
+  'RECTOR',
+  'SACERDOTE'
+];
+
+const USER_MANAGERS: UserRole[] = [
+  'SUPERADMIN',
+  'ADMINISTRADOR',
+  'PARROCO',
+  'RECTOR'
+];
+
+export const NAV_SECTIONS: NavSection[] = [
+  {
+    label: 'SACRAMENTOS',
+    items: [
+      {
+        id: 'dashboard',
+        path: '/dashboard',
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES']
+      },
+      {
+        id: 'busqueda',
+        path: '/busqueda',
+        label: 'Búsqueda Personas',
+        icon: Search,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'busqueda-sacramentos',
+        path: '/busqueda-sacramentos',
+        label: 'Búsqueda Sacramentos',
+        icon: BookOpenCheck,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'bautismos',
+        path: '/bautismos',
+        label: 'Bautismos',
+        icon: BookOpen,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'matrimonios',
+        path: '/matrimonios',
+        label: 'Matrimonios',
+        icon: Heart,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'notas',
+        path: '/notas',
+        label: 'Notas Marginales',
+        icon: FileText,
+        roles: ALL_STAFF
+      }
+    ]
+  },
+  {
+    label: 'HERRAMIENTAS',
+    items: [
+      {
+        id: 'ocr',
+        path: '/ocr',
+        label: 'OCR (IA)',
+        icon: ScanLine,
+        roles: CLERGY_AND_ADMIN
+      },
+      {
+        id: 'capillas',
+        path: '/capillas',
+        label: 'Capillas',
+        icon: Building2,
+        roles: CLERGY_AND_ADMIN
+      },
+      {
+        id: 'eventos',
+        path: '/eventos',
+        label: 'Eventos y Misas',
+        icon: Calendar,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES']
+      },
+      {
+        id: 'comprobantes',
+        path: '/comprobantes',
+        label: 'Certificados QR',
+        icon: QrCode,
+        roles: CLERGY_AND_ADMIN
+      }
+    ]
+  },
+  {
+    label: 'ADMINISTRACIÓN',
+    items: [
+      {
+        id: 'usuarios',
+        path: '/usuarios',
+        label: 'Usuarios',
+        icon: Users,
+        roles: USER_MANAGERS
+      },
+      {
+        id: 'roles',
+        path: '/roles',
+        label: 'Roles y Permisos',
+        icon: ShieldCheck,
+        roles: ['SUPERADMIN']
+      },
+      {
+        id: 'auditoria',
+        path: '/auditoria',
+        label: 'Auditoría',
+        icon: ClipboardList,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR']
+      }
+    ]
+  }
+];
+
+// Mapeo plano para resolución inmediata de permisos por ruta o identificador
+export const ROUTE_ROLES_MAP: Record<string, UserRole[]> = (() => {
+  const map: Record<string, UserRole[]> = {};
+  for (const section of NAV_SECTIONS) {
+    for (const item of section.items) {
+      map[item.path] = item.roles;
+      map[item.id] = item.roles;
+    }
+  }
+  return map;
+})();
+
+export const getRouteRoles = (pathOrId: string): UserRole[] => {
+  return ROUTE_ROLES_MAP[pathOrId] ?? [];
+};
+
+export const getDefaultPathForRole = (role?: string): string => {
+  if (role === 'SECRETARIO') {
+    return '/busqueda-sacramentos';
+  }
+  return '/dashboard';
+};

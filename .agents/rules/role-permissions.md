@@ -1,0 +1,86 @@
+---
+name: Role Hierarchy, Permissions Matrix and Jurisdiction
+description: Jerarquía de roles canónicos de FidesSystem, matriz de permisos Rol x Acción, reglas de restricción vertical, ubicación única de permisos y filtrado territorial.
+trigger: always_on
+---
+
+# Jerarquía de Roles y Permisos (FidesSystem)
+
+Aplica al definir control de acceso, permisos en endpoints DRF, serializadores y visibilidad en frontend. Cubre la jerarquía canónica de roles, matriz de permisos, restricción vertical y jurisdicción horizontal.
+
+---
+
+## 1. Principio Fundamental de Seguridad
+
+> [!IMPORTANT]
+> **El Backend Gobierna la Seguridad:** Todos los permisos, restricciones verticales y filtros de jurisdicción deben ser validados y aplicados obligatoriamente en el **Backend** mediante clases de permiso DRF (`BasePermission`), lógica en vistas y serializadores.
+> 
+> El **Frontend solo oculta o deshabilita elementos visuales** (botones, menús del Sidebar) para mejorar la experiencia de usuario (ergonomía), **nunca como mecanismo de seguridad**.
+
+---
+
+## 2. Ubicación Única de Clases de Permisos
+
+Todas las clases de permisos personalizadas para el backend deben residir de manera centralizada y reutilizable en:
+
+```
+backend/apps/authentication/permissions.py
+```
+
+### Clases Existentes y Estandarizadas:
+- `CanManageUsersPermission`: Permite administrar cuentas de usuario (`list`, `create`, `update`, `partial_update`, `destroy`, `toggle_active`) únicamente a roles con atribuciones de gobierno (`SUPERADMIN`, `ADMINISTRADOR`, `PARROCO`, `RECTOR` o superusuario).
+- Los módulos nuevos deben importar y reutilizar las clases de este archivo o añadir nuevas clases generales allí, en lugar de dispersar permisos en archivos locales.
+
+---
+
+## 3. El Rol de SECRETARIO
+
+Por decisión eclesiástica y operativa de la parroquia:
+- **Atribuciones:** El Secretario es el encargado principal de la digitación parroquial. Puede **buscar, crear y editar** partidas sacramentales (bautismo, matrimonio), notas marginales y fichas de personas.
+- **Límites:** Tiene **CERO permisos de administración sobre usuarios** (no puede listar usuarios, crearlos ni modificar contraseñas de terceros) y sobre la configuración institucional de **capillas o parroquias**.
+
+---
+
+## 4. Matriz Completa de Permisos (Rol x Acción)
+
+| Rol Canónico | Sacramentos (Partidas) | Personas (Fieles) | Libros Sacramentales | Capillas / Parroquias | Gestión de Usuarios | Auditoría / Logs |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`SUPERADMIN`** | Total (`add`, `change`, `soft-del`, `view`) | Total | Total | Total | Total (cualquier rol) | Total (`view`) |
+| **`ADMINISTRADOR`** | Total (`add`, `change`, `soft-del`, `view`) | Total | Total | Total | Crear/Editar (solo roles eclesiásticos) | Solo lectura básica |
+| **`PARROCO`** | Total (en su parroquia/capillas) | Total | Total | Total | Crear/Editar (`RECTOR`, `SACERDOTE`, `SECRETARIO`) | Solo lectura jurisdicción |
+| **`RECTOR`** | Total (en su capilla asignada) | Total | Total (su capilla) | Editar (su capilla) | Crear/Editar (`SECRETARIO` en su capilla) | Solo lectura su capilla |
+| **`SACERDOTE`** | `add`, `change`, `view` | `add`, `change`, `view` | Solo lectura (`view`) | Solo lectura (`view`) | Cero permisos | Sin acceso |
+| **`SECRETARIO`** | `add`, `change`, `view` | `add`, `change`, `view` | Solo lectura (`view`) | Solo lectura (`view`) | Cero permisos | Sin acceso |
+| **`FELIGRES`** | Solo `view` de sus partidas | Solo `view` de su perfil | Sin acceso | Solo lectura (`view`) | Cero permisos | Sin acceso |
+
+*Nota: La acción `soft-del` corresponde a la baja lógica o anulación; el borrado físico está prohibido para todos los roles.*
+
+---
+
+## 5. Reglas de Restricción Vertical (Prevención de Escalada de Privilegios)
+
+Nadie puede asignar un rol igual o superior al suyo:
+1. **`SUPERADMIN`:** Puede crear o asignar cualquier rol.
+2. **`ADMINISTRADOR`:** Puede asignar `PARROCO`, `RECTOR`, `SACERDOTE`, `SECRETARIO`, `FELIGRES`. Prohibido crear `SUPERADMIN` o `ADMINISTRADOR`.
+3. **`PARROCO`:** Solo puede asignar `RECTOR`, `SACERDOTE` y `SECRETARIO`.
+4. **`RECTOR`:** Solo puede asignar `SECRETARIO` para su propia capilla.
+5. **Otros Roles (`SACERDOTE`, `SECRETARIO`, `FELIGRES`):** Bloqueados con `HTTP 403 Forbidden` al intentar gestionar usuarios.
+
+Esta validación reside en `UserCreateUpdateSerializer.validate()` comparando `request.user` contra el rol destino.
+
+---
+
+## 6. Reglas de Jurisdicción Horizontal y Contexto Parroquial
+
+- **Contexto Parroquial Real:**
+  - **Sede Principal:** Parroquia Santísima Trinidad.
+  - **Registros Históricos:** Los más de 22,800 registros legados corresponden históricamente al **Santuario Jesús del Gran Poder**.
+- **Asignación Multi-Capilla:** Los usuarios eclesiásticos (`PARROCO`, `RECTOR`, `SACERDOTE`) pueden estar vinculados a múltiples capillas mediante la relación `User.capillas`.
+- **Regla de Filtrado:** Todo usuario autenticado que no sea superusuario ni administrador nacional ve **única y exclusivamente** las partidas, libros y capillas que coincidan con su jurisdicción asignada:
+  ```python
+  if user.is_authenticated and not (user.is_superuser or user.groups.filter(name='ADMINISTRADOR').exists()):
+      user_capillas = user.capillas.all()
+      # Se filtra estrictamente por las capillas asignadas al usuario
+      qs = qs.filter(libro__capilla__in=user_capillas)
+  ```
+- **Feligreses:** El rol `FELIGRES` no tiene capilla asignada (`user.capillas` siempre vacío).

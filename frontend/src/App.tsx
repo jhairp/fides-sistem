@@ -1,122 +1,111 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import React, { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ThemeProvider } from './hooks/useTheme';
+import { AuthProvider, useAuth } from './hooks/useAuth';
+import { Navbar } from './components/Navbar';
+import { Sidebar } from './components/Sidebar';
+import { DashboardFeature } from './features/DashboardFeature';
+import { BusquedaFeature } from './features/BusquedaFeature';
+import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
+import { BautismosFeature } from './features/BautismosFeature';
+import { MatrimoniosFeature } from './features/MatrimoniosFeature';
+import { NotasMarginalesFeature } from './features/NotasMarginalesFeature';
+import { CapillasFeature } from './features/CapillasFeature';
+import { OCRFeature } from './features/OCRFeature';
+import { UsuariosFeature } from './features/UsuariosFeature';
+import { RolesFeature } from './features/RolesFeature';
+import { EventosFeature } from './features/EventosFeature';
+import { ComprobantesFeature } from './features/ComprobantesFeature';
+import { AuditoriaFeature } from './features/AuditoriaFeature';
+import { AuthFeature } from './features/AuthFeature';
+import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
 
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+interface ProtectedRouteProps {
+  children: React.ReactNode;
+  path: string;
 }
 
-export default App
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, path }) => {
+  const { user } = useAuth();
+  
+  const userRole = (user?.role || 'FELIGRES') as UserRole;
+  const defaultRedirect = getDefaultPathForRole(userRole);
+
+  if (!user) return <Navigate to={defaultRedirect} replace />;
+
+  const allowedRoles = getRouteRoles(path);
+  if (!allowedRoles.includes(userRole)) {
+    return <Navigate to={defaultRedirect} replace />;
+  }
+  
+  return <>{children}</>;
+};
+
+const MainLayout: React.FC = () => {
+  const { isAuthenticated, user } = useAuth();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  if (!isAuthenticated) {
+    return <AuthFeature />;
+  }
+
+  const userRole = (user?.role || 'FELIGRES') as UserRole;
+  const defaultPath = getDefaultPathForRole(userRole);
+
+  return (
+    <div className="min-h-screen bg-[#E0EBFF] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
+      <Navbar
+        isMobileMenuOpen={isMobileMenuOpen}
+        setIsMobileMenuOpen={setIsMobileMenuOpen}
+      />
+
+      <div className="flex flex-1 items-start gap-4 pr-4 max-w-[1600px] w-full mx-auto">
+        <Sidebar
+          isMobileMenuOpen={isMobileMenuOpen}
+          setIsMobileMenuOpen={setIsMobileMenuOpen}
+        />
+
+        <main className="flex-1 my-2 py-2 w-full min-w-0">
+          <Routes>
+            <Route path="/" element={<Navigate to={defaultPath} replace />} />
+            
+            {/* Sección Sacramentos */}
+            <Route path="/dashboard" element={<ProtectedRoute path="/dashboard"><DashboardFeature /></ProtectedRoute>} />
+            <Route path="/busqueda" element={<ProtectedRoute path="/busqueda"><BusquedaFeature /></ProtectedRoute>} />
+            <Route path="/busqueda-sacramentos" element={<ProtectedRoute path="/busqueda-sacramentos"><BusquedaSacramentosFeature /></ProtectedRoute>} />
+            <Route path="/bautismos" element={<ProtectedRoute path="/bautismos"><BautismosFeature /></ProtectedRoute>} />
+            <Route path="/matrimonios" element={<ProtectedRoute path="/matrimonios"><MatrimoniosFeature /></ProtectedRoute>} />
+            <Route path="/notas" element={<ProtectedRoute path="/notas"><NotasMarginalesFeature /></ProtectedRoute>} />
+
+            {/* Sección Herramientas */}
+            <Route path="/ocr" element={<ProtectedRoute path="/ocr"><OCRFeature /></ProtectedRoute>} />
+            <Route path="/capillas" element={<ProtectedRoute path="/capillas"><CapillasFeature /></ProtectedRoute>} />
+            <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
+            <Route path="/comprobantes" element={<ProtectedRoute path="/comprobantes"><ComprobantesFeature /></ProtectedRoute>} />
+            
+            {/* Sección Administración */}
+            <Route path="/usuarios" element={<ProtectedRoute path="/usuarios"><UsuariosFeature /></ProtectedRoute>} />
+            <Route path="/roles" element={<ProtectedRoute path="/roles"><RolesFeature /></ProtectedRoute>} />
+            <Route path="/auditoria" element={<ProtectedRoute path="/auditoria"><AuditoriaFeature /></ProtectedRoute>} />
+            
+            <Route path="*" element={<Navigate to={defaultPath} replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <MainLayout />
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+};
+
+export default App;
