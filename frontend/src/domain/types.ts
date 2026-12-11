@@ -43,7 +43,7 @@ export interface LibroSacramental {
   capilla: string;
   capilla_nombre?: string;
   tipo_sacramento: 'BAUTISMO' | 'COMUNION' | 'CONFIRMACION' | 'MATRIMONIO';
-  numero_libro: number;
+  numero_libro: string;
   fecha_apertura: string;
   fecha_cierre?: string;
   estado: 'ABIERTO' | 'CERRADO' | 'ARCHIVADO';
@@ -52,8 +52,10 @@ export interface LibroSacramental {
 export interface PartidaBase {
   id: string;
   libro: string;
-  numero_folio: number;
-  numero_partida: number;
+  libro_numero?: string;
+  capilla_nombre?: string;
+  numero_folio: string;
+  numero_partida: string;
   fecha_sacramento: string;
   sacerdote_celebrante?: string;
   sacerdote_nombre?: string;
@@ -74,7 +76,29 @@ export interface PartidaBautismo {
   madre?: string;
   padrino?: string;
   madrina?: string;
+  padre_nombre?: string | null;
+  madre_nombre?: string | null;
+  padrino_nombre?: string | null;
+  madrina_nombre?: string | null;
   hijo_legitimo: boolean;
+}
+
+/** Persona existente (por id) o nueva explícita: el backend nunca empareja por nombre. */
+export type PersonaRef = { id: string } | { nueva: Persona };
+
+export interface BautismoPayload {
+  libro: string;
+  numero_folio: string;
+  numero_partida: string;
+  fecha_sacramento: string;
+  sacerdote_celebrante?: string | null;
+  observaciones?: string;
+  hijo_legitimo: boolean;
+  bautizado: PersonaRef;
+  padre?: PersonaRef | null;
+  madre?: PersonaRef | null;
+  padrino?: PersonaRef | null;
+  madrina?: PersonaRef | null;
 }
 
 export interface PartidaMatrimonio {
