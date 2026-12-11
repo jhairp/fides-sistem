@@ -47,5 +47,8 @@ Thumbs.db
 backend/media/uploads/
 backend/media/ocr_temp/
 
+# Credenciales locales de desarrollo (nunca versionar)
+CREDENCIALES_DEV.txt
+
 # Respaldos temporales del agente
 .agents_backup/
