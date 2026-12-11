@@ -1,0 +1,51 @@
+from abc import ABC, abstractmethod
+from typing import Any, Dict, Optional
+
+
+class BautismoRepositoryPort(ABC):
+    """
+    Puerto de salida para persistir partidas de bautismo.
+    Trabaja con primitivas y diccionarios: nunca expone instancias del ORM.
+    Los ids se manejan como str.
+    """
+
+    @abstractmethod
+    def obtener_libro(self, libro_id: str) -> Optional[Dict[str, Any]]:
+        """{'id', 'capilla_id', 'tipo_sacramento', 'numero_libro'} o None."""
+
+    @abstractmethod
+    def existe_partida(self, libro_id: str, numero_folio: str, numero_partida: str,
+                       excluir_partida_id: Optional[str] = None) -> bool:
+        pass
+
+    @abstractmethod
+    def existe_persona(self, persona_id: str) -> bool:
+        pass
+
+    @abstractmethod
+    def crear_persona(self, datos: Dict[str, Any], tipo_persona: str) -> str:
+        """Crea una persona nueva y devuelve su id."""
+
+    @abstractmethod
+    def obtener_bautismo(self, partida_id: str) -> Optional[Dict[str, Any]]:
+        """Instantánea plana de la partida (ids como str) o None."""
+
+    @abstractmethod
+    def crear_bautismo(self, datos: Dict[str, Any], usuario_id: Any) -> str:
+        """Crea partida base + bautismo y devuelve el id de la partida."""
+
+    @abstractmethod
+    def actualizar_bautismo(self, partida_id: str, datos: Dict[str, Any], usuario_id: Any) -> None:
+        pass
+
+    @abstractmethod
+    def anular_bautismo(self, partida_id: str, usuario_id: Any) -> None:
+        pass
+
+    @abstractmethod
+    def registrar_auditoria(self, partida_id: str, usuario_id: Any, accion: str,
+                            datos_anteriores: Optional[Dict[str, Any]],
+                            datos_nuevos: Optional[Dict[str, Any]],
+                            motivo: Optional[str] = None,
+                            ip_origen: Optional[str] = None) -> None:
+        pass
