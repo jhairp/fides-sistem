@@ -38,9 +38,8 @@ export const bautismosService = {
     return res.data.results || res.data;
   },
   getLibrosBautismo: async (): Promise<LibroSacramental[]> => {
-    const res = await apiClient.get('/sacramentos/libros/', { params: { search: 'BAUTISMO' } });
-    const libros: LibroSacramental[] = res.data.results || res.data;
-    return libros.filter((l) => l.tipo_sacramento === 'BAUTISMO');
+    const res = await apiClient.get('/sacramentos/libros/', { params: { tipo_sacramento: 'BAUTISMO', all: 'true' } });
+    return res.data.results || res.data;
   },
   buscarPersonas: async (texto: string): Promise<Persona[]> => {
     const res = await apiClient.get('/sacramentos/personas/', { params: { search: texto } });

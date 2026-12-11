@@ -137,3 +137,8 @@ class BautismoEscrituraTests(APITestCase):
         datos['bautizado'] = {'nombres': 'SOLO', 'apellido_paterno': 'NOMBRE'}
         r = self.client.post(URL, datos, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_selector_de_libros_filtra_por_jurisdiccion_y_tipo(self):
+        self.client.force_authenticate(self.secretario)
+        r = self.client.get('/api/sacramentos/libros/', {'tipo_sacramento': 'BAUTISMO', 'all': 'true'})
+        self.assertEqual([l['id'] for l in r.data], [str(self.libro_a.id)])

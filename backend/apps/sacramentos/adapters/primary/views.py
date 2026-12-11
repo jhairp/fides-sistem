@@ -101,11 +101,26 @@ class PersonaViewSet(viewsets.ModelViewSet):
 
 
 class LibroSacramentalViewSet(viewsets.ModelViewSet):
-    queryset = LibroSacramentalModel.objects.all().order_by('tipo_sacramento', 'numero_libro', 'id')
     serializer_class = LibroSacramentalSerializer
     permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_libro', 'tipo_sacramento']
+
+    def get_queryset(self):
+        qs = LibroSacramentalModel.objects.select_related('capilla').order_by('tipo_sacramento', 'numero_libro', 'id')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(capilla_id__in=ids)
+        tipo = self.request.query_params.get('tipo_sacramento')
+        if tipo:
+            qs = qs.filter(tipo_sacramento=tipo.upper())
+        return qs
+
+    def paginate_queryset(self, queryset):
+        # ?all=true devuelve la lista completa para selectores (los libros son pocos)
+        if self.request.query_params.get('all') == 'true':
+            return None
+        return super().paginate_queryset(queryset)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
