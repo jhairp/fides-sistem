@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -212,6 +213,13 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
         ids = capillas_en_jurisdiccion(self.request.user)
         if ids is not None:
             qs = qs.filter(partida__libro__capilla_id__in=ids)
+        # ?q= busca en nombre/CI del bautizado y en nombres de los padres
+        for palabra in self.request.query_params.get('q', '').split():
+            qs = qs.filter(
+                Q(bautizado__nombres__icontains=palabra) | Q(bautizado__apellido_paterno__icontains=palabra)
+                | Q(bautizado__apellido_materno__icontains=palabra) | Q(bautizado__ci__icontains=palabra)
+                | Q(padre__nombres__icontains=palabra) | Q(madre__nombres__icontains=palabra)
+            )
         return qs
 
     def _contexto(self, request):
