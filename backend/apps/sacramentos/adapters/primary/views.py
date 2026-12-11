@@ -1,6 +1,7 @@
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from apps.authentication.permissions import capillas_en_jurisdiccion
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
@@ -55,24 +56,9 @@ class CapillaViewSet(viewsets.ModelViewSet):
         qs = CapillaModel.objects.all().order_by('nombre')
         user = self.request.user
         
-        # Filtrado de jurisdicción horizontal para listados
-        if user.is_authenticated and not (user.is_superuser or user.groups.filter(name='ADMINISTRADOR').exists()):
-            user_capillas = user.capillas.all()
-            parroquias_jurisdiccion = [c.parroquia_id for c in user_capillas if c.es_sede_principal]
-            capillas_jurisdiccion = [c.id for c in user_capillas if not c.es_sede_principal]
-            
-            from django.db.models import Q
-            q_filters = Q()
-            if parroquias_jurisdiccion:
-                q_filters |= Q(parroquia_id__in=parroquias_jurisdiccion)
-            if capillas_jurisdiccion:
-                q_filters |= Q(id__in=capillas_jurisdiccion)
-            
-            if not q_filters:
-                qs = qs.none()
-            else:
-                qs = qs.filter(q_filters).distinct()
-                
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(id__in=ids)
         return qs
 
     def paginate_queryset(self, queryset):
@@ -252,22 +238,9 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
         qs = qs.order_by('-fecha_sacramento', '-numero_folio', '-numero_partida')
 
         user = self.request.user
-        # Jurisdiccion horizontal
-        if user.is_authenticated and not (user.is_superuser or user.groups.filter(name='ADMINISTRADOR').exists()):
-            user_capillas = user.capillas.all()
-            parroquias_jurisdiccion = [c.parroquia_id for c in user_capillas if c.es_sede_principal]
-            capillas_jurisdiccion = [c.id for c in user_capillas if not c.es_sede_principal]
-            
-            q_juris = Q()
-            if parroquias_jurisdiccion:
-                q_juris |= Q(libro__capilla__parroquia_id__in=parroquias_jurisdiccion)
-            if capillas_jurisdiccion:
-                q_juris |= Q(libro__capilla_id__in=capillas_jurisdiccion)
-            
-            if not q_juris:
-                qs = qs.none()
-            else:
-                qs = qs.filter(q_juris).distinct()
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(libro__capilla_id__in=ids)
 
         import re
 

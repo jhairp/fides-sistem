@@ -76,11 +76,12 @@ Esta validación reside en `UserCreateUpdateSerializer.validate()` comparando `r
   - **Sede Principal:** Parroquia Santísima Trinidad.
   - **Registros Históricos:** Los más de 22,800 registros legados corresponden históricamente al **Santuario Jesús del Gran Poder**.
 - **Asignación Multi-Capilla:** Los usuarios eclesiásticos (`PARROCO`, `RECTOR`, `SACERDOTE`) pueden estar vinculados a múltiples capillas mediante la relación `User.capillas`.
-- **Regla de Filtrado:** Todo usuario autenticado que no sea superusuario ni administrador nacional ve **única y exclusivamente** las partidas, libros y capillas que coincidan con su jurisdicción asignada:
+- **Regla de Filtrado:** Todo usuario autenticado que no sea superusuario ni tenga rol `SUPERADMIN` o `ADMINISTRADOR` ve y escribe **única y exclusivamente** en las partidas, libros y capillas de su jurisdicción. Una capilla marcada como sede principal otorga jurisdicción sobre todas las capillas de su parroquia. La lógica vive en un único helper:
   ```python
-  if user.is_authenticated and not (user.is_superuser or user.groups.filter(name='ADMINISTRADOR').exists()):
-      user_capillas = user.capillas.all()
-      # Se filtra estrictamente por las capillas asignadas al usuario
-      qs = qs.filter(libro__capilla__in=user_capillas)
+  from apps.authentication.permissions import capillas_en_jurisdiccion
+  ids = capillas_en_jurisdiccion(request.user)  # None = sin restricción
+  if ids is not None:
+      qs = qs.filter(libro__capilla_id__in=ids)
   ```
+- **Anulación de partidas:** solo `SUPERADMIN`, `ADMINISTRADOR`, `PARROCO` y `RECTOR` (`CanManageSacramentosPermission`). `SACERDOTE` y `SECRETARIO` crean y editan, pero no anulan.
 - **Feligreses:** El rol `FELIGRES` no tiene capilla asignada (`user.capillas` siempre vacío).
