@@ -1,7 +1,15 @@
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from apps.authentication.permissions import capillas_en_jurisdiccion
+from rest_framework.decorators import action
+from django.db import transaction
+from apps.authentication.permissions import CanManageSacramentosPermission, capillas_en_jurisdiccion
+from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
+from apps.sacramentos.factories import (
+    get_anular_bautismo_use_case,
+    get_editar_bautismo_use_case,
+    get_registrar_bautismo_use_case,
+)
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
@@ -25,7 +33,9 @@ from .serializers import (
     AuditoriaPartidaSerializer,
     BusquedaSacramentoListSerializer,
     BusquedaSacramentoDetalleSerializer,
-    BusquedaSacramentoSerializer
+    BusquedaSacramentoSerializer,
+    BautismoEscrituraSerializer,
+    AnularPartidaSerializer,
 )
 
 
@@ -124,18 +134,91 @@ class PartidaBaseViewSet(viewsets.ModelViewSet):
         )
 
 
-class PartidaBautismoViewSet(viewsets.ModelViewSet):
-    queryset = PartidaBautismoModel.objects.all().order_by('partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
+def _error_http(exc):
+    """Traduce excepciones de dominio a respuestas HTTP (backend-architecture.md §3)."""
+    if isinstance(exc, SinJurisdiccionError):
+        code = status.HTTP_403_FORBIDDEN
+    elif isinstance(exc, NoEncontradoError):
+        code = status.HTTP_404_NOT_FOUND
+    else:
+        code = status.HTTP_400_BAD_REQUEST
+    return Response({"detail": str(exc)}, status=code)
+
+
+class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Lectura filtrada por jurisdicción. Escritura vía casos de uso hexagonales:
+    POST crea, PUT/PATCH editan (payload completo), POST {id}/anular/ anula con motivo.
+    DELETE responde 405: nunca hay borrado físico.
+    """
     serializer_class = PartidaBautismoSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
+
+    def __init__(self, registrar_factory=get_registrar_bautismo_use_case,
+                 editar_factory=get_editar_bautismo_use_case,
+                 anular_factory=get_anular_bautismo_use_case, **kwargs):
+        super().__init__(**kwargs)
+        self.registrar_factory = registrar_factory
+        self.editar_factory = editar_factory
+        self.anular_factory = anular_factory
+
+    def get_queryset(self):
+        qs = PartidaBautismoModel.objects.select_related(
+            'partida', 'partida__libro', 'bautizado', 'padre', 'madre', 'padrino', 'madrina'
+        ).order_by('-partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(partida__libro__capilla_id__in=ids)
+        return qs
+
+    def _contexto(self, request):
+        return {
+            'usuario_id': request.user.pk,
+            'capillas_permitidas': capillas_en_jurisdiccion(request.user),
+            'ip_origen': request.META.get('REMOTE_ADDR'),
+        }
+
+    def _respuesta(self, partida_id, code):
+        instancia = PartidaBautismoModel.objects.get(pk=partida_id)
+        return Response(PartidaBautismoSerializer(instancia).data, status=code)
+
+    def create(self, request, *args, **kwargs):
+        entrada = BautismoEscrituraSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                partida_id = self.registrar_factory().execute(entrada.validated_data, **self._contexto(request))
+        except SacramentoError as exc:
+            return _error_http(exc)
+        return self._respuesta(partida_id, status.HTTP_201_CREATED)
+
+    def update(self, request, pk=None, *args, **kwargs):
+        entrada = BautismoEscrituraSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                self.editar_factory().execute(pk, entrada.validated_data, **self._contexto(request))
+        except SacramentoError as exc:
+            return _error_http(exc)
+        return self._respuesta(pk, status.HTTP_200_OK)
+
+    partial_update = update
+
+    @action(detail=True, methods=['post'])
+    def anular(self, request, pk=None):
+        entrada = AnularPartidaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                self.anular_factory().execute(pk, entrada.validated_data['motivo'], **self._contexto(request))
+        except SacramentoError as exc:
+            return _error_http(exc)
+        return self._respuesta(pk, status.HTTP_200_OK)
 
     def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        instance.partida.estado_partida = 'ANULADA'
-        instance.partida.save()
         return Response(
-            {"status": "success", "message": "Partida de bautismo anulada exitosamente (baja lógica)."},
-            status=status.HTTP_200_OK
+            {"detail": "El borrado físico de partidas está prohibido. Use POST /anular/ con un motivo."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED
         )
 
 

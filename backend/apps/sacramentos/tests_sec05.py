@@ -41,13 +41,8 @@ class SEC05SecurityTests(unittest.TestCase):
         self.assertFalse(mock_user.is_active)
         mock_user.save.assert_called_once()
 
-    def test_partida_bautismo_destroy_sets_anulada(self):
+    def test_partida_bautismo_destroy_returns_405(self):
+        # La anulación se hace con POST /anular/ (auditada); DELETE nunca borra
         view = PartidaBautismoViewSet()
-        mock_bautismo = MagicMock()
-        mock_bautismo.partida.estado_partida = 'ACTIVA'
-        view.get_object = MagicMock(return_value=mock_bautismo)
-
         response = view.destroy(MagicMock())
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(mock_bautismo.partida.estado_partida, 'ANULADA')
-        mock_bautismo.partida.save.assert_called_once()
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
