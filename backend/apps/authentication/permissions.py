@@ -49,16 +49,10 @@ class CanManageSacramentosPermission(permissions.BasePermission):
 def capillas_en_jurisdiccion(user):
     """
     Devuelve None si el usuario no tiene restricción territorial (superusuario,
-    SUPERADMIN o ADMINISTRADOR); en otro caso, el conjunto de ids (str) de capillas
-    que puede ver y escribir. Una capilla sede principal otorga toda su parroquia.
+    SUPERADMIN o ADMINISTRADOR); en otro caso, el conjunto de ids (str) de las
+    capillas asignadas al usuario. Jurisdicción estricta: ser sede no otorga
+    acceso a otras capillas de la parroquia (decisión del desarrollador, 2026-12-11).
     """
     if user.is_superuser or _tiene_rol(user, ROLES_BYPASS_JURISDICCION):
         return None
-    from apps.sacramentos.models import CapillaModel
-
-    asignadas = list(user.capillas.all())
-    parroquias = [c.parroquia_id for c in asignadas if c.es_sede_principal]
-    ids = {str(c.id) for c in asignadas}
-    if parroquias:
-        ids |= {str(i) for i in CapillaModel.objects.filter(parroquia_id__in=parroquias).values_list('id', flat=True)}
-    return ids
+    return {str(i) for i in user.capillas.values_list('id', flat=True)}

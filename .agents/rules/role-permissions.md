@@ -49,8 +49,8 @@ Por decisión eclesiástica y operativa de la parroquia:
 | **`ADMINISTRADOR`** | Total (`add`, `change`, `soft-del`, `view`) | Total | Total | Total | Crear/Editar (solo roles eclesiásticos) | Solo lectura básica |
 | **`PARROCO`** | Total (en su parroquia/capillas) | Total | Total | Total | Crear/Editar (`RECTOR`, `SACERDOTE`, `SECRETARIO`) | Solo lectura jurisdicción |
 | **`RECTOR`** | Total (en su capilla asignada) | Total | Total (su capilla) | Editar (su capilla) | Crear/Editar (`SECRETARIO` en su capilla) | Solo lectura su capilla |
-| **`SACERDOTE`** | `add`, `change`, `view` | `add`, `change`, `view` | Solo lectura (`view`) | Solo lectura (`view`) | Cero permisos | Sin acceso |
-| **`SECRETARIO`** | `add`, `change`, `view` | `add`, `change`, `view` | Solo lectura (`view`) | Solo lectura (`view`) | Cero permisos | Sin acceso |
+| **`SACERDOTE`** | `add`, `change`, `view` | `add`, `change`, `view` | `view` y `add` (solo en su capilla) | Solo lectura (`view`) | Cero permisos | Sin acceso |
+| **`SECRETARIO`** | `add`, `change`, `view` | `add`, `change`, `view` | `view` y `add` (solo en su capilla) | Solo lectura (`view`) | Cero permisos | Sin acceso |
 | **`FELIGRES`** | Solo `view` de sus partidas | Solo `view` de su perfil | Sin acceso | Solo lectura (`view`) | Cero permisos | Sin acceso |
 
 *Nota: La acción `soft-del` corresponde a la baja lógica o anulación; el borrado físico está prohibido para todos los roles.*
@@ -76,7 +76,7 @@ Esta validación reside en `UserCreateUpdateSerializer.validate()` comparando `r
   - **Sede Principal:** Parroquia Santísima Trinidad.
   - **Registros Históricos:** Los más de 22,800 registros legados corresponden históricamente al **Santuario Jesús del Gran Poder**.
 - **Asignación Multi-Capilla:** Los usuarios eclesiásticos (`PARROCO`, `RECTOR`, `SACERDOTE`) pueden estar vinculados a múltiples capillas mediante la relación `User.capillas`.
-- **Regla de Filtrado:** Todo usuario autenticado que no sea superusuario ni tenga rol `SUPERADMIN` o `ADMINISTRADOR` ve y escribe **única y exclusivamente** en las partidas, libros y capillas de su jurisdicción. Una capilla marcada como sede principal otorga jurisdicción sobre todas las capillas de su parroquia. La lógica vive en un único helper:
+- **Regla de Filtrado:** Todo usuario autenticado que no sea superusuario ni tenga rol `SUPERADMIN` o `ADMINISTRADOR` ve y escribe **única y exclusivamente** en las partidas, libros y capillas de su jurisdicción. La jurisdicción es estricta por capilla asignada: ser sede principal no otorga acceso a las demás capillas de la parroquia. La única vista que abarca todas las capillas es Búsqueda de Sacramentos (solo lectura). La lógica vive en un único helper:
   ```python
   from apps.authentication.permissions import capillas_en_jurisdiccion
   ids = capillas_en_jurisdiccion(request.user)  # None = sin restricción

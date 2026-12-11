@@ -64,7 +64,7 @@ class BusquedaSacramentoListSerializer(serializers.ModelSerializer):
     partida_id = serializers.UUIDField(source='id', read_only=True)
     tipo_sacramento = serializers.SerializerMethodField()
     numero_libro = serializers.ReadOnlyField(source='libro.numero_libro')
-    capilla_nombre = serializers.SerializerMethodField()
+    capilla_nombre = serializers.ReadOnlyField(source='libro.capilla.nombre')
     capilla_id = serializers.ReadOnlyField(source='libro.capilla.id')
     sacerdote_nombre = serializers.SerializerMethodField()
     titular_principal = serializers.SerializerMethodField()
@@ -94,15 +94,6 @@ class BusquedaSacramentoListSerializer(serializers.ModelSerializer):
             'estado_partida',
             'observaciones',
         ]
-
-    def get_capilla_nombre(self, obj):
-        # En FidesSystem las actas digitalizadas históricas pertenecen canónicamente al Santuario Jesús del Gran Poder
-        if obj.libro and obj.libro.capilla:
-            nom = obj.libro.capilla.nombre
-            if 'TRINIDAD' in nom.upper():
-                return 'SANTUARIO JESÚS DEL GRAN PODER'
-            return nom
-        return 'SANTUARIO JESÚS DEL GRAN PODER'
 
     def get_tipo_sacramento(self, obj):
         if obj.libro:
