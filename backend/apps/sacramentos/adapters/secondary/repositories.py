@@ -11,7 +11,8 @@ from .models import (
 
 ROLES_BAUTISMO = ('bautizado', 'padre', 'madre', 'padrino', 'madrina')
 CAMPOS_PERSONA = ('nombres', 'apellido_paterno', 'apellido_materno', 'ci',
-                  'fecha_nacimiento', 'lugar_nacimiento', 'sexo')
+                  'fecha_nacimiento', 'lugar_nacimiento', 'sexo',
+                  'reg_civil_oficialia', 'reg_civil_libro', 'reg_civil_partida')
 
 
 def _id(valor):
@@ -45,7 +46,15 @@ class DjangoSacramentoRepository(BautismoRepositoryPort):
 
     def crear_persona(self, datos, tipo_persona):
         campos = {k: datos.get(k) for k in CAMPOS_PERSONA if datos.get(k) not in (None, '')}
+        # apellido_paterno es obligatorio en BD; padres/padrinos pueden venir solo con nombre
+        campos.setdefault('apellido_paterno', '')
         return str(PersonaModel.objects.create(tipo_persona=tipo_persona, **campos).id)
+
+    def obtener_persona(self, persona_id):
+        p = PersonaModel.objects.filter(pk=persona_id).values(*CAMPOS_PERSONA).first()
+        if p and p.get('fecha_nacimiento'):
+            p['fecha_nacimiento'] = p['fecha_nacimiento'].isoformat()
+        return p
 
     def obtener_bautismo(self, partida_id):
         b = (PartidaBautismoModel.objects.select_related('partida', 'partida__libro')
@@ -60,6 +69,7 @@ class DjangoSacramentoRepository(BautismoRepositoryPort):
             'numero_partida': p.numero_partida,
             'fecha_sacramento': p.fecha_sacramento.isoformat() if p.fecha_sacramento else None,
             'sacerdote_celebrante': _id(p.sacerdote_celebrante_id),
+            'sacerdote_certificador': _id(p.sacerdote_certificador_id),
             'observaciones': p.observaciones,
             'estado_partida': p.estado_partida,
             'hijo_legitimo': b.hijo_legitimo,
@@ -75,6 +85,7 @@ class DjangoSacramentoRepository(BautismoRepositoryPort):
             'numero_partida': datos['numero_partida'],
             'fecha_sacramento': datos['fecha_sacramento'],
             'sacerdote_celebrante_id': datos.get('sacerdote_celebrante'),
+            'sacerdote_certificador_id': datos.get('sacerdote_certificador'),
             'observaciones': datos.get('observaciones'),
         }
 

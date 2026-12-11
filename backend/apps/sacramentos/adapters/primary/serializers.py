@@ -48,6 +48,7 @@ class LibroSacramentalSerializer(serializers.ModelSerializer):
 
 class PartidaBaseSerializer(serializers.ModelSerializer):
     sacerdote_nombre = serializers.SerializerMethodField()
+    sacerdote_certificador_nombre = serializers.StringRelatedField(source='sacerdote_certificador')
     libro_numero = serializers.ReadOnlyField(source='libro.numero_libro')
     tipo_sacramento = serializers.ReadOnlyField(source='libro.tipo_sacramento')
     capilla_nombre = serializers.ReadOnlyField(source='libro.capilla.nombre')
@@ -171,9 +172,19 @@ class BusquedaSacramentoDetalleSerializer(BusquedaSacramentoListSerializer):
 BusquedaSacramentoSerializer = BusquedaSacramentoListSerializer
 
 
+class PersonaNombreLecturaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PersonaModel
+        fields = ['id', 'nombres', 'apellido_paterno', 'apellido_materno']
+
+
 class PartidaBautismoSerializer(serializers.ModelSerializer):
     partida_detalle = PartidaBaseSerializer(source='partida', read_only=True)
     bautizado_detalle = PersonaSerializer(source='bautizado', read_only=True)
+    padre_detalle = PersonaNombreLecturaSerializer(source='padre', read_only=True)
+    madre_detalle = PersonaNombreLecturaSerializer(source='madre', read_only=True)
+    padrino_detalle = PersonaNombreLecturaSerializer(source='padrino', read_only=True)
+    madrina_detalle = PersonaNombreLecturaSerializer(source='madrina', read_only=True)
     padre_nombre = serializers.StringRelatedField(source='padre')
     madre_nombre = serializers.StringRelatedField(source='madre')
     padrino_nombre = serializers.StringRelatedField(source='padrino')
@@ -215,24 +226,39 @@ class AuditoriaPartidaSerializer(serializers.ModelSerializer):
 
 # --- Entrada de escritura de bautismos (validación HTTP; la lógica vive en los casos de uso) ---
 
-class PersonaNuevaSerializer(serializers.Serializer):
-    nombres = serializers.CharField(max_length=100)
-    apellido_paterno = serializers.CharField(max_length=100)
-    apellido_materno = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
-    ci = serializers.CharField(max_length=20, required=False, allow_blank=True, allow_null=True)
+def _texto(max_length, requerido=False):
+    if requerido:
+        return serializers.CharField(max_length=max_length)
+    return serializers.CharField(max_length=max_length, required=False, allow_blank=True, allow_null=True)
+
+
+class PersonaNombreSerializer(serializers.Serializer):
+    """Padres y padrinos: se registran solo con nombre (datos incompletos permitidos)."""
+    nombres = _texto(100, requerido=True)
+    apellido_paterno = _texto(100)
+    apellido_materno = _texto(100)
+
+
+class BautizadoSerializer(PersonaNombreSerializer):
+    """El bautizado exige CI y sexo."""
+    apellido_paterno = _texto(100, requerido=True)
+    ci = _texto(20, requerido=True)
+    sexo = serializers.ChoiceField(choices=['M', 'F'])
     fecha_nacimiento = serializers.DateField(required=False, allow_null=True)
-    lugar_nacimiento = serializers.CharField(max_length=150, required=False, allow_blank=True, allow_null=True)
-    sexo = serializers.ChoiceField(choices=['M', 'F'], required=False, allow_null=True, allow_blank=True)
+    lugar_nacimiento = _texto(150)
+    reg_civil_oficialia = _texto(50)
+    reg_civil_libro = _texto(50)
+    reg_civil_partida = _texto(50)
 
 
-class PersonaRefSerializer(serializers.Serializer):
-    """Persona existente por id, o persona nueva explícita. Nunca por coincidencia de nombre."""
+class SacerdoteRefSerializer(serializers.Serializer):
+    """Sacerdote existente (id) o nuevo explícito: evita duplicar al mismo sacerdote en cada partida."""
     id = serializers.UUIDField(required=False)
-    nueva = PersonaNuevaSerializer(required=False)
+    nueva = PersonaNombreSerializer(required=False)
 
     def validate(self, attrs):
         if bool(attrs.get('id')) == bool(attrs.get('nueva')):
-            raise serializers.ValidationError("Indique 'id' de una persona existente o 'nueva' con sus datos, no ambos.")
+            raise serializers.ValidationError("Indique 'id' de un sacerdote existente o 'nueva' con su nombre, no ambos.")
         return attrs
 
 
@@ -241,14 +267,15 @@ class BautismoEscrituraSerializer(serializers.Serializer):
     numero_folio = serializers.CharField(max_length=50)
     numero_partida = serializers.CharField(max_length=50)
     fecha_sacramento = serializers.DateField()
-    sacerdote_celebrante = serializers.UUIDField(required=False, allow_null=True)
+    sacerdote_celebrante = SacerdoteRefSerializer(required=False, allow_null=True)
+    sacerdote_certificador = SacerdoteRefSerializer(required=False, allow_null=True)
     observaciones = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     hijo_legitimo = serializers.BooleanField(required=False, default=True)
-    bautizado = PersonaRefSerializer()
-    padre = PersonaRefSerializer(required=False, allow_null=True)
-    madre = PersonaRefSerializer(required=False, allow_null=True)
-    padrino = PersonaRefSerializer(required=False, allow_null=True)
-    madrina = PersonaRefSerializer(required=False, allow_null=True)
+    bautizado = BautizadoSerializer()
+    padre = PersonaNombreSerializer(required=False, allow_null=True)
+    madre = PersonaNombreSerializer(required=False, allow_null=True)
+    padrino = PersonaNombreSerializer(required=False, allow_null=True)
+    madrina = PersonaNombreSerializer(required=False, allow_null=True)
 
 
 class AnularPartidaSerializer(serializers.Serializer):

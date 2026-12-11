@@ -44,8 +44,9 @@ class _BaseBautismoUseCase:
             raise NoEncontradoError("La partida de bautismo no existe.")
         return actual
 
-    def _preparar(self, datos: Dict[str, Any], capillas_permitidas, excluir_partida_id=None) -> Dict[str, Any]:
-        """Valida libro, jurisdicción, ubicación única y resuelve personas. Devuelve datos listos para persistir."""
+    def _preparar(self, datos: Dict[str, Any], capillas_permitidas, anterior: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Valida libro, jurisdicción y ubicación única; guarda personas. Devuelve datos listos para persistir."""
+        anterior = anterior or {}
         libro = self.repo.obtener_libro(str(datos['libro']))
         if not libro:
             raise DatosInvalidosError("El libro sacramental indicado no existe.")
@@ -58,42 +59,56 @@ class _BaseBautismoUseCase:
         except ValueError as e:
             raise DatosInvalidosError(str(e))
         if self.repo.existe_partida(libro['id'], ubicacion.numero_folio, ubicacion.numero_partida,
-                                    excluir_partida_id=excluir_partida_id):
+                                    excluir_partida_id=anterior.get('id')):
             raise PartidaDuplicadaError(f"Ya existe una partida registrada en {ubicacion}.")
-
-        sacerdote = datos.get('sacerdote_celebrante')
-        if sacerdote and not self.repo.existe_persona(str(sacerdote)):
-            raise DatosInvalidosError("El sacerdote celebrante indicado no existe.")
 
         listos = {
             'libro': libro['id'],
             'numero_folio': ubicacion.numero_folio,
             'numero_partida': ubicacion.numero_partida,
             'fecha_sacramento': datos['fecha_sacramento'],
-            'sacerdote_celebrante': str(sacerdote) if sacerdote else None,
             'observaciones': datos.get('observaciones'),
             'hijo_legitimo': datos.get('hijo_legitimo', True),
+            'sacerdote_celebrante': self._resolver_sacerdote(datos.get('sacerdote_celebrante')),
+            'sacerdote_certificador': self._resolver_sacerdote(datos.get('sacerdote_certificador')),
         }
         for rol, tipo in TIPO_PERSONA_POR_ROL.items():
-            listos[rol] = self._resolver_persona(rol, datos.get(rol), tipo)
+            listos[rol] = self._guardar_persona(datos.get(rol), tipo, anterior.get(rol))
         if not listos['bautizado']:
             raise DatosInvalidosError("El bautizado es obligatorio.")
         return listos
 
-    def _resolver_persona(self, rol: str, ref: Optional[Dict[str, Any]], tipo_persona: str) -> Optional[str]:
-        """
-        Nunca empareja personas por nombre: o se elige una existente por id,
-        o se crea una nueva de forma explícita.
-        """
+    def _resolver_sacerdote(self, ref: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Sacerdote existente por id o nuevo explícito (tipo SACERDOTE)."""
         if not ref:
             return None
         if ref.get('id'):
             if not self.repo.existe_persona(str(ref['id'])):
-                raise DatosInvalidosError(f"La persona seleccionada como {rol} no existe.")
+                raise DatosInvalidosError("El sacerdote seleccionado no existe.")
             return str(ref['id'])
-        if ref.get('nueva'):
-            return self.repo.crear_persona(ref['nueva'], tipo_persona)
-        return None
+        return self.repo.crear_persona(ref['nueva'], 'SACERDOTE')
+
+    def _guardar_persona(self, datos_persona: Optional[Dict[str, Any]], tipo: str,
+                         actual_id: Optional[str]) -> Optional[str]:
+        """
+        Las personas de la partida se registran con los datos escritos (nunca se buscan por nombre).
+        Al editar, si los datos no cambiaron se conserva la misma persona; si cambiaron se crea
+        una nueva, porque la persona anterior podría estar vinculada a otras partidas.
+        """
+        # Nota: los cambios dejan personas huérfanas; la Fase 1.3 (Personas) las podrá depurar
+        if not datos_persona:
+            return None
+        if actual_id:
+            actual = self.repo.obtener_persona(actual_id)
+            if actual and all(_norm(actual.get(k)) == _norm(v) for k, v in datos_persona.items()):
+                return actual_id
+        return self.repo.crear_persona(datos_persona, tipo)
+
+
+def _norm(valor) -> str:
+    if hasattr(valor, 'isoformat'):
+        valor = valor.isoformat()
+    return str(valor or '').strip().upper()
 
 
 class RegistrarBautismoUseCase(_BaseBautismoUseCase):
@@ -113,7 +128,7 @@ class EditarBautismoUseCase(_BaseBautismoUseCase):
         _verificar_jurisdiccion(anterior['capilla_id'], capillas_permitidas)
         if anterior['estado_partida'] == 'ANULADA':
             raise PartidaAnuladaError("No se puede editar una partida ANULADA.")
-        listos = self._preparar(datos, capillas_permitidas, excluir_partida_id=partida_id)
+        listos = self._preparar(datos, capillas_permitidas, anterior={**anterior, 'id': partida_id})
         self.repo.actualizar_bautismo(partida_id, listos, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'MODIFICACION', anterior,
                                       self.repo.obtener_bautismo(partida_id), ip_origen=ip_origen)

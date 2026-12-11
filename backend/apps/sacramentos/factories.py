@@ -17,3 +17,8 @@ def get_editar_bautismo_use_case() -> EditarBautismoUseCase:
 
 def get_anular_bautismo_use_case() -> AnularBautismoUseCase:
     return AnularBautismoUseCase(DjangoSacramentoRepository())
+
+
+def get_pdf_generator():
+    from apps.sacramentos.adapters.secondary.certificado_pdf import ReportLabCertificadoGenerator
+    return ReportLabCertificadoGenerator()

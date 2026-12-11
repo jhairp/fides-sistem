@@ -28,7 +28,8 @@ class CanManageSacramentosPermission(permissions.BasePermission):
     """
     Lectura: cualquier usuario autenticado (el queryset se filtra por jurisdicción).
     Crear/editar partidas: SUPERADMIN, ADMINISTRADOR, PARROCO, RECTOR, SACERDOTE, SECRETARIO.
-    Anular (acción 'anular'): solo SUPERADMIN, ADMINISTRADOR, PARROCO, RECTOR (role-permissions.md §4).
+    Acciones restringidas (por defecto 'anular'; la vista puede ampliarlas con
+    `acciones_restringidas`): solo SUPERADMIN, ADMINISTRADOR, PARROCO, RECTOR (role-permissions.md §4).
     """
     message = "No tiene permisos para gestionar partidas sacramentales."
     ESCRITURA_ROLES = {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO'}
@@ -42,7 +43,8 @@ class CanManageSacramentosPermission(permissions.BasePermission):
             return True
         if user.is_superuser:
             return True
-        roles = self.ANULACION_ROLES if getattr(view, 'action', None) == 'anular' else self.ESCRITURA_ROLES
+        restringidas = getattr(view, 'acciones_restringidas', {'anular'})
+        roles = self.ANULACION_ROLES if getattr(view, 'action', None) in restringidas else self.ESCRITURA_ROLES
         return _tiene_rol(user, roles)
 
 

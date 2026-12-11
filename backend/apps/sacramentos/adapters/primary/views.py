@@ -2,12 +2,14 @@ from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from django.db import transaction
 from apps.authentication.permissions import CanManageSacramentosPermission, capillas_en_jurisdiccion
 from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
 from apps.sacramentos.factories import (
     get_anular_bautismo_use_case,
     get_editar_bautismo_use_case,
+    get_pdf_generator,
     get_registrar_bautismo_use_case,
 )
 from apps.sacramentos.models import (
@@ -88,6 +90,12 @@ class CapillaViewSet(viewsets.ModelViewSet):
 
 class PersonaViewSet(viewsets.ModelViewSet):
     queryset = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        tipo = self.request.query_params.get('tipo_persona')
+        return qs.filter(tipo_persona=tipo.upper()) if tipo else qs
+
     serializer_class = PersonaSerializer
     permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
@@ -101,8 +109,13 @@ class PersonaViewSet(viewsets.ModelViewSet):
 
 
 class LibroSacramentalViewSet(viewsets.ModelViewSet):
+    """
+    Crear libros: roles de escritura, solo en capillas de su jurisdicción.
+    Editar o archivar: solo roles de gobierno (acciones_restringidas).
+    """
     serializer_class = LibroSacramentalSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
+    acciones_restringidas = {'update', 'partial_update', 'destroy'}
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_libro', 'tipo_sacramento']
 
@@ -115,6 +128,20 @@ class LibroSacramentalViewSet(viewsets.ModelViewSet):
         if tipo:
             qs = qs.filter(tipo_sacramento=tipo.upper())
         return qs
+
+    def _verificar_capilla(self, serializer):
+        ids = capillas_en_jurisdiccion(self.request.user)
+        capilla = serializer.validated_data.get('capilla')
+        if ids is not None and capilla and str(capilla.id) not in ids:
+            raise PermissionDenied("No tiene jurisdicción sobre la capilla indicada.")
+
+    def perform_create(self, serializer):
+        self._verificar_capilla(serializer)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._verificar_capilla(serializer)
+        serializer.save()
 
     def paginate_queryset(self, queryset):
         # ?all=true devuelve la lista completa para selectores (los libros son pocos)
@@ -171,8 +198,9 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
 
     def __init__(self, registrar_factory=get_registrar_bautismo_use_case,
                  editar_factory=get_editar_bautismo_use_case,
-                 anular_factory=get_anular_bautismo_use_case, **kwargs):
+                 anular_factory=get_anular_bautismo_use_case, pdf_factory=get_pdf_generator, **kwargs):
         super().__init__(**kwargs)
+        self.pdf_factory = pdf_factory
         self.registrar_factory = registrar_factory
         self.editar_factory = editar_factory
         self.anular_factory = anular_factory
@@ -229,6 +257,40 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
         except SacramentoError as exc:
             return _error_http(exc)
         return self._respuesta(pk, status.HTTP_200_OK)
+
+    @action(detail=True, methods=['get'])
+    def certificado(self, request, pk=None):
+        """PDF del certificado (solo cuerpo, para hoja membretada). ?presbitero=<persona_id> firma."""
+        from django.http import HttpResponse
+        from apps.sacramentos.adapters.secondary.certificado_pdf import fecha_larga
+
+        b = self.get_object()  # 404 si está fuera de la jurisdicción
+        p = b.partida
+        n = lambda persona: str(persona) if persona else ''
+        presbitero = PersonaModel.objects.filter(pk=request.query_params.get('presbitero') or None).first()
+        notas = [p.observaciones] if p.observaciones else []
+        notas += [f"{x.tipo_anotacion}: {x.descripcion}" for x in b.notas_marginales.all()]
+        bt = b.bautizado
+        datos = {
+            'capilla': p.libro.capilla.nombre,
+            'ciudad': (p.libro.capilla.ciudad or 'LA PAZ').title(),
+            'presbitero': n(presbitero),
+            'libro': p.libro.numero_libro,
+            'folio': p.numero_folio,
+            'partida': p.numero_partida,
+            'bautizado': n(bt),
+            'fecha_bautismo': fecha_larga(p.fecha_sacramento),
+            'lugar_nacimiento': bt.lugar_nacimiento,
+            'fecha_nacimiento': fecha_larga(bt.fecha_nacimiento),
+            'padre': n(b.padre), 'madre': n(b.madre), 'padrino': n(b.padrino), 'madrina': n(b.madrina),
+            'rc_oficialia': bt.reg_civil_oficialia, 'rc_libro': bt.reg_civil_libro, 'rc_partida': bt.reg_civil_partida,
+            'certificador': n(p.sacerdote_certificador),
+            'notas': ' / '.join(notas),
+        }
+        pdf = self.pdf_factory().generar_certificado_pdf(datos)
+        resp = HttpResponse(pdf, content_type='application/pdf')
+        resp['Content-Disposition'] = f'inline; filename="certificado_bautismo_{p.libro.numero_libro}_{p.numero_folio}_{p.numero_partida}.pdf"'
+        return resp
 
     def destroy(self, request, *args, **kwargs):
         return Response(

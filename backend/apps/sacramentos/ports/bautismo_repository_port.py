@@ -27,6 +27,10 @@ class BautismoRepositoryPort(ABC):
         """Crea una persona nueva y devuelve su id."""
 
     @abstractmethod
+    def obtener_persona(self, persona_id: str) -> Optional[Dict[str, Any]]:
+        """Datos de la persona (campos de CAMPOS_PERSONA, fechas ISO) o None."""
+
+    @abstractmethod
     def obtener_bautismo(self, partida_id: str) -> Optional[Dict[str, Any]]:
         """Instantánea plana de la partida (ids como str) o None."""
 

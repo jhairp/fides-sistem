@@ -29,7 +29,7 @@ class BautismoEscrituraTests(APITestCase):
             capilla=cls.capilla_a, tipo_sacramento='BAUTISMO', numero_libro='1', fecha_apertura=date(2020, 1, 1))
         cls.libro_b = LibroSacramentalModel.objects.create(
             capilla=cls.capilla_b, tipo_sacramento='BAUTISMO', numero_libro='1', fecha_apertura=date(2020, 1, 1))
-        cls.persona = PersonaModel.objects.create(nombres='PERSONA', apellido_paterno='EXISTENTE')
+        cls.sacerdote = PersonaModel.objects.create(nombres='P. PRUEBA', apellido_paterno='X', tipo_persona='SACERDOTE')
 
         def usuario(nombre, rol, capillas=()):
             u = User.objects.create_user(username=nombre, password='x-no-usada')
@@ -47,8 +47,10 @@ class BautismoEscrituraTests(APITestCase):
             'numero_folio': folio,
             'numero_partida': partida,
             'fecha_sacramento': '2024-05-01',
-            'bautizado': {'nueva': {'nombres': 'NUEVO', 'apellido_paterno': 'BAUTIZADO'}},
-            'padre': {'id': str(self.persona.id)},
+            'bautizado': {'nombres': 'NUEVO', 'apellido_paterno': 'BAUTIZADO', 'ci': '123', 'sexo': 'M',
+                          'reg_civil_oficialia': '178'},
+            'padre': {'nombres': 'SOLO NOMBRE'},
+            'sacerdote_certificador': {'id': str(self.sacerdote.id)},
         }
 
     def crear(self, **kw):
@@ -69,7 +71,9 @@ class BautismoEscrituraTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
         partida = PartidaBaseModel.objects.get(pk=r.data['partida'])
         self.assertEqual(partida.numero_folio, '10')
-        self.assertEqual(str(partida.bautismo.padre_id), str(self.persona.id))  # persona existente por id
+        self.assertEqual(partida.bautismo.padre.nombres, 'SOLO NOMBRE')  # padre solo con nombre
+        self.assertEqual(partida.bautismo.bautizado.reg_civil_oficialia, '178')
+        self.assertEqual(partida.sacerdote_certificador_id, self.sacerdote.id)
         audit = AuditoriaPartidaModel.objects.get(partida=partida)
         self.assertEqual(audit.accion, 'CREACION')
         self.assertEqual(audit.usuario, self.secretario)
@@ -131,12 +135,38 @@ class BautismoEscrituraTests(APITestCase):
         self.assertEqual(audit.datos_anteriores['numero_folio'], '10')
         self.assertEqual(audit.datos_nuevos['numero_folio'], '11')
 
-    def test_persona_requiere_id_o_nueva_explicita(self):
+    def test_bautizado_exige_ci_y_sexo(self):
         self.client.force_authenticate(self.secretario)
         datos = self.payload()
         datos['bautizado'] = {'nombres': 'SOLO', 'apellido_paterno': 'NOMBRE'}
         r = self.client.post(URL, datos, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('ci', r.data['bautizado'])
+        self.assertIn('sexo', r.data['bautizado'])
+
+    def test_editar_sin_cambios_conserva_personas(self):
+        partida_id = self.crear().data['partida']
+        antes = PartidaBaseModel.objects.get(pk=partida_id).bautismo.bautizado_id
+        self.client.put(f'{URL}{partida_id}/', self.payload(), format='json')
+        self.assertEqual(PartidaBaseModel.objects.get(pk=partida_id).bautismo.bautizado_id, antes)
+
+    def test_certificado_pdf(self):
+        partida_id = self.crear().data['partida']
+        r = self.client.get(f'{URL}{partida_id}/certificado/', {'presbitero': str(self.sacerdote.id)})
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(r.content.startswith(b'%PDF'))
+
+    def test_secretario_crea_libro_solo_en_su_capilla(self):
+        self.client.force_authenticate(self.secretario)
+        base = {'tipo_sacramento': 'BAUTISMO', 'numero_libro': '99', 'fecha_apertura': '2024-01-01'}
+        r = self.client.post('/api/sacramentos/libros/', {**base, 'capilla': str(self.capilla_b.id)}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+        r = self.client.post('/api/sacramentos/libros/', {**base, 'capilla': str(self.capilla_a.id)}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        # El secretario no edita ni archiva libros
+        r = self.client.patch(f"/api/sacramentos/libros/{r.data['id']}/", {'numero_libro': '98'}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_selector_de_libros_filtra_por_jurisdiccion_y_tipo(self):
         self.client.force_authenticate(self.secretario)
