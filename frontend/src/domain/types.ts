@@ -11,6 +11,10 @@ export interface Persona {
   domicilio?: string;
   telefono?: string;
   nombre_completo?: string;
+  tipo_persona?: string;
+  reg_civil_oficialia?: string;
+  reg_civil_libro?: string;
+  reg_civil_partida?: string;
 }
 
 export interface Capilla {
@@ -59,6 +63,8 @@ export interface PartidaBase {
   fecha_sacramento: string;
   sacerdote_celebrante?: string;
   sacerdote_nombre?: string;
+  sacerdote_certificador?: string | null;
+  sacerdote_certificador_nombre?: string | null;
   observaciones?: string;
   imagen_escaneada_url?: string;
   estado_partida: 'ACTIVA' | 'RECTIFICADA' | 'ANULADA';
@@ -76,6 +82,10 @@ export interface PartidaBautismo {
   madre?: string;
   padrino?: string;
   madrina?: string;
+  padre_detalle?: PersonaNombre | null;
+  madre_detalle?: PersonaNombre | null;
+  padrino_detalle?: PersonaNombre | null;
+  madrina_detalle?: PersonaNombre | null;
   padre_nombre?: string | null;
   madre_nombre?: string | null;
   padrino_nombre?: string | null;
@@ -83,22 +93,42 @@ export interface PartidaBautismo {
   hijo_legitimo: boolean;
 }
 
-/** Persona existente (por id) o nueva explícita: el backend nunca empareja por nombre. */
-export type PersonaRef = { id: string } | { nueva: Persona };
+/** Padres y padrinos: solo nombre (datos incompletos permitidos). */
+export interface PersonaNombre {
+  nombres: string;
+  apellido_paterno?: string;
+  apellido_materno?: string;
+}
+
+/** El bautizado exige CI y sexo. */
+export interface BautizadoDatos extends PersonaNombre {
+  apellido_paterno: string;
+  ci: string;
+  sexo: 'M' | 'F' | '';
+  fecha_nacimiento?: string | null;
+  lugar_nacimiento?: string;
+  reg_civil_oficialia?: string;
+  reg_civil_libro?: string;
+  reg_civil_partida?: string;
+}
+
+/** Sacerdote existente (id) o nuevo explícito, para no duplicarlo en cada partida. */
+export type SacerdoteRef = { id: string } | { nueva: PersonaNombre };
 
 export interface BautismoPayload {
   libro: string;
   numero_folio: string;
   numero_partida: string;
   fecha_sacramento: string;
-  sacerdote_celebrante?: string | null;
+  sacerdote_celebrante?: SacerdoteRef | null;
+  sacerdote_certificador?: SacerdoteRef | null;
   observaciones?: string;
   hijo_legitimo: boolean;
-  bautizado: PersonaRef;
-  padre?: PersonaRef | null;
-  madre?: PersonaRef | null;
-  padrino?: PersonaRef | null;
-  madrina?: PersonaRef | null;
+  bautizado: BautizadoDatos;
+  padre?: PersonaNombre | null;
+  madre?: PersonaNombre | null;
+  padrino?: PersonaNombre | null;
+  madrina?: PersonaNombre | null;
 }
 
 export interface PartidaMatrimonio {

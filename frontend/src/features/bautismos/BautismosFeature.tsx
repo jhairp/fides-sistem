@@ -1,30 +1,32 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Plus } from 'lucide-react';
-import type { BautismoPayload, LibroSacramental, PartidaBautismo } from '../../domain/types';
+import { BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
+import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
 import { useActionAlert } from '../../hooks/useActionAlert';
 import { useAuth } from '../../hooks/useAuth';
 import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
-import { FeatureTable } from '../../components/common/FeatureTable';
+import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
 import { EditButton } from '../../components/common/TableButtons';
 import { BautismoFormModal } from './BautismoFormModal';
 import { AnularBautismoModal } from './AnularBautismoModal';
+import { NuevoLibroModal } from './NuevoLibroModal';
+import { VerActaModal } from './VerActaModal';
+import { ImprimirCertificadoModal } from './ImprimirCertificadoModal';
+import { fechaDMY, nombreDe } from './utils';
 
 // Solo ergonomía: el backend valida (CanManageSacramentosPermission)
 const ROLES_ANULACION = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
 
-const nombreBautizado = (b: PartidaBautismo) => {
-  const p = b.bautizado_detalle;
-  return p ? `${p.nombres} ${p.apellido_paterno} ${p.apellido_materno || ''}`.trim() : '—';
-};
-
 const ubicacion = (b: PartidaBautismo) => {
   const p = b.partida_detalle;
-  return p ? `L. ${p.libro_numero} / F. ${p.numero_folio} / P. ${p.numero_partida}` : '—';
+  return p ? `LIBRO ${p.libro_numero} / FOLIO ${p.numero_folio} / PARTIDA ${p.numero_partida}` : '—';
 };
+
+const btnAccion =
+  'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-blue-700 dark:text-blue-300 text-[10px] font-bold uppercase transition-all shadow-sm cursor-pointer border border-blue-200 dark:border-slate-700';
 
 export const BautismosFeature: React.FC = () => {
   const { user } = useAuth();
@@ -32,29 +34,45 @@ export const BautismosFeature: React.FC = () => {
 
   const [bautismos, setBautismos] = useState<PartidaBautismo[]>([]);
   const [libros, setLibros] = useState<LibroSacramental[]>([]);
+  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [formAbierto, setFormAbierto] = useState(false);
+  const [libroAbierto, setLibroAbierto] = useState(false);
   const [editando, setEditando] = useState<PartidaBautismo | null>(null);
+  const [viendo, setViendo] = useState<PartidaBautismo | null>(null);
+  const [imprimiendo, setImprimiendo] = useState<PartidaBautismo | null>(null);
   const [anulando, setAnulando] = useState<PartidaBautismo | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
   // El indicador de carga lo enciende quien recarga (evita setState síncrono dentro del efecto)
   const cargar = useCallback(
-    () =>
+    (q?: string) =>
       bautismosService
-        .getBautismos()
+        .getBautismos(q)
         .then(setBautismos)
         .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PARTIDAS'), 3000))
         .finally(() => setLoading(false)),
     [triggerAlert]
   );
+  const cargarSacerdotes = () => bautismosService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
 
   useEffect(() => {
-    cargar();
     bautismosService.getLibrosBautismo().then(setLibros).catch(() => setLibros([]));
-  }, [cargar]);
+    bautismosService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
+  }, []);
+
+  // Búsqueda en el backend (todas las partidas de su capilla), con espera breve al escribir
+  useEffect(() => {
+    const t = setTimeout(() => cargar(searchTerm.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchTerm, cargar]);
+
+  const recargar = () => {
+    setLoading(true);
+    cargar(searchTerm.trim());
+  };
 
   const cerrarForm = () => {
     setFormAbierto(false);
@@ -72,11 +90,38 @@ export const BautismosFeature: React.FC = () => {
         triggerAlert('creado', 'PARTIDA DE BAUTISMO REGISTRADA');
       }
       cerrarForm();
-      setLoading(true);
-      cargar();
+      recargar();
+      cargarSacerdotes(); // por si se registró un sacerdote nuevo
     } catch (err) {
       // El modal sigue abierto para no perder lo digitado
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL GUARDAR LA PARTIDA'), 3500);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const crearLibro = async (datos: { capilla: string; numero_libro: string; fecha_apertura: string }) => {
+    setGuardando(true);
+    try {
+      const libro = await bautismosService.createLibro(datos);
+      setLibros((ls) => [...ls, libro]);
+      setLibroAbierto(false);
+      triggerAlert('creado', `LIBRO ${libro.numero_libro} CREADO`);
+    } catch (err) {
+      triggerAlert('error', mensajeErrorApi(err, 'ERROR AL CREAR EL LIBRO'), 3500);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const imprimir = async (presbiteroId: string) => {
+    if (!imprimiendo) return;
+    setGuardando(true);
+    try {
+      await bautismosService.abrirCertificado(imprimiendo.partida, presbiteroId);
+      setImprimiendo(null);
+    } catch {
+      triggerAlert('error', 'NO SE PUDO GENERAR EL CERTIFICADO', 3500);
     } finally {
       setGuardando(false);
     }
@@ -89,8 +134,7 @@ export const BautismosFeature: React.FC = () => {
       await bautismosService.anularBautismo(anulando.partida, motivo);
       triggerAlert('eliminado', 'PARTIDA DE BAUTISMO ANULADA (BAJA LÓGICA)');
       setAnulando(null);
-      setLoading(true);
-      cargar();
+      recargar();
     } catch (err) {
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL ANULAR LA PARTIDA'), 3500);
     } finally {
@@ -98,62 +142,99 @@ export const BautismosFeature: React.FC = () => {
     }
   };
 
-  const columns = [
+  const columns: TableColumn<PartidaBautismo>[] = [
     {
       header: 'Bautizado',
-      render: (b: PartidaBautismo) => (
-        <div className="flex items-center gap-2 font-bold">
-          <div className="w-6 h-6 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-            <BookOpen className="w-3.5 h-3.5" />
-          </div>
-          <span>{nombreBautizado(b)}</span>
-        </div>
-      ),
-    },
-    { header: 'Libro / Folio / Partida', render: (b: PartidaBautismo) => <span>{ubicacion(b)}</span> },
-    { header: 'Fecha', render: (b: PartidaBautismo) => <span>{b.partida_detalle?.fecha_sacramento || '—'}</span> },
-    {
-      header: 'Padres',
-      render: (b: PartidaBautismo) => <span>{b.padre_nombre || '—'} / {b.madre_nombre || '—'}</span>,
-    },
-    {
-      header: 'Estado Partida',
-      render: (b: PartidaBautismo) => {
+      render: (b) => {
         const anulada = b.partida_detalle?.estado_partida === 'ANULADA';
         return (
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${anulada
-            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-            : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'}`}>
-            {b.partida_detalle?.estado_partida || '—'}
-          </span>
+          <div className="space-y-0.5">
+            <p className="font-bold text-slate-900 dark:text-slate-100 uppercase text-xs flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+              <span className={anulada ? 'line-through text-slate-400' : ''}>{nombreDe(b.bautizado_detalle) || '—'}</span>
+              {anulada && <span className="px-1.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-[9px]">ANULADA</span>}
+            </p>
+            {b.bautizado_detalle?.ci && (
+              <p className="text-[10px] font-semibold text-slate-400 uppercase pl-5">CI: {b.bautizado_detalle.ci}</p>
+            )}
+          </div>
         );
       },
     },
     {
+      header: 'Fecha Nacimiento',
+      render: (b) => (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 font-mono">
+          <Cake className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+          <span>{fechaDMY(b.bautizado_detalle?.fecha_nacimiento) || 'NO ESPECIFICADA'}</span>
+        </span>
+      ),
+    },
+    {
+      header: 'Ubicación Canónica (Libro / Página / Partida)',
+      render: (b) => (
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-2 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700/60 text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
+            <span className="text-blue-600 dark:text-blue-400">LIBRO {b.partida_detalle?.libro_numero}</span>
+            <span className="text-slate-400 dark:text-slate-600">•</span>
+            <span className="text-amber-600 dark:text-amber-400">FOLIO {b.partida_detalle?.numero_folio}</span>
+            <span className="text-slate-400 dark:text-slate-600">•</span>
+            <span className="text-emerald-600 dark:text-emerald-400">PARTIDA {b.partida_detalle?.numero_partida}</span>
+          </div>
+          <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase flex items-center gap-1">
+            <MapPin className="w-3 h-3 text-slate-400" />
+            <span>{b.partida_detalle?.capilla_nombre}</span>
+          </p>
+        </div>
+      ),
+    },
+    {
+      header: 'Fecha Celebración',
+      render: (b) => (
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 font-mono">
+          <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+          <span>{fechaDMY(b.partida_detalle?.fecha_sacramento)}</span>
+        </span>
+      ),
+    },
+    {
+      header: 'Sacerdote Celebrante',
+      render: (b) => (
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase">
+          {b.partida_detalle?.sacerdote_nombre || '—'}
+        </span>
+      ),
+    },
+    {
       header: 'Acciones',
-      className: 'text-right',
-      render: (b: PartidaBautismo) =>
-        b.partida_detalle?.estado_partida === 'ANULADA' ? null : (
-          <div className="flex justify-end gap-2">
-            <EditButton title="Editar partida" onClick={() => { setEditando(b); setFormAbierto(true); }} />
-            {puedeAnular && (
+      className: 'text-center',
+      render: (b) => {
+        const activa = b.partida_detalle?.estado_partida !== 'ANULADA';
+        return (
+          <div className="flex items-center justify-center gap-1.5">
+            {activa && <EditButton title="Editar partida" onClick={() => { setEditando(b); setFormAbierto(true); }} />}
+            <button onClick={() => setViendo(b)} className={btnAccion} title="Ver acta">
+              <Eye className="w-3.5 h-3.5" /> <span>VER ACTA</span>
+            </button>
+            {activa && (
+              <button onClick={() => setImprimiendo(b)} className={btnAccion} title="Imprimir certificado">
+                <Printer className="w-3.5 h-3.5" /> <span>CERTIFICADO</span>
+              </button>
+            )}
+            {activa && puedeAnular && (
               <button
                 onClick={() => setAnulando(b)}
-                className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-300 text-[10px] font-bold uppercase transition-all cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-300 text-[10px] font-bold uppercase transition-all cursor-pointer"
                 title="Anular partida (baja lógica)"
               >
                 ANULAR
               </button>
             )}
           </div>
-        ),
+        );
+      },
     },
   ];
-
-  const term = searchTerm.toLowerCase();
-  const filtrados = bautismos.filter((b) =>
-    `${nombreBautizado(b)} ${b.padre_nombre || ''} ${b.madre_nombre || ''}`.toLowerCase().includes(term)
-  );
 
   return (
     <div className="space-y-4">
@@ -162,7 +243,7 @@ export const BautismosFeature: React.FC = () => {
 
       <FeatureHeader
         title="REGISTRO DE PARTIDAS DE BAUTISMO"
-        description="Últimas partidas de su jurisdicción. Para el archivo histórico completo use Búsqueda de Sacramentos."
+        description="Partidas de su capilla. Para consultar todas las capillas use Búsqueda de Sacramentos."
         icon={BookOpen}
         action={
           <button
@@ -175,24 +256,42 @@ export const BautismosFeature: React.FC = () => {
         }
       />
 
-      <FeatureSearchFilters searchTerm={searchTerm} onSearchTermChange={setSearchTerm} placeholder="BUSCAR POR NOMBRE O PADRES..." />
+      <FeatureSearchFilters searchTerm={searchTerm} onSearchTermChange={setSearchTerm} placeholder="BUSCAR POR NOMBRE, CI O PADRES..." />
 
       <FeatureTable
         title="Libro de Bautismos"
         columns={columns}
-        data={filtrados}
+        data={bautismos}
         loading={loading}
-        emptyMessage="No se encontraron partidas de bautismo en su jurisdicción."
+        emptyMessage="No se encontraron partidas de bautismo en su capilla."
         defaultPageSize={20}
       />
 
       {formAbierto && (
-        <BautismoFormModal libros={libros} bautismo={editando} guardando={guardando} onClose={cerrarForm} onSubmit={guardar} />
+        <BautismoFormModal
+          libros={libros}
+          sacerdotes={sacerdotes}
+          bautismo={editando}
+          guardando={guardando}
+          onClose={cerrarForm}
+          onSubmit={guardar}
+          onNuevoLibro={() => setLibroAbierto(true)}
+        />
       )}
-
+      {libroAbierto && <NuevoLibroModal guardando={guardando} onClose={() => setLibroAbierto(false)} onSubmit={crearLibro} />}
+      {viendo && <VerActaModal bautismo={viendo} onClose={() => setViendo(null)} />}
+      {imprimiendo && (
+        <ImprimirCertificadoModal
+          descripcion={`${nombreDe(imprimiendo.bautizado_detalle)} · ${ubicacion(imprimiendo)}`}
+          sacerdotes={sacerdotes}
+          generando={guardando}
+          onClose={() => setImprimiendo(null)}
+          onConfirm={imprimir}
+        />
+      )}
       {anulando && (
         <AnularBautismoModal
-          descripcion={`${nombreBautizado(anulando)} · ${ubicacion(anulando)}`}
+          descripcion={`${nombreDe(anulando.bautizado_detalle)} · ${ubicacion(anulando)}`}
           guardando={guardando}
           onClose={() => setAnulando(null)}
           onConfirm={anular}
