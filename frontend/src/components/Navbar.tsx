@@ -123,20 +123,21 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
                     {user.username}
                   </p>
                   <span className="text-[9px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
-                    {user.is_superuser ? 'SuperAdmin' : 'Personal'}
+                    {user.role || (user.is_superuser ? 'SUPERADMIN' : 'SIN ROL')}
                   </span>
                 </div>
               </button>
-
-              <button
-                onClick={logout}
-                className="p-1.5 sm:p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
-                title="Cerrar Sesión"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
             </div>
           )}
+
+          {/* Cerrar sesión: visible siempre que haya sesión, para todos los roles */}
+          <button
+            onClick={logout}
+            className="p-1.5 sm:p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+            title="Cerrar Sesión"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 

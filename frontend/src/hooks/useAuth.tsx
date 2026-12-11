@@ -37,15 +37,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const refreshUser = async () => {
-    try {
-      const currentUser = await apiService.getCurrentUser();
-      setUser(currentUser);
-      localStorage.setItem('user', JSON.stringify(currentUser));
-    } catch (err) {
-      console.error('Error al obtener perfil del usuario:', err);
-    }
-  };
+  // El perfil (rol, capillas) siempre viene del backend; si no se puede cargar, se cierra la sesión
+  const refreshUser = () =>
+    apiService
+      .getCurrentUser()
+      .then((currentUser: AuthUser) => {
+        setUser(currentUser);
+        localStorage.setItem('user', JSON.stringify(currentUser));
+      })
+      .catch(() => logout());
+
+  // Al abrir la app con una sesión guardada, refrescar el perfil (evita roles vacíos o desactualizados)
+  useEffect(() => {
+    if (localStorage.getItem('token')) refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const login = async (username: string, password_hash: string) => {
     const data = await apiService.login(username, password_hash);
@@ -59,15 +65,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(currentUser);
       localStorage.setItem('user', JSON.stringify(currentUser));
     } catch {
-      // Fallback mínimo si /me/ falla temporalmente
-      const fallbackUser: AuthUser = {
-        username: username,
-        email: `${username.toLowerCase()}@fidessystem.org`,
-        is_staff: true,
-        is_superuser: username.toLowerCase() === 'superadmin'
-      };
-      setUser(fallbackUser);
-      localStorage.setItem('user', JSON.stringify(fallbackUser));
+      // Sin perfil real no hay rol: no se inventa un usuario de respaldo
+      logout();
+      throw new Error('PERFIL_NO_DISPONIBLE');
     }
   };
 

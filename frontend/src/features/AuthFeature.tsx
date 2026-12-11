@@ -16,7 +16,11 @@ export const AuthFeature: React.FC = () => {
     try {
       await login(username.trim(), password.trim());
     } catch (err: any) {
-      setError('Credenciales inválidas. Verifica tu usuario y contraseña.');
+      setError(
+        err?.response?.status === 401
+          ? 'Credenciales inválidas. Verifica tu usuario y contraseña.'
+          : 'No se pudo conectar con el servidor o cargar tu perfil. Verifica que el backend esté iniciado e intenta de nuevo.'
+      );
     } finally {
       setLoading(false);
     }
