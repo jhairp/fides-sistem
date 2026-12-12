@@ -132,7 +132,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
         username: username.trim(),
         email: email.trim(),
         role,
-        capillas: role === 'FELIGRES' ? [] : selectedCapillas,
+        capillas: role === 'FELIGRES' ? [] : role === 'SECRETARIO' ? selectedCapillas.slice(0, 1) : selectedCapillas,
       };
 
       if (isEditing) {
@@ -391,15 +391,12 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
                 </select>
               </div>
               
-              {role !== 'FELIGRES' && (
+              {role === 'SECRETARIO' && (
                 <div>
                   <label className={labelClass}>Capilla Asignada</label>
-                  <select 
-                    value={selectedCapillas.length > 0 ? selectedCapillas[0] : ''} 
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSelectedCapillas(val ? [val] : []);
-                    }} 
+                  <select
+                    value={selectedCapillas[0] || ''}
+                    onChange={(e) => setSelectedCapillas(e.target.value ? [e.target.value] : [])}
                     className={`${inputClass} font-bold`}
                   >
                     <option value="">— Sin asignar —</option>
@@ -410,6 +407,24 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
                 </div>
               )}
             </div>
+            {role !== 'FELIGRES' && role !== 'SECRETARIO' && (
+              <div className="mt-3">
+                <label className={labelClass}>Capillas Asignadas (puede marcar varias)</label>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                  {capillas.map((c) => (
+                    <label key={c.id} className="flex items-center gap-2 text-[11px] font-bold uppercase cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-blue-600"
+                        checked={selectedCapillas.includes(c.id)}
+                        onChange={(e) => setSelectedCapillas(e.target.checked ? [...selectedCapillas, c.id] : selectedCapillas.filter((x) => x !== c.id))}
+                      />
+                      {c.nombre}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Botones */}

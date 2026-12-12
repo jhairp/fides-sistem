@@ -40,6 +40,7 @@ class PersonaSerializer(serializers.ModelSerializer):
 
 class LibroSacramentalSerializer(serializers.ModelSerializer):
     capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
+    total_partidas = serializers.IntegerField(read_only=True, required=False)
 
     class Meta:
         model = LibroSacramentalModel

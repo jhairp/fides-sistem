@@ -84,4 +84,6 @@ Esta validación reside en `UserCreateUpdateSerializer.validate()` comparando `r
       qs = qs.filter(libro__capilla_id__in=ids)
   ```
 - **Anulación de partidas:** solo `SUPERADMIN`, `ADMINISTRADOR`, `PARROCO` y `RECTOR` (`CanManageSacramentosPermission`). `SACERDOTE` y `SECRETARIO` crean y editan, pero no anulan.
+- **Capillas y parroquias (decisión 2026-12-12):** el `PARROCO` crea capillas solo en la parroquia de sus capillas (y queda asignado a la nueva), edita solo sus capillas y la parroquia de estas; crear o dar de baja parroquias es solo de `SUPERADMIN` y `ADMINISTRADOR`. El `RECTOR` edita su capilla pero no la da de baja. Dar de baja por `PATCH estado` exige los mismos roles que `DELETE`.
+- **Capillas por usuario:** `PARROCO`, `RECTOR` y `SACERDOTE` pueden tener varias; `SECRETARIO` solo una. Nadie asigna capillas fuera de su jurisdicción.
 - **Feligreses:** El rol `FELIGRES` no tiene capilla asignada (`user.capillas` siempre vacío).

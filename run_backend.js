@@ -1,28 +1,31 @@
-import { spawn } from 'child_process';
-import fs from 'fs';
-import path from 'path';
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 
-// Detectar automáticamente el ejecutable de Python en el entorno virtual (venv)
-let pythonPath = 'python';
+const rootDir = __dirname;
 
-if (process.platform === 'win32') {
-  const venvWin = path.resolve('venv/Scripts/python.exe');
-  if (fs.existsSync(venvWin)) {
-    pythonPath = venvWin;
-  }
-} else {
-  const venvUnix = path.resolve('venv/bin/python');
-  if (fs.existsSync(venvUnix)) {
-    pythonPath = venvUnix;
-  }
+// Detectar interprete de Python en virtualenv
+const venvPythonWin = path.join(rootDir, 'venv', 'Scripts', 'python.exe');
+const venvPythonUnix = path.join(rootDir, 'venv', 'bin', 'python');
+
+let pythonCmd = 'python';
+if (fs.existsSync(venvPythonWin)) {
+  pythonCmd = venvPythonWin;
+} else if (fs.existsSync(venvPythonUnix)) {
+  pythonCmd = venvPythonUnix;
 }
 
-// Ejecutar manage.py runserver pasando los argumentos adecuadamente incluso con espacios en rutas
-const managePy = path.resolve('backend/manage.py');
-const child = spawn(pythonPath, [managePy, 'runserver'], {
+const managePy = path.join(rootDir, 'backend', 'manage.py');
+
+console.log(`[Backend] Iniciando Django con intérprete: ${pythonCmd}`);
+
+const proc = spawn(pythonCmd, [managePy, 'runserver', '127.0.0.1:8000'], {
   stdio: 'inherit',
+  shell: false,
+  cwd: path.join(rootDir, 'backend'),
 });
 
-child.on('exit', (code) => {
-  process.exit(code ?? 0);
+proc.on('close', (code) => {
+  process.exit(code || 0);
 });
+

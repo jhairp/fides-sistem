@@ -154,6 +154,19 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
                         "capillas": f"La capilla {capilla.nombre} ya tiene un Rector asignado. Solo puede haber uno por capilla."
                     })
 
+        # El secretario trabaja en una sola capilla; párroco, rector y sacerdote pueden tener varias
+        if role == 'SECRETARIO' and len(capillas) > 1:
+            raise serializers.ValidationError({"capillas": "Un secretario solo puede tener una capilla asignada."})
+
+        # Nadie asigna capillas fuera de su propia jurisdicción
+        request = self.context.get('request')
+        if request and capillas:
+            from apps.authentication.permissions import capillas_en_jurisdiccion
+            ids = capillas_en_jurisdiccion(request.user)
+            ajenas = [c.nombre for c in capillas if ids is not None and str(c.id) not in ids]
+            if ajenas:
+                raise serializers.ValidationError({"capillas": f"No tiene jurisdicción sobre: {', '.join(ajenas)}."})
+
         return attrs
 
     def create(self, validated_data):

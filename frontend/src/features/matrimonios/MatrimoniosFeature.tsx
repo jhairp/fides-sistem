@@ -17,6 +17,7 @@ import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
 import { NuevoLibroModal } from '../partidas/NuevoLibroModal';
 import { ImprimirCertificadoModal } from '../partidas/ImprimirCertificadoModal';
 import { ActaModal } from '../partidas/ActaModal';
+import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
 import { btnIcono, fechaDMY, nombreDe } from '../partidas/utils';
 
 // Solo ergonomía: el backend valida (CanManageSacramentosPermission)
@@ -246,6 +247,8 @@ export const MatrimoniosFeature: React.FC = () => {
     <div className="space-y-4">
       <ActionOverlay isVisible={isVisible} type={alertType} />
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
+
+      <SinCapillaAviso />
 
       <FeatureHeader
         title="REGISTRO DE PARTIDAS DE MATRIMONIO"
