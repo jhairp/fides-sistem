@@ -1,5 +1,8 @@
+export type EstadoPersona = 'ACTIVO' | 'INACTIVO' | 'FALLECIDO';
+
 export interface Persona {
   id?: string;
+  estado?: EstadoPersona;
   nombres: string;
   apellido_paterno: string;
   apellido_materno?: string;

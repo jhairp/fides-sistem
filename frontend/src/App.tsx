@@ -5,7 +5,7 @@ import { AuthProvider, useAuth } from './hooks/useAuth';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
 import { DashboardFeature } from './features/DashboardFeature';
-import { BusquedaFeature } from './features/BusquedaFeature';
+import { PersonasFeature } from './features/personas/PersonasFeature';
 import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
 import { BautismosFeature } from './features/bautismos/BautismosFeature';
 import { MatrimoniosFeature } from './features/matrimonios/MatrimoniosFeature';
@@ -71,7 +71,7 @@ const MainLayout: React.FC = () => {
             
             {/* Sección Sacramentos */}
             <Route path="/dashboard" element={<ProtectedRoute path="/dashboard"><DashboardFeature /></ProtectedRoute>} />
-            <Route path="/busqueda" element={<ProtectedRoute path="/busqueda"><BusquedaFeature /></ProtectedRoute>} />
+            <Route path="/personas" element={<ProtectedRoute path="/personas"><PersonasFeature /></ProtectedRoute>} />
             <Route path="/busqueda-sacramentos" element={<ProtectedRoute path="/busqueda-sacramentos"><BusquedaSacramentosFeature /></ProtectedRoute>} />
             <Route path="/bautismos" element={<ProtectedRoute path="/bautismos"><BautismosFeature /></ProtectedRoute>} />
             <Route path="/matrimonios" element={<ProtectedRoute path="/matrimonios"><MatrimoniosFeature /></ProtectedRoute>} />
