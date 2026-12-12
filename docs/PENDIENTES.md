@@ -13,9 +13,6 @@ Actualizar al cerrar cada fase.
 
 ## Pendientes conocidos
 
-- **Capillas:** modal de alta/edición y mapa (rama `feat/capillas`, 5 commits sin fusionar). Fase 2.1.
-- **Parroquias y Libros:** sin pantalla propia (la API ya existe). Fase 2.2.
-- **Usuarios:** el formulario asigna una sola capilla; párroco, rector y sacerdote necesitan varias. Fase 2.3.
 - **Notificaciones:** el centro de notificaciones está vacío (sin fuente de datos). Fase 3.
 - **Certificado de matrimonio:** formato provisional hasta tener el modelo oficial de la parroquia.
 - **Rol FELIGRÉS:** no hay vínculo usuario ↔ ficha de persona; hoy no ve partidas ni personas.
