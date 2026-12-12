@@ -1,0 +1,177 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import type { Capilla, EventoLiturgico, EventoPayload, Persona, TipoEvento } from '../../domain/types';
+import { eventosService } from '../../services/eventos';
+import { institucionService } from '../../services/institucion';
+import { partidasService } from '../../services/partidas';
+import { mensajeErrorApi } from '../../services/bautismos';
+import { useActionAlert } from '../../hooks/useActionAlert';
+import { useAuth } from '../../hooks/useAuth';
+import ActionOverlay from '../../components/common/ActionOverlay';
+import TopAlert from '../../components/common/TopAlert';
+import { FeatureHeader } from '../../components/common/FeatureHeader';
+import { MESES, TIPOS_EVENTO, diasDelMes, lunes, sumarDias, ymd } from './calendario';
+import { VistaAgenda, VistaMes, VistaSemana } from './VistasCalendario';
+import { EventoDetalleModal, EventoFormModal } from './EventoModales';
+
+type Vista = 'mes' | 'semana' | 'agenda';
+// Solo ergonomía: el backend valida roles y jurisdicción
+const ROLES_ESCRITURA = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO'];
+const ROLES_GOBIERNO = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
+
+const rango = (vista: Vista, ref: Date): [Date, Date] => {
+  if (vista === 'semana') return [lunes(ref), sumarDias(lunes(ref), 6)];
+  if (vista === 'agenda') return [new Date(ref.getFullYear(), ref.getMonth(), 1), new Date(ref.getFullYear(), ref.getMonth() + 1, 0)];
+  const dias = diasDelMes(ref);
+  return [dias[0], dias[41]];
+};
+
+export const EventosFeature: React.FC = () => {
+  const { user } = useAuth();
+  const tiene = (roles: string[]) => !!user && (user.is_superuser || roles.includes(user.role || ''));
+  const puedeEscribir = tiene(ROLES_ESCRITURA);
+  const puedeCancelar = tiene(ROLES_GOBIERNO);
+
+  const [vista, setVista] = useState<Vista>('mes');
+  const [ref, setRef] = useState(() => new Date());
+  const [eventos, setEventos] = useState<EventoLiturgico[]>([]);
+  const [capillas, setCapillas] = useState<Capilla[]>([]);
+  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
+  const [filtroCapilla, setFiltroCapilla] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState<TipoEvento | ''>('');
+  const [loading, setLoading] = useState(true);
+  const [detalle, setDetalle] = useState<EventoLiturgico | null>(null);
+  const [form, setForm] = useState<{ evento: EventoLiturgico | null; dia: Date } | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
+
+  const [desde, hasta] = rango(vista, ref);
+  const clave = `${ymd(desde)}_${ymd(hasta)}`;
+
+  const cargar = useCallback(() => {
+    const [d, h] = clave.split('_');
+    return eventosService.listar(d, h, filtroCapilla)
+      .then(setEventos)
+      .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LOS EVENTOS'), 3000))
+      .finally(() => setLoading(false));
+  }, [clave, filtroCapilla, triggerAlert]);
+  useEffect(() => { cargar(); }, [cargar]);
+
+  useEffect(() => {
+    if (!puedeEscribir) return;
+    institucionService.getCapillas().then((c) => setCapillas(c.filter((x) => x.estado === 'ACTIVA'))).catch(() => setCapillas([]));
+    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
+  }, [puedeEscribir]);
+
+  const visibles = useMemo(() => (filtroTipo ? eventos.filter((e) => e.tipo === filtroTipo) : eventos), [eventos, filtroTipo]);
+  const proximos = useMemo(() => eventos.filter((e) => e.estado === 'PROGRAMADO' && new Date(e.fecha_hora_inicio) >= new Date()).length, [eventos]);
+
+  const mover = (n: number) =>
+    setRef((r) => (vista === 'semana' ? sumarDias(r, 7 * n) : new Date(r.getFullYear(), r.getMonth() + n, 1)));
+
+  const titulo = vista === 'semana'
+    ? `${desde.getDate()} ${MESES[desde.getMonth()].slice(0, 3)} – ${hasta.getDate()} ${MESES[hasta.getMonth()].slice(0, 3)} ${hasta.getFullYear()}`
+    : `${MESES[ref.getMonth()]} ${ref.getFullYear()}`;
+
+  const ejecutar = async (accion: () => Promise<unknown>, ok: Parameters<typeof triggerAlert>[0], msg: string) => {
+    setGuardando(true);
+    setError('');
+    try {
+      await accion();
+      triggerAlert(ok, msg);
+      setForm(null);
+      setDetalle(null);
+      cargar();
+    } catch (err) {
+      const m = mensajeErrorApi(err, 'NO SE PUDO GUARDAR EL EVENTO');
+      if (form) setError(m); else triggerAlert('error', m, 4000);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const guardar = (p: EventoPayload) =>
+    form?.evento
+      ? ejecutar(() => eventosService.editar(form.evento!.id, p), 'editado', 'EVENTO ACTUALIZADO')
+      : ejecutar(() => eventosService.crear(p), 'creado', 'EVENTO PROGRAMADO');
+
+  const nuevo = puedeEscribir && capillas.length ? (dia: Date) => { setError(''); setForm({ evento: null, dia }); } : undefined;
+  const props = { ref_: ref, eventos: visibles, onEvento: setDetalle, onNuevo: nuevo };
+
+  return (
+    <div className="space-y-4">
+      <ActionOverlay isVisible={isVisible} type={alertType} />
+      <TopAlert show={isVisible} type={alertType} message={alertMessage} />
+
+      <FeatureHeader
+        title="CALENDARIO LITÚRGICO"
+        description={`Misas, intenciones y celebraciones de sus capillas. ${proximos} evento(s) próximos en este periodo.`}
+        icon={CalendarDays}
+        action={nuevo ? (
+          <button onClick={() => nuevo(new Date())} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer">
+            <Plus className="w-4 h-4" /> NUEVO EVENTO
+          </button>
+        ) : undefined}
+      />
+
+      <div className="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800">
+        <div className="flex items-center gap-1">
+          <button onClick={() => mover(-1)} className="p-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer" title="Anterior"><ChevronLeft className="w-4 h-4" /></button>
+          <button onClick={() => setRef(new Date())} className="px-3 py-1.5 rounded-xl text-[11px] font-black text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer">HOY</button>
+          <button onClick={() => mover(1)} className="p-2 rounded-xl hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer" title="Siguiente"><ChevronRight className="w-4 h-4" /></button>
+        </div>
+        <h2 className="text-sm font-black text-slate-900 dark:text-slate-100 min-w-48">{titulo}</h2>
+        <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 ml-auto">
+          {(['mes', 'semana', 'agenda'] as Vista[]).map((v) => (
+            <button key={v} onClick={() => setVista(v)} className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase cursor-pointer transition-all ${vista === v ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow' : 'text-slate-500'}`}>{v}</button>
+          ))}
+        </div>
+        {capillas.length > 1 && (
+          <select value={filtroCapilla} onChange={(e) => setFiltroCapilla(e.target.value)} className="p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase">
+            <option value="">TODAS LAS CAPILLAS</option>
+            {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {(Object.keys(TIPOS_EVENTO) as TipoEvento[]).map((t) => (
+          <button key={t} onClick={() => setFiltroTipo(filtroTipo === t ? '' : t)}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-black cursor-pointer transition-all border ${filtroTipo === t ? TIPOS_EVENTO[t].chip : 'border-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'} ${filtroTipo && filtroTipo !== t ? 'opacity-40' : ''}`}>
+            <span className={`w-2 h-2 rounded-full ${TIPOS_EVENTO[t].punto}`} /> {TIPOS_EVENTO[t].label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <p className="p-12 text-center text-xs font-bold uppercase text-slate-500">Cargando calendario...</p>
+      ) : (
+        <AnimatePresence mode="wait">
+          <motion.div key={`${vista}-${clave}`} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
+            {vista === 'mes' && <VistaMes {...props} />}
+            {vista === 'semana' && <VistaSemana {...props} />}
+            {vista === 'agenda' && <VistaAgenda {...props} />}
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      {detalle && (
+        <EventoDetalleModal
+          evento={detalle}
+          puedeEditar={puedeEscribir}
+          puedeCancelar={puedeCancelar}
+          ocupado={guardando}
+          onClose={() => setDetalle(null)}
+          onEditar={() => { setError(''); setForm({ evento: detalle, dia: new Date(detalle.fecha_hora_inicio) }); setDetalle(null); }}
+          onCelebrado={() => ejecutar(() => eventosService.editar(detalle.id, { estado: 'CELEBRADO' }), 'activo', 'EVENTO MARCADO COMO CELEBRADO')}
+          onCancelar={(m) => ejecutar(() => eventosService.cancelar(detalle.id, m), 'inactivo', 'EVENTO CANCELADO')}
+        />
+      )}
+      {form && (
+        <EventoFormModal evento={form.evento} dia={form.dia} capillas={capillas} sacerdotes={sacerdotes} guardando={guardando} error={error} onClose={() => setForm(null)} onSubmit={guardar} />
+      )}
+    </div>
+  );
+};

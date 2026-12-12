@@ -148,7 +148,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/eventos',
         label: 'Eventos y Misas',
         icon: Calendar,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES']
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES']
       },
       {
         id: 'comprobantes',

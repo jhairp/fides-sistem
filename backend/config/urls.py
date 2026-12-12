@@ -24,6 +24,7 @@ urlpatterns = [
 
     # Módulo Hexagonal de Sacramentos API
     path('api/sacramentos/', include('apps.sacramentos.urls')),
+    path('api/liturgia/', include('apps.liturgia.urls')),
     
     # Módulo Hexagonal de Roles API
     path('api/', include('apps.roles.urls')),

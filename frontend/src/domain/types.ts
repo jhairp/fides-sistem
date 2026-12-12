@@ -273,15 +273,40 @@ export interface Rol {
   permiso_ids?: number[];
 }
 
-export interface LiturgicalEvent {
+export type TipoEvento =
+  | 'MISA' | 'MISA_DIFUNTOS' | 'MISA_SALUD' | 'ACCION_GRACIAS' | 'BAUTISMO_COLECTIVO'
+  | 'PRIMERA_COMUNION' | 'CONFIRMACION' | 'MATRIMONIO' | 'OTRO';
+export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
+
+export interface EventoLiturgico {
   id: string;
-  tipo: 'MISA_SALUD' | 'MISA_DIFUNTO' | 'BAUTISMO_COLECTIVO' | 'CONFIRMACION' | 'MATRIMONIO';
-  titulo: string;
-  intencion_de: string;
+  capilla: string;
   capilla_nombre: string;
-  fecha_hora: string;
-  sacerdote_nombre: string;
-  estado: 'PENDIENTE' | 'CELEBRADA' | 'ANULADA';
+  tipo: TipoEvento;
+  titulo: string;
+  intencion?: string;
+  solicitante?: string;
+  fecha_hora_inicio: string;
+  fecha_hora_fin: string;
+  duracion_minutos: number;
+  sacerdote?: string | null;
+  sacerdote_nombre?: string | null;
+  estado: EstadoEvento;
+  observaciones?: string;
+  registrado_por_username?: string;
+}
+
+export interface EventoPayload {
+  capilla: string;
+  tipo: TipoEvento;
+  titulo: string;
+  intencion: string;
+  solicitante: string;
+  fecha_hora_inicio: string;
+  duracion_minutos: number;
+  sacerdote: string | null;
+  estado?: 'PROGRAMADO' | 'CELEBRADO';
+  observaciones: string;
 }
 
 export interface CertificateRequest {
@@ -301,6 +326,9 @@ export interface AuditLog {
   tipo_sacramento: string;
   ubicacion: string;
   motivo_justificacion?: string | null;
+  datos_anteriores?: Record<string, unknown> | null;
+  datos_nuevos?: Record<string, unknown> | null;
+  ip_origen?: string | null;
   created_at: string;
 }
 

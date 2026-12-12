@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'apps.authentication',
     'apps.sacramentos',
     'apps.roles',
+    'apps.liturgia',
 ]
 
 # User Custom Model

@@ -7,7 +7,6 @@ Actualizar al cerrar cada fase.
 
 | Pantalla | Archivo | Qué falta | Fase |
 | :--- | :--- | :--- | :--- |
-| Eventos / intenciones de misa | `frontend/src/features/EventosFeature.tsx` | Modelo, API y calendario real (preguntar librería) | 5 |
 | Comprobantes | `frontend/src/features/ComprobantesFeature.tsx` | Certificado de ejemplo fijo; recibos de pago reales. Los certificados reales ya se imprimen desde Bautismos y Matrimonios | 4 |
 | OCR | `frontend/src/features/OCRFeature.tsx` | Lectura simulada; no hay motor OCR (requiere decidir dependencia) | sin fase |
 
