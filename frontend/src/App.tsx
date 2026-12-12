@@ -8,7 +8,7 @@ import { DashboardFeature } from './features/DashboardFeature';
 import { BusquedaFeature } from './features/BusquedaFeature';
 import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
 import { BautismosFeature } from './features/bautismos/BautismosFeature';
-import { MatrimoniosFeature } from './features/MatrimoniosFeature';
+import { MatrimoniosFeature } from './features/matrimonios/MatrimoniosFeature';
 import { NotasMarginalesFeature } from './features/NotasMarginalesFeature';
 import { CapillasFeature } from './features/CapillasFeature';
 import { OCRFeature } from './features/OCRFeature';

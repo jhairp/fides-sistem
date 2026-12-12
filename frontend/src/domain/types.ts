@@ -142,10 +142,42 @@ export interface PartidaMatrimonio {
   testigo_2?: string;
   padrino?: string;
   madrina?: string;
+  padrino_detalle?: PersonaNombre | null;
+  madrina_detalle?: PersonaNombre | null;
+  testigo_1_detalle?: PersonaNombre | null;
+  testigo_2_detalle?: PersonaNombre | null;
   reg_civil_oficialia?: string;
   reg_civil_libro?: string;
   reg_civil_partida?: string;
   reg_civil_fecha?: string;
+}
+
+/** Novio y novia: CI y fecha de nacimiento obligatorios (el sexo lo pone el backend). */
+export interface ContrayenteDatos extends PersonaNombre {
+  apellido_paterno: string;
+  ci: string;
+  fecha_nacimiento: string;
+  lugar_nacimiento?: string;
+}
+
+export interface MatrimonioPayload {
+  libro: string;
+  numero_folio: string;
+  numero_partida: string;
+  fecha_sacramento: string;
+  sacerdote_celebrante?: SacerdoteRef | null;
+  sacerdote_certificador?: SacerdoteRef | null;
+  observaciones?: string;
+  novio: ContrayenteDatos;
+  novia: ContrayenteDatos;
+  padrino?: PersonaNombre | null;
+  madrina?: PersonaNombre | null;
+  testigo_1?: PersonaNombre | null;
+  testigo_2?: PersonaNombre | null;
+  reg_civil_oficialia?: string;
+  reg_civil_libro?: string;
+  reg_civil_partida?: string;
+  reg_civil_fecha?: string | null;
 }
 
 export interface NotaMarginal {

@@ -1,26 +1,6 @@
 import { apiClient } from './api';
-import type {
-  BautismoPayload,
-  LibroSacramental,
-  PartidaBautismo,
-  Persona,
-  PersonaNombre,
-  SacerdoteRef,
-} from '../domain/types';
-
-const up = (v?: string | null) => (v ? v.trim().toUpperCase() : '');
-
-const nombreUpper = (p?: PersonaNombre | null): PersonaNombre | null =>
-  p && p.nombres.trim()
-    ? { nombres: up(p.nombres), apellido_paterno: up(p.apellido_paterno), apellido_materno: up(p.apellido_materno) }
-    : null;
-
-const sacerdoteUpper = (ref?: SacerdoteRef | null): SacerdoteRef | null => {
-  if (!ref) return null;
-  if ('id' in ref) return { id: ref.id };
-  const n = nombreUpper(ref.nueva);
-  return n ? { nueva: n } : null;
-};
+import type { BautismoPayload, PartidaBautismo } from '../domain/types';
+import { nombreUpper, sacerdoteUpper, up } from './partidas';
 
 const toUpperPayload = (d: BautismoPayload) => ({
   ...d,
@@ -53,22 +33,6 @@ export const bautismosService = {
     const res = await apiClient.get('/sacramentos/bautismos/', { params: { page_size: 100, q: q || undefined } });
     return res.data.results || res.data;
   },
-  getLibrosBautismo: async (): Promise<LibroSacramental[]> => {
-    const res = await apiClient.get('/sacramentos/libros/', { params: { tipo_sacramento: 'BAUTISMO', all: 'true' } });
-    return res.data.results || res.data;
-  },
-  createLibro: async (data: { capilla: string; numero_libro: string; fecha_apertura: string }): Promise<LibroSacramental> => {
-    const res = await apiClient.post('/sacramentos/libros/', {
-      ...data,
-      numero_libro: up(data.numero_libro),
-      tipo_sacramento: 'BAUTISMO',
-    });
-    return res.data;
-  },
-  getSacerdotes: async (): Promise<Persona[]> => {
-    const res = await apiClient.get('/sacramentos/personas/', { params: { tipo_persona: 'SACERDOTE', page_size: 100 } });
-    return res.data.results || res.data;
-  },
   createBautismo: async (data: BautismoPayload): Promise<PartidaBautismo> => {
     const res = await apiClient.post('/sacramentos/bautismos/', toUpperPayload(data));
     return res.data;
@@ -76,22 +40,6 @@ export const bautismosService = {
   updateBautismo: async (partidaId: string, data: BautismoPayload): Promise<PartidaBautismo> => {
     const res = await apiClient.put(`/sacramentos/bautismos/${partidaId}/`, toUpperPayload(data));
     return res.data;
-  },
-  anularBautismo: async (partidaId: string, motivo: string): Promise<PartidaBautismo> => {
-    const res = await apiClient.post(`/sacramentos/bautismos/${partidaId}/anular/`, {
-      motivo: motivo.trim().toUpperCase(),
-    });
-    return res.data;
-  },
-  /** PDF del certificado (cuerpo para hoja membretada). Se pide con el token y se abre en otra pestaña. */
-  abrirCertificado: async (partidaId: string, presbiteroId: string): Promise<void> => {
-    const res = await apiClient.get(`/sacramentos/bautismos/${partidaId}/certificado/`, {
-      params: { presbitero: presbiteroId },
-      responseType: 'blob',
-    });
-    const url = URL.createObjectURL(res.data);
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 };
 

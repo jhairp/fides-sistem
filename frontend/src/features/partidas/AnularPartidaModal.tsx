@@ -8,7 +8,7 @@ interface Props {
   onConfirm: (motivo: string) => void;
 }
 
-export const AnularBautismoModal: React.FC<Props> = ({ descripcion, guardando, onClose, onConfirm }) => {
+export const AnularPartidaModal: React.FC<Props> = ({ descripcion, guardando, onClose, onConfirm }) => {
   const [motivo, setMotivo] = useState('');
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">

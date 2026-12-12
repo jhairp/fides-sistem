@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Ban, BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
 import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
+import { partidasService, type NuevoLibro } from '../../services/partidas';
 import { useActionAlert } from '../../hooks/useActionAlert';
 import { useAuth } from '../../hooks/useAuth';
 import ActionOverlay from '../../components/common/ActionOverlay';
@@ -11,11 +12,11 @@ import { FeatureTable, type TableColumn } from '../../components/common/FeatureT
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
 import { EditButton } from '../../components/common/TableButtons';
 import { BautismoFormModal } from './BautismoFormModal';
-import { AnularBautismoModal } from './AnularBautismoModal';
-import { NuevoLibroModal } from './NuevoLibroModal';
+import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
+import { NuevoLibroModal } from '../partidas/NuevoLibroModal';
 import { VerActaModal } from './VerActaModal';
-import { ImprimirCertificadoModal } from './ImprimirCertificadoModal';
-import { fechaDMY, nombreDe } from './utils';
+import { ImprimirCertificadoModal } from '../partidas/ImprimirCertificadoModal';
+import { btnIcono, fechaDMY, nombreDe } from '../partidas/utils';
 
 // Solo ergonomía: el backend valida (CanManageSacramentosPermission)
 const ROLES_ANULACION = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
@@ -24,10 +25,6 @@ const ubicacion = (b: PartidaBautismo) => {
   const p = b.partida_detalle;
   return p ? `LIBRO ${p.libro_numero} / FOLIO ${p.numero_folio} / PARTIDA ${p.numero_partida}` : '—';
 };
-
-// Botones cuadrados de solo ícono, mismo tamaño que EditButton
-const btnIcono = (color: string) =>
-  `w-8 h-8 flex items-center justify-center rounded-lg text-white ${color} hover:bg-slate-300 dark:hover:bg-slate-600 hover:text-slate-700 dark:hover:text-white transition-all cursor-pointer`;
 
 export const BautismosFeature: React.FC = () => {
   const { user } = useAuth();
@@ -57,11 +54,11 @@ export const BautismosFeature: React.FC = () => {
         .finally(() => setLoading(false)),
     [triggerAlert]
   );
-  const cargarSacerdotes = () => bautismosService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
+  const cargarSacerdotes = () => partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
 
   useEffect(() => {
-    bautismosService.getLibrosBautismo().then(setLibros).catch(() => setLibros([]));
-    bautismosService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
+    partidasService.getLibros('BAUTISMO').then(setLibros).catch(() => setLibros([]));
+    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, []);
 
   // Búsqueda en el backend (todas las partidas de su capilla), con espera breve al escribir
@@ -101,10 +98,10 @@ export const BautismosFeature: React.FC = () => {
     }
   };
 
-  const crearLibro = async (datos: { capilla: string; numero_libro: string; fecha_apertura: string }) => {
+  const crearLibro = async (datos: NuevoLibro) => {
     setGuardando(true);
     try {
-      const libro = await bautismosService.createLibro(datos);
+      const libro = await partidasService.createLibro('BAUTISMO', datos);
       setLibros((ls) => [...ls, libro]);
       setLibroAbierto(false);
       triggerAlert('creado', `LIBRO ${libro.numero_libro} CREADO`);
@@ -119,7 +116,7 @@ export const BautismosFeature: React.FC = () => {
     if (!imprimiendo) return;
     setGuardando(true);
     try {
-      await bautismosService.abrirCertificado(imprimiendo.partida, presbiteroId);
+      await partidasService.abrirCertificado('bautismos', imprimiendo.partida, presbiteroId);
       setImprimiendo(null);
     } catch {
       triggerAlert('error', 'NO SE PUDO GENERAR EL CERTIFICADO', 3500);
@@ -132,7 +129,7 @@ export const BautismosFeature: React.FC = () => {
     if (!anulando) return;
     setGuardando(true);
     try {
-      await bautismosService.anularBautismo(anulando.partida, motivo);
+      await partidasService.anular('bautismos', anulando.partida, motivo);
       triggerAlert('eliminado', 'PARTIDA DE BAUTISMO ANULADA (BAJA LÓGICA)');
       setAnulando(null);
       recargar();
@@ -275,7 +272,7 @@ export const BautismosFeature: React.FC = () => {
           onNuevoLibro={() => setLibroAbierto(true)}
         />
       )}
-      {libroAbierto && <NuevoLibroModal guardando={guardando} onClose={() => setLibroAbierto(false)} onSubmit={crearLibro} />}
+      {libroAbierto && <NuevoLibroModal titulo="NUEVO LIBRO DE BAUTISMOS" guardando={guardando} onClose={() => setLibroAbierto(false)} onSubmit={crearLibro} />}
       {viendo && <VerActaModal bautismo={viendo} onClose={() => setViendo(null)} />}
       {imprimiendo && (
         <ImprimirCertificadoModal
@@ -287,7 +284,7 @@ export const BautismosFeature: React.FC = () => {
         />
       )}
       {anulando && (
-        <AnularBautismoModal
+        <AnularPartidaModal
           descripcion={`${nombreDe(anulando.bautizado_detalle)} · ${ubicacion(anulando)}`}
           guardando={guardando}
           onClose={() => setAnulando(null)}

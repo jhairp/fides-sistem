@@ -6,12 +6,9 @@ import type {
   LibroSacramental,
   PartidaBautismo,
   Persona,
-  PersonaNombre,
-  SacerdoteRef,
 } from '../../domain/types';
-import { inputCls } from './utils';
-
-const labelCls = 'text-[10px] text-slate-400 block mb-1';
+import { inputCls, labelCls, nombreVacio as nombre } from '../partidas/utils';
+import { LibroSelect, NombreFieldset, SacerdoteSelect } from '../partidas/Campos';
 
 type Rol = 'padre' | 'madre' | 'padrino' | 'madrina';
 const ROLES: { rol: Rol; label: string }[] = [
@@ -30,52 +27,6 @@ interface Props {
   onSubmit: (data: BautismoPayload) => void;
   onNuevoLibro: () => void;
 }
-
-const nombre = (p?: PersonaNombre | null): PersonaNombre => ({
-  nombres: p?.nombres || '',
-  apellido_paterno: p?.apellido_paterno || '',
-  apellido_materno: p?.apellido_materno || '',
-});
-
-/** Sacerdote de la lista o nuevo (solo nombre): evita duplicarlo en cada partida. */
-const SacerdoteSelect: React.FC<{
-  label: string;
-  sacerdotes: Persona[];
-  value: SacerdoteRef | null;
-  onChange: (v: SacerdoteRef | null) => void;
-}> = ({ label, sacerdotes, value, onChange }) => {
-  const nuevo = !!value && 'nueva' in value;
-  const actual = value && 'id' in value ? value.id : nuevo ? '__nuevo' : '';
-  return (
-    <div>
-      <label className={labelCls}>{label}</label>
-      <select
-        value={actual}
-        onChange={(e) => {
-          const v = e.target.value;
-          onChange(v === '' ? null : v === '__nuevo' ? { nueva: nombre() } : { id: v });
-        }}
-        className={inputCls}
-      >
-        <option value="">— SIN REGISTRAR —</option>
-        {sacerdotes.map((s) => (
-          <option key={s.id} value={s.id}>{s.nombre_completo}</option>
-        ))}
-        <option value="__nuevo">+ REGISTRAR NUEVO SACERDOTE</option>
-      </select>
-      {nuevo && (
-        <input
-          required
-          autoFocus
-          placeholder="NOMBRE COMPLETO (EJ. P. JUAN PEREZ)"
-          value={value.nueva.nombres}
-          onChange={(e) => onChange({ nueva: { nombres: e.target.value.toUpperCase() } })}
-          className={`${inputCls} mt-2`}
-        />
-      )}
-    </div>
-  );
-};
 
 export const BautismoFormModal: React.FC<Props> = ({
   libros, sacerdotes, bautismo, guardando, onClose, onSubmit, onNuevoLibro,
@@ -111,8 +62,6 @@ export const BautismoFormModal: React.FC<Props> = ({
     setDatos((d) => ({ ...d, [campo]: valor }));
   const setB = (campo: keyof BautizadoDatos, valor: string) =>
     setDatos((d) => ({ ...d, bautizado: { ...d.bautizado, [campo]: valor } }));
-  const setRol = (rol: Rol, campo: keyof PersonaNombre, valor: string) =>
-    setDatos((d) => ({ ...d, [rol]: { ...nombre(d[rol]), [campo]: valor.toUpperCase() } }));
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,23 +94,8 @@ export const BautismoFormModal: React.FC<Props> = ({
         <form onSubmit={enviar} className="space-y-4 text-xs uppercase font-bold">
           <div className="grid grid-cols-4 gap-3">
             <div className="col-span-2">
-              <label className={labelCls}>LIBRO DE BAUTISMOS *</label>
-              <div className="flex gap-2">
-                <select required value={datos.libro} onChange={(e) => set('libro', e.target.value)} className={inputCls}>
-                  <option value="">SELECCIONE UN LIBRO</option>
-                  {libros.map((l) => (
-                    <option key={l.id} value={l.id}>LIBRO {l.numero_libro}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={onNuevoLibro}
-                  title="Crear un libro nuevo en su capilla"
-                  className="px-3 rounded-xl bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white cursor-pointer whitespace-nowrap"
-                >
-                  + LIBRO
-                </button>
-              </div>
+              <LibroSelect label="LIBRO DE BAUTISMOS" libros={libros} value={datos.libro}
+                onChange={(v) => set('libro', v)} onNuevoLibro={onNuevoLibro} />
             </div>
             <div>
               <label className={labelCls}>FOLIO *</label>
@@ -216,20 +150,7 @@ export const BautismoFormModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-2 gap-3">
             {ROLES.map(({ rol, label }) => (
-              <fieldset key={rol} className="p-3 rounded-xl border border-slate-100 dark:border-slate-800">
-                <legend className="px-1 text-slate-500">{label}</legend>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['nombres', 'apellido_paterno', 'apellido_materno'] as const).map((campo) => (
-                    <input
-                      key={campo}
-                      placeholder={campo === 'nombres' ? 'NOMBRES' : campo === 'apellido_paterno' ? 'AP. PATERNO' : 'AP. MATERNO'}
-                      value={datos[rol]?.[campo] || ''}
-                      onChange={(e) => setRol(rol, campo, e.target.value)}
-                      className={inputCls}
-                    />
-                  ))}
-                </div>
-              </fieldset>
+              <NombreFieldset key={rol} label={label} value={datos[rol]} onChange={(v) => set(rol, v)} />
             ))}
           </div>
 
