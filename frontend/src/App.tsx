@@ -16,7 +16,7 @@ import { LibrosFeature } from './features/LibrosFeature';
 import { OCRFeature } from './features/OCRFeature';
 import { UsuariosFeature } from './features/UsuariosFeature';
 import { RolesFeature } from './features/RolesFeature';
-import { EventosFeature } from './features/EventosFeature';
+import { EventosFeature } from './features/eventos/EventosFeature';
 import { ComprobantesFeature } from './features/ComprobantesFeature';
 import { AuditoriaFeature } from './features/AuditoriaFeature';
 import { AuthFeature } from './features/AuthFeature';
