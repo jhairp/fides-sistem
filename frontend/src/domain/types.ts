@@ -295,11 +295,12 @@ export interface CertificateRequest {
 
 export interface AuditLog {
   id: string;
-  usuario_nombre: string;
-  accion: 'CREACION' | 'EDICION' | 'ANULACION' | 'LECTURA';
-  modelo_afectado: string;
-  detalle_json: string;
-  fecha_hora: string;
+  usuario_username: string;
+  accion: 'CREACION' | 'MODIFICACION' | 'RECTIFICACION' | 'ANULACION';
+  tipo_sacramento: string;
+  ubicacion: string;
+  motivo_justificacion?: string | null;
+  created_at: string;
 }
 
 export interface OCRScanResult {

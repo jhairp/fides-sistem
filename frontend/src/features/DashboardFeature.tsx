@@ -1,22 +1,33 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Heart, Building2, Users, ScanLine, FileText, ArrowUpRight, LayoutDashboard } from 'lucide-react';
+import type { Capilla } from '../domain/types';
+import { apiClient, apiService } from '../services/api';
+
+// Total de un listado paginado del backend (ya filtrado por rol y jurisdicción)
+const contar = (url: string) =>
+  apiClient.get(url, { params: { page_size: 1 } }).then((r) => Number(r.data.count ?? 0)).catch(() => null);
 
 export const DashboardFeature: React.FC = () => {
   const navigate = useNavigate();
-  const stats = [
-    { label: 'Capillas Registradas', value: '5', icon: Building2, color: 'from-blue-600 to-blue-700' },
-    { label: 'Partidas Bautismo', value: '1,248', icon: BookOpen, color: 'from-blue-500 to-indigo-600' },
-    { label: 'Partidas Matrimonio', value: '412', icon: Heart, color: 'from-rose-500 to-rose-600' },
-    { label: 'Personas en Sistema', value: '3,890', icon: Users, color: 'from-emerald-500 to-teal-600' },
-  ];
+  const [capillasList, setCapillasList] = useState<Capilla[]>([]);
+  const [totales, setTotales] = useState<(number | null)[]>([null, null, null]);
 
-  const capillasList = [
-    { nombre: 'SANTÍSIMA TRINIDAD', tipo: 'SEDE PRINCIPAL', tel: '74185852', cap: '200 personas' },
-    { nombre: 'SANTUARIO JESÚS DEL GRAN PODER', tipo: 'CAPILLA', tel: '72062964', cap: '200 personas' },
-    { nombre: 'SANTA RITA', tipo: 'CAPILLA', tel: '67107486', cap: '200 personas' },
-    { nombre: 'SEÑOR DE EXALTACIÓN', tipo: 'CAPILLA', tel: '74856914', cap: '200 personas' },
-    { nombre: 'CAPILLA DE SANTA MÓNICA', tipo: 'CAPILLA', tel: '741', cap: '200 personas' },
+  useEffect(() => {
+    apiService.getCapillas().then(setCapillasList).catch(() => setCapillasList([]));
+    Promise.all([
+      contar('/sacramentos/bautismos/'),
+      contar('/sacramentos/matrimonios/'),
+      contar('/sacramentos/personas/'),
+    ]).then(setTotales);
+  }, []);
+
+  const fmt = (n: number | null) => (n === null ? '—' : n.toLocaleString('es-BO'));
+  const stats = [
+    { label: 'Capillas', value: fmt(capillasList.length), icon: Building2, color: 'from-blue-600 to-blue-700' },
+    { label: 'Partidas Bautismo', value: fmt(totales[0]), icon: BookOpen, color: 'from-blue-500 to-indigo-600' },
+    { label: 'Partidas Matrimonio', value: fmt(totales[1]), icon: Heart, color: 'from-rose-500 to-rose-600' },
+    { label: 'Personas en Sistema', value: fmt(totales[2]), icon: Users, color: 'from-emerald-500 to-teal-600' },
   ];
 
   return (
@@ -32,7 +43,7 @@ export const DashboardFeature: React.FC = () => {
             Sistema Centralizado de Registros Sacramentales
           </h2>
           <p className="text-[11px] text-blue-200/80 mt-0.5">
-            Administración unificada para las 5 capillas de la jurisdicción parroquial en La Paz, Bolivia.
+            Las cifras corresponden a las capillas de su jurisdicción.
           </p>
         </div>
         <button
@@ -76,7 +87,7 @@ export const DashboardFeature: React.FC = () => {
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
               <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              Capillas bajo la Jurisdicción Parroquial
+              Capillas de su Jurisdicción
             </h3>
             <button
               onClick={() => navigate('/capillas')}
@@ -86,24 +97,27 @@ export const DashboardFeature: React.FC = () => {
             </button>
           </div>
           <div className="divide-y divide-blue-50 dark:divide-slate-800">
-            {capillasList.map((c, idx) => (
-              <div key={idx} className="py-2.5 flex items-center justify-between">
+            {capillasList.length === 0 && (
+              <p className="py-3 text-[11px] text-slate-500 dark:text-slate-400">Su usuario no tiene capillas asignadas.</p>
+            )}
+            {capillasList.map((c) => (
+              <div key={c.id} className="py-2.5 flex items-center justify-between">
                 <div>
                   <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 uppercase">
                     {c.nombre}
                   </p>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Teléf: {c.tel} | Capacidad: {c.cap}
+                    Teléf: {c.telefono || '—'} | Capacidad: {c.capacidad_personas ?? '—'} personas
                   </p>
                 </div>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
-                    c.tipo === 'SEDE PRINCIPAL'
+                    c.es_sede_principal
                       ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                   }`}
                 >
-                  {c.tipo}
+                  {c.es_sede_principal ? 'SEDE PRINCIPAL' : 'CAPILLA'}
                 </span>
               </div>
             ))}
