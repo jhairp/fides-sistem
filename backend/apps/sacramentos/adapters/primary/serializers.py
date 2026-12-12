@@ -211,10 +211,23 @@ class PartidaMatrimonioSerializer(serializers.ModelSerializer):
 
 class NotaMarginalSerializer(serializers.ModelSerializer):
     autorizado_por_nombre = serializers.SerializerMethodField()
+    bautizado_nombre = serializers.SerializerMethodField()
+    ubicacion = serializers.SerializerMethodField()
 
     class Meta:
         model = NotaMarginalModel
         fields = '__all__'
+
+    def get_bautizado_nombre(self, obj):
+        b = obj.partida_bautismo
+        return str(b.bautizado) if b else None
+
+    def get_ubicacion(self, obj):
+        b = obj.partida_bautismo
+        if not b:
+            return None
+        p = b.partida
+        return f"LIBRO {p.libro.numero_libro} / FOLIO {p.numero_folio} / PARTIDA {p.numero_partida}"
 
     def get_autorizado_por_nombre(self, obj):
         return str(obj.autorizado_por) if obj.autorizado_por else None
@@ -308,12 +321,24 @@ class MatrimonioEscrituraSerializer(serializers.Serializer):
     reg_civil_libro = _texto(50)
     reg_civil_partida = _texto(50)
     reg_civil_fecha = serializers.DateField(required=False, allow_null=True)
+    # Solo al registrar: partidas de bautismo (del sistema) donde anotar el matrimonio
+    bautismo_novio = serializers.UUIDField(required=False, allow_null=True)
+    bautismo_novia = serializers.UUIDField(required=False, allow_null=True)
 
     def validate(self, attrs):
         # El sexo de cada contrayente se deduce de su rol
         attrs['novio'] = {**attrs['novio'], 'sexo': 'M'}
         attrs['novia'] = {**attrs['novia'], 'sexo': 'F'}
         return attrs
+
+
+class NotaMarginalEscrituraSerializer(serializers.Serializer):
+    partida_bautismo = serializers.UUIDField()
+    tipo_anotacion = serializers.ChoiceField(choices=['MATRIMONIO', 'CONFIRMACION', 'ORDEN_SACERDOTAL',
+                                                      'RECTIFICACION', 'NULIDAD'])
+    descripcion = serializers.CharField()
+    fecha_decreto = serializers.DateField()
+    autorizado_por = SacerdoteRefSerializer()
 
 
 class AnularPartidaSerializer(serializers.Serializer):

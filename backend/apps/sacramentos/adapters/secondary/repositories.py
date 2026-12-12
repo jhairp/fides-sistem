@@ -5,6 +5,7 @@ from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 from .models import (
     AuditoriaPartidaModel,
     LibroSacramentalModel,
+    NotaMarginalModel,
     PartidaBaseModel,
     PartidaBautismoModel,
     PartidaMatrimonioModel,
@@ -126,6 +127,16 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
         partida.estado_partida = 'ANULADA'
         partida.modificado_por_id = usuario_id
         partida.save(update_fields=['estado_partida', 'modificado_por', 'updated_at'])
+
+    def crear_nota_marginal(self, datos):
+        return str(NotaMarginalModel.objects.create(
+            partida_bautismo_id=datos['partida_bautismo'],
+            tipo_anotacion=datos['tipo_anotacion'],
+            descripcion=datos['descripcion'],
+            fecha_decreto=datos['fecha_decreto'],
+            autorizado_por_id=datos['autorizado_por'],
+            partida_origen_id=datos.get('partida_origen'),
+        ).id)
 
     def registrar_auditoria(self, partida_id, usuario_id, accion, datos_anteriores,
                             datos_nuevos, motivo=None, ip_origen=None):

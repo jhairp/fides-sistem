@@ -48,6 +48,10 @@ class PartidaRepositoryPort(ABC):
         pass
 
     @abstractmethod
+    def crear_nota_marginal(self, datos: Dict[str, Any]) -> str:
+        """Crea la nota marginal (ids como str) y devuelve su id."""
+
+    @abstractmethod
     def registrar_auditoria(self, partida_id: str, usuario_id: Any, accion: str,
                             datos_anteriores: Optional[Dict[str, Any]],
                             datos_nuevos: Optional[Dict[str, Any]],

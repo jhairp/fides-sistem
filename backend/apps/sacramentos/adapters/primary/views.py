@@ -12,6 +12,7 @@ from apps.sacramentos.factories import (
     get_anular_partida_use_case,
     get_editar_partida_use_case,
     get_pdf_generator,
+    get_registrar_nota_marginal_use_case,
     get_registrar_partida_use_case,
 )
 from apps.sacramentos.models import (
@@ -40,6 +41,7 @@ from .serializers import (
     BusquedaSacramentoSerializer,
     BautismoEscrituraSerializer,
     MatrimonioEscrituraSerializer,
+    NotaMarginalEscrituraSerializer,
     AnularPartidaSerializer,
 )
 
@@ -364,16 +366,59 @@ class PartidaMatrimonioViewSet(_PartidaSacramentoViewSet):
         }
 
 
-class NotaMarginalViewSet(viewsets.ModelViewSet):
-    queryset = NotaMarginalModel.objects.all().order_by('fecha_decreto', 'id')
+class NotaMarginalViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Notas marginales sobre bautismos de la jurisdicción. POST crea vía caso de uso (auditado);
+    las notas son inmutables: PUT/PATCH/DELETE responden 405 (corregir = nota RECTIFICACION).
+    ?partida_bautismo=<id> filtra por partida; ?q= busca por bautizado o descripción.
+    """
     serializer_class = NotaMarginalSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
 
-    def destroy(self, request, *args, **kwargs):
+    def __init__(self, registrar_factory=get_registrar_nota_marginal_use_case, **kwargs):
+        super().__init__(**kwargs)
+        self.registrar_factory = registrar_factory
+
+    def get_queryset(self):
+        qs = NotaMarginalModel.objects.select_related(
+            'autorizado_por', 'partida_bautismo__bautizado', 'partida_bautismo__partida__libro'
+        ).order_by('-created_at', 'id')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(partida_bautismo__partida__libro__capilla_id__in=ids)
+        if self.request.query_params.get('partida_bautismo'):
+            qs = qs.filter(partida_bautismo_id=self.request.query_params['partida_bautismo'])
+        for palabra in self.request.query_params.get('q', '').split():
+            qs = qs.filter(
+                Q(descripcion__icontains=palabra) | Q(partida_bautismo__bautizado__nombres__icontains=palabra)
+                | Q(partida_bautismo__bautizado__apellido_paterno__icontains=palabra)
+                | Q(partida_bautismo__bautizado__apellido_materno__icontains=palabra)
+            )
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        entrada = NotaMarginalEscrituraSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                nota_id = self.registrar_factory().execute(
+                    entrada.validated_data,
+                    usuario_id=request.user.pk,
+                    capillas_permitidas=capillas_en_jurisdiccion(request.user),
+                    ip_origen=request.META.get('REMOTE_ADDR'),
+                )
+        except SacramentoError as exc:
+            return _error_http(exc)
+        return Response(self.get_serializer(NotaMarginalModel.objects.get(pk=nota_id)).data,
+                        status=status.HTTP_201_CREATED)
+
+    def _inmutable(self, *args, **kwargs):
         return Response(
-            {"detail": "El borrado físico de notas marginales está estrictamente prohibido."},
+            {"detail": "Editar o borrar notas marginales está estrictamente prohibido. Emita una nota de RECTIFICACION."},
             status=status.HTTP_405_METHOD_NOT_ALLOWED
         )
+
+    update = partial_update = destroy = _inmutable
 
 
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
