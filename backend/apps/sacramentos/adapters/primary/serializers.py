@@ -235,6 +235,12 @@ class NotaMarginalSerializer(serializers.ModelSerializer):
 
 class AuditoriaPartidaSerializer(serializers.ModelSerializer):
     usuario_username = serializers.ReadOnlyField(source='usuario.username')
+    tipo_sacramento = serializers.ReadOnlyField(source='partida.libro.tipo_sacramento')
+    ubicacion = serializers.SerializerMethodField()
+
+    def get_ubicacion(self, obj):
+        p = obj.partida
+        return f'{p.libro.capilla.nombre} · LIBRO {p.libro.numero_libro} · FOLIO {p.numero_folio} · PARTIDA {p.numero_partida}'
 
     class Meta:
         model = AuditoriaPartidaModel

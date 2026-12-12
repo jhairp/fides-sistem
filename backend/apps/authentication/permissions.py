@@ -48,6 +48,33 @@ class CanManageSacramentosPermission(permissions.BasePermission):
         return _tiene_rol(user, roles)
 
 
+ROLES_GOBIERNO = {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'}
+
+
+class RolRequeridoPermission(permissions.BasePermission):
+    """
+    Permiso por roles declarado en la vista:
+      roles_lectura   -> métodos seguros (None = cualquier usuario autenticado)
+      roles_escritura -> resto de métodos
+      roles_por_accion -> {'accion': roles} afina una acción concreta
+    """
+    message = "Su rol no tiene permiso para esta acción."
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_superuser:
+            return True
+        roles = getattr(view, 'roles_por_accion', {}).get(getattr(view, 'action', None))
+        if roles is None:
+            if request.method in permissions.SAFE_METHODS:
+                roles = getattr(view, 'roles_lectura', None)
+            else:
+                roles = getattr(view, 'roles_escritura', set())
+        return roles is None or _tiene_rol(user, roles)
+
+
 def capillas_en_jurisdiccion(user):
     """
     Devuelve None si el usuario no tiene restricción territorial (superusuario,
