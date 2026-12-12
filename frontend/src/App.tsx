@@ -7,7 +7,7 @@ import { Sidebar } from './components/Sidebar';
 import { DashboardFeature } from './features/DashboardFeature';
 import { BusquedaFeature } from './features/BusquedaFeature';
 import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
-import { BautismosFeature } from './features/BautismosFeature';
+import { BautismosFeature } from './features/bautismos/BautismosFeature';
 import { MatrimoniosFeature } from './features/MatrimoniosFeature';
 import { NotasMarginalesFeature } from './features/NotasMarginalesFeature';
 import { CapillasFeature } from './features/CapillasFeature';

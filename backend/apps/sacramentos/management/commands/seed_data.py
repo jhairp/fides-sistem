@@ -85,104 +85,34 @@ class Command(BaseCommand):
         capilla_gran_poder = capillas_db['SANTUARIO JESUS DEL GRAN PODER']
         capilla_secundaria = capillas_db['CAPILLA DE SANTA MONICA']
 
-        # 3. Crear Usuarios por Rol
+        # 3. Crear Usuarios por Rol (uno por rol + un secretario de capilla para probar jurisdicción).
+        # Contraseña: SEED_PASSWORD_<USERNAME EN MAYÚSCULAS> si existe en .env; si no, SEED_DEFAULT_PASSWORD.
+        # Correos en dominio .local (no reales).
+        usuarios_base = [
+            # (rol, username, nombres, apellido_paterno, sexo, fecha_nacimiento, capilla)
+            ('SUPERADMIN', 'SuperAdmin', 'SUPERADMIN', 'SISTEMA', 'M', date(1980, 1, 1), None),
+            ('ADMINISTRADOR', 'Administrador', 'ADMIN', 'GENERAL', 'M', date(1982, 3, 10), None),
+            ('PARROCO', 'Parroco', 'PARROCO', 'TITULAR', 'M', date(1975, 5, 20), capilla_principal),
+            ('RECTOR', 'Rector', 'RECTOR', 'CAPILLA', 'M', date(1978, 8, 12), capilla_gran_poder),
+            ('SACERDOTE', 'Sacerdote', 'PADRE', 'CELEBRANTE', 'M', date(1983, 11, 4), capilla_principal),
+            ('SECRETARIO', 'Secretario', 'SECRETARIO', 'PARROQUIAL', 'M', date(1985, 2, 18), capilla_principal),
+            ('SECRETARIO', 'SecretarioGranPoder', 'SECRETARIO', 'GRAN PODER', 'F', date(1992, 6, 25), capilla_gran_poder),
+            ('FELIGRES', 'Feligres', 'FELIGRES', 'COMUN', 'M', date(1995, 9, 30), None),
+        ]
         roles_usuarios = [
             {
-                'rol': 'SUPERADMIN',
-                'username': 'SuperAdmin',
-                'email': 'suad@gmail.com',
-                'password': seed_password,
-                'nombres': 'SUPERADMIN',
-                'apellido_paterno': 'SISTEMA',
+                'rol': rol,
+                'username': username,
+                'email': f'{username.lower()}@fidessystem.local',
+                'password': os.getenv(f'SEED_PASSWORD_{username.upper()}') or seed_password,
+                'nombres': nombres,
+                'apellido_paterno': paterno,
                 'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1980, 1, 1),
-                'capilla': None,
-            },
-            {
-                'rol': 'ADMINISTRADOR',
-                'username': 'Administrador',
-                'email': 'admin@gmail.com',
-                'password': seed_password,
-                'nombres': 'ADMIN',
-                'apellido_paterno': 'GENERAL',
-                'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1982, 3, 10),
-                'capilla': None,
-            },
-            {
-                'rol': 'PARROCO',
-                'username': 'Parroco',
-                'email': 'parroco@gmail.com',
-                'password': seed_password,
-                'nombres': 'PARROCO',
-                'apellido_paterno': 'TITULAR',
-                'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1975, 5, 20),
-                'capilla': capilla_principal,
-            },
-            {
-                'rol': 'RECTOR',
-                'username': 'Rector',
-                'email': 'rector@gmail.com',
-                'password': seed_password,
-                'nombres': 'RECTOR',
-                'apellido_paterno': 'CAPILLA',
-                'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1978, 8, 12),
-                'capilla': capilla_secundaria,
-            },
-            {
-                'rol': 'SACERDOTE',
-                'username': 'Sacerdote',
-                'email': 'sacerdote@gmail.com',
-                'password': seed_password,
-                'nombres': 'PADRE',
-                'apellido_paterno': 'CELEBRANTE',
-                'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1983, 11, 4),
-                'capilla': capilla_principal,
-            },
-            {
-                'rol': 'SECRETARIO',
-                'username': 'Secretario',
-                'email': 'secretario@gmail.com',
-                'password': seed_password,
-                'nombres': 'SECRETARIO',
-                'apellido_paterno': 'PARROQUIAL',
-                'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1985, 2, 18),
-                'capilla': capilla_principal,
-            },
-            {
-                'rol': 'SECRETARIO',
-                'username': 'monicabuscador',
-                'email': 'monicabuscador@gmail.com',
-                'password': seed_password,
-                'nombres': 'MONICA',
-                'apellido_paterno': 'ARCE',
-                'apellido_materno': 'ROJAS',
-                'sexo': 'F',
-                'fecha_nacimiento': date(1992, 6, 25),
-                'capilla': capilla_gran_poder,
-            },
-            {
-                'rol': 'FELIGRES',
-                'username': 'Feligres',
-                'email': 'feligres@gmail.com',
-                'password': seed_password,
-                'nombres': 'FELIGRES',
-                'apellido_paterno': 'COMUN',
-                'apellido_materno': '',
-                'sexo': 'M',
-                'fecha_nacimiento': date(1995, 9, 30),
-                'capilla': capilla_secundaria,
-            },
+                'sexo': sexo,
+                'fecha_nacimiento': nacimiento,
+                'capilla': capilla,
+            }
+            for rol, username, nombres, paterno, sexo, nacimiento, capilla in usuarios_base
         ]
 
         for udata in roles_usuarios:
@@ -203,7 +133,6 @@ class Command(BaseCommand):
                 apellido_paterno=apellido_paterno.upper(),
                 defaults={
                     'apellido_materno': apellido_materno.upper() if apellido_materno else None,
-                    'ci': f'000{username.upper()}',
                     'fecha_nacimiento': fecha_nac,
                     'sexo': sexo,
                     'estado_civil': 'SOLTERO'

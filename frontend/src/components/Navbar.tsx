@@ -16,11 +16,6 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
   const [selectedCapilla, setSelectedCapilla] = useState('SANTÍSIMA TRINIDAD (SEDE)');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
-  const isMoniUser =
-    user?.username?.toLowerCase() === 'monicabuscador' ||
-    user?.email?.toLowerCase() === 'monicabuscador@gmail.com';
-
-  const effectiveCapilla = isMoniUser ? 'SANTUARIO JESÚS DEL GRAN PODER' : selectedCapilla;
 
   const capillas = [
     'SANTÍSIMA TRINIDAD (SEDE)',
@@ -58,27 +53,13 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
           </div>
         </div>
 
-        {/* Center: Chapel Switcher (Desktop) - Fijo en Gran Poder para monicabuscador */}
+        {/* Center: Chapel Switcher (Desktop) */}
         <div className="hidden lg:flex items-center space-x-3">
           <div className="relative">
-            {isMoniUser ? (
-              <div
-                className="flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs font-bold text-amber-900 dark:text-amber-200 shadow-xs cursor-default select-none"
-                title="Capilla asignada exclusiva y no modificable para este usuario"
-              >
-                <Building2 className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span className="text-[11px] font-extrabold uppercase tracking-wide">
-                  SANTUARIO JESÚS DEL GRAN PODER
-                </span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 font-black uppercase">
-                  ASIGNADO
-                </span>
-              </div>
-            ) : (
               <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-blue-50/80 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-xs font-medium text-blue-900 dark:text-blue-200">
                 <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                 <select
-                  value={effectiveCapilla}
+                  value={selectedCapilla}
                   onChange={(e) => setSelectedCapilla(e.target.value)}
                   className="bg-transparent outline-none font-bold cursor-pointer uppercase text-[11px]"
                 >
@@ -89,7 +70,6 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
                   ))}
                 </select>
               </div>
-            )}
           </div>
         </div>
 
@@ -123,20 +103,21 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
                     {user.username}
                   </p>
                   <span className="text-[9px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
-                    {user.is_superuser ? 'SuperAdmin' : 'Personal'}
+                    {user.role || (user.is_superuser ? 'SUPERADMIN' : 'SIN ROL')}
                   </span>
                 </div>
               </button>
-
-              <button
-                onClick={logout}
-                className="p-1.5 sm:p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
-                title="Cerrar Sesión"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
             </div>
           )}
+
+          {/* Cerrar sesión: visible siempre que haya sesión, para todos los roles */}
+          <button
+            onClick={logout}
+            className="p-1.5 sm:p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+            title="Cerrar Sesión"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 

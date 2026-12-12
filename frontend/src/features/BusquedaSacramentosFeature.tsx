@@ -115,13 +115,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     return dateStr;
   };
 
-  const getDisplayCapilla = (capillaName?: string | null): string => {
-    if (!capillaName) return 'SANTUARIO JESÚS DEL GRAN PODER';
-    if (capillaName.toUpperCase().includes('TRINIDAD')) {
-      return 'SANTUARIO JESÚS DEL GRAN PODER';
-    }
-    return capillaName;
-  };
+  const getDisplayCapilla = (capillaName?: string | null): string => capillaName || '—';
 
   const fetchSacramentos = async (page = 1, filters = appliedFilters) => {
     setLoading(true);
