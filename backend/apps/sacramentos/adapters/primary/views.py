@@ -94,23 +94,54 @@ class CapillaViewSet(viewsets.ModelViewSet):
 
 
 class PersonaViewSet(viewsets.ModelViewSet):
-    queryset = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        tipo = self.request.query_params.get('tipo_persona')
-        return qs.filter(tipo_persona=tipo.upper()) if tipo else qs
-
+    """
+    Fichas de personas. Ver/crear/editar: roles de escritura (role-permissions.md §4).
+    DELETE = baja lógica (estado INACTIVO), solo roles de gobierno.
+    FELIGRES no lista fichas ajenas (aún no hay vínculo usuario-persona: ve una lista vacía).
+    ?tipo_persona=, ?estado=, ?search=.
+    """
     serializer_class = PersonaSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
+    acciones_restringidas = {'destroy'}
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombres', 'apellido_paterno', 'apellido_materno', 'ci']
 
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_superuser and not user.groups.exclude(name='FELIGRES').exists():
+            return PersonaModel.objects.none()
+        qs = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
+        for campo in ('tipo_persona', 'estado'):
+            valor = self.request.query_params.get(campo)
+            if valor:
+                qs = qs.filter(**{campo: valor.upper()})
+        return qs
+
+    @action(detail=False, methods=['get'])
+    def posibles_duplicados(self, request):
+        """
+        Personas que podrían ser la misma: mismo CI, o mismos nombres y apellido paterno
+        con la misma fecha de nacimiento. Solo avisa; nunca fusiona.
+        """
+        p = request.query_params
+        filtro = Q()
+        if p.get('ci', '').strip():
+            filtro |= Q(ci__iexact=p['ci'].strip())
+        if p.get('nombres', '').strip() and p.get('apellido_paterno', '').strip() and p.get('fecha_nacimiento'):
+            filtro |= Q(nombres__iexact=p['nombres'].strip(), apellido_paterno__iexact=p['apellido_paterno'].strip(),
+                        fecha_nacimiento=p['fecha_nacimiento'])
+        if not filtro:
+            return Response([])
+        qs = self.get_queryset().filter(filtro)
+        if p.get('excluir'):
+            qs = qs.exclude(pk=p['excluir'])
+        return Response(PersonaSerializer(qs[:10], many=True).data)
+
     def destroy(self, request, *args, **kwargs):
-        return Response(
-            {"detail": "El borrado físico de personas está estrictamente prohibido."},
-            status=status.HTTP_405_METHOD_NOT_ALLOWED
-        )
+        persona = self.get_object()
+        persona.estado = 'INACTIVO'
+        persona.save(update_fields=['estado', 'updated_at'])
+        return Response(PersonaSerializer(persona).data, status=status.HTTP_200_OK)
 
 
 class LibroSacramentalViewSet(viewsets.ModelViewSet):
