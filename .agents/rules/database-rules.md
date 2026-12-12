@@ -77,14 +77,13 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`PartidaBautismoModel`** | `partida.estado_partida` | Vía `PartidaBase` | `'ACTIVA'`, `'RECTIFICADA'`, `'ANULADA'` | **Femenino** | Anulación: `partida.estado_partida = 'ANULADA'` |
 | **`PartidaMatrimonioModel`** | `partida.estado_partida` | Vía `PartidaBase` | `'ACTIVA'`, `'RECTIFICADA'`, `'ANULADA'` | **Femenino** | Anulación: `partida.estado_partida = 'ANULADA'` |
 | **`User`** | `is_active` | `BooleanField` | `True`, `False` | **Booleano** | Baja lógica: `is_active = False` |
-| **`PersonaModel`** | *(Sin campo actual)* | Pendiente etapa BD | Pendiente: `'ACTIVO'`, `'INACTIVO'`, `'FALLECIDO'` | **Masculino** | Retorna `HTTP 405 Method Not Allowed` |
+| **`PersonaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'`, `'FALLECIDO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (solo roles de gobierno) |
 | **`NotaMarginalModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`AuditoriaPartidaModel`** | *(Sin campo)* | - | Registro histórico inmutable | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`RolModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 
 > [!NOTE]
-> **Pendiente de Etapa de Base de Datos (PersonaModel):**
-> En la futura etapa de base de datos se añadirá a `PersonaModel` el campo `estado = models.CharField(max_length=20, default='ACTIVO', choices=[('ACTIVO', 'Activo'), ('INACTIVO', 'Inactivo'), ('FALLECIDO', 'Fallecido')])`. Hasta que dicha migración sea ejecutada, toda petición de borrado físico sobre personas continuará bloqueada con HTTP 405.
+> `PersonaModel.estado` se agregó en la migración `sacramentos.0004_personamodel_estado` (Fase 1.3).
 
 ---
 

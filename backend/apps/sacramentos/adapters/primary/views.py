@@ -7,11 +7,13 @@ from rest_framework.exceptions import PermissionDenied
 from django.db import transaction
 from apps.authentication.permissions import CanManageSacramentosPermission, capillas_en_jurisdiccion
 from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
+from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
 from apps.sacramentos.factories import (
-    get_anular_bautismo_use_case,
-    get_editar_bautismo_use_case,
+    get_anular_partida_use_case,
+    get_editar_partida_use_case,
     get_pdf_generator,
-    get_registrar_bautismo_use_case,
+    get_registrar_nota_marginal_use_case,
+    get_registrar_partida_use_case,
 )
 from apps.sacramentos.models import (
     ParroquiaModel,
@@ -38,6 +40,8 @@ from .serializers import (
     BusquedaSacramentoDetalleSerializer,
     BusquedaSacramentoSerializer,
     BautismoEscrituraSerializer,
+    MatrimonioEscrituraSerializer,
+    NotaMarginalEscrituraSerializer,
     AnularPartidaSerializer,
 )
 
@@ -90,23 +94,63 @@ class CapillaViewSet(viewsets.ModelViewSet):
 
 
 class PersonaViewSet(viewsets.ModelViewSet):
-    queryset = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        tipo = self.request.query_params.get('tipo_persona')
-        return qs.filter(tipo_persona=tipo.upper()) if tipo else qs
-
+    """
+    Fichas de personas. Ver/crear/editar: roles de escritura (role-permissions.md §4).
+    DELETE = baja lógica (estado INACTIVO), solo roles de gobierno.
+    FELIGRES no lista fichas ajenas (aún no hay vínculo usuario-persona: ve una lista vacía).
+    ?tipo_persona=, ?estado=, ?search=.
+    """
     serializer_class = PersonaSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
+    acciones_restringidas = {'destroy'}
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombres', 'apellido_paterno', 'apellido_materno', 'ci']
 
+    def get_queryset(self):
+        user = self.request.user
+        if not user.is_superuser and not user.groups.exclude(name='FELIGRES').exists():
+            return PersonaModel.objects.none()
+        qs = PersonaModel.objects.all().order_by('apellido_paterno', 'apellido_materno', 'nombres', 'id')
+        for campo in ('tipo_persona', 'estado'):
+            valor = self.request.query_params.get(campo)
+            if valor:
+                qs = qs.filter(**{campo: valor.upper()})
+        return qs
+
+    @action(detail=False, methods=['get'])
+    def posibles_duplicados(self, request):
+        """
+        Personas que podrían ser la misma: mismo CI, o mismos nombres y apellido paterno
+        con la misma fecha de nacimiento. Solo avisa; nunca fusiona.
+        """
+        p = request.query_params
+        filtro = Q()
+        if p.get('ci', '').strip():
+            filtro |= Q(ci__iexact=p['ci'].strip())
+        if p.get('nombres', '').strip() and p.get('apellido_paterno', '').strip() and p.get('fecha_nacimiento'):
+            filtro |= Q(nombres__iexact=p['nombres'].strip(), apellido_paterno__iexact=p['apellido_paterno'].strip(),
+                        fecha_nacimiento=p['fecha_nacimiento'])
+        if not filtro:
+            return Response([])
+        qs = self.get_queryset().filter(filtro)
+        if p.get('excluir'):
+            qs = qs.exclude(pk=p['excluir'])
+        return Response(PersonaSerializer(qs[:10], many=True).data)
+
+    def perform_update(self, serializer):
+        # Dar de baja (INACTIVO) es baja lógica: mismos roles que DELETE
+        if serializer.validated_data.get('estado') == 'INACTIVO' and serializer.instance.estado != 'INACTIVO':
+            permiso = CanManageSacramentosPermission()
+            self.action = 'destroy'
+            if not permiso.has_permission(self.request, self):
+                raise PermissionDenied("Solo párroco, rector o administración pueden dar de baja a una persona.")
+        serializer.save()
+
     def destroy(self, request, *args, **kwargs):
-        return Response(
-            {"detail": "El borrado físico de personas está estrictamente prohibido."},
-            status=status.HTTP_405_METHOD_NOT_ALLOWED
-        )
+        persona = self.get_object()
+        persona.estado = 'INACTIVO'
+        persona.save(update_fields=['estado', 'updated_at'])
+        return Response(PersonaSerializer(persona).data, status=status.HTTP_200_OK)
 
 
 class LibroSacramentalViewSet(viewsets.ModelViewSet):
@@ -188,18 +232,23 @@ def _error_http(exc):
     return Response({"detail": str(exc)}, status=code)
 
 
-class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
+class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    Lectura filtrada por jurisdicción. Escritura vía casos de uso hexagonales:
-    POST crea, PUT/PATCH editan (payload completo), POST {id}/anular/ anula con motivo.
-    DELETE responde 405: nunca hay borrado físico.
+    Base de partidas escritas con casos de uso hexagonales. Lectura filtrada por jurisdicción;
+    POST crea, PUT/PATCH editan (payload completo), POST {id}/anular/ anula con motivo,
+    GET {id}/certificado/ genera el PDF. DELETE responde 405: nunca hay borrado físico.
+    Las subclases definen TIPO, modelo, serializers, campos de búsqueda y datos del certificado.
     """
-    serializer_class = PartidaBautismoSerializer
     permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
+    TIPO = None
+    modelo = None
+    escritura_serializer_class = None
+    relacionados = ()
+    campos_busqueda = ()
 
-    def __init__(self, registrar_factory=get_registrar_bautismo_use_case,
-                 editar_factory=get_editar_bautismo_use_case,
-                 anular_factory=get_anular_bautismo_use_case, pdf_factory=get_pdf_generator, **kwargs):
+    def __init__(self, registrar_factory=get_registrar_partida_use_case,
+                 editar_factory=get_editar_partida_use_case,
+                 anular_factory=get_anular_partida_use_case, pdf_factory=get_pdf_generator, **kwargs):
         super().__init__(**kwargs)
         self.pdf_factory = pdf_factory
         self.registrar_factory = registrar_factory
@@ -207,19 +256,19 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
         self.anular_factory = anular_factory
 
     def get_queryset(self):
-        qs = PartidaBautismoModel.objects.select_related(
-            'partida', 'partida__libro', 'bautizado', 'padre', 'madre', 'padrino', 'madrina'
+        qs = self.modelo.objects.select_related(
+            'partida', 'partida__libro', 'partida__libro__capilla', 'partida__sacerdote_celebrante',
+            'partida__sacerdote_certificador', *self.relacionados
         ).order_by('-partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
         ids = capillas_en_jurisdiccion(self.request.user)
         if ids is not None:
             qs = qs.filter(partida__libro__capilla_id__in=ids)
-        # ?q= busca en nombre/CI del bautizado y en nombres de los padres
+        # ?q= busca cada palabra en los nombres/CI de las personas de la partida
         for palabra in self.request.query_params.get('q', '').split():
-            qs = qs.filter(
-                Q(bautizado__nombres__icontains=palabra) | Q(bautizado__apellido_paterno__icontains=palabra)
-                | Q(bautizado__apellido_materno__icontains=palabra) | Q(bautizado__ci__icontains=palabra)
-                | Q(padre__nombres__icontains=palabra) | Q(madre__nombres__icontains=palabra)
-            )
+            filtro = Q()
+            for campo in self.campos_busqueda:
+                filtro |= Q(**{f'{campo}__icontains': palabra})
+            qs = qs.filter(filtro)
         return qs
 
     def _contexto(self, request):
@@ -230,28 +279,28 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
         }
 
     def _respuesta(self, partida_id, code):
-        instancia = PartidaBautismoModel.objects.get(pk=partida_id)
-        return Response(PartidaBautismoSerializer(instancia).data, status=code)
+        return Response(self.get_serializer(self.modelo.objects.get(pk=partida_id)).data, status=code)
+
+    def _ejecutar(self, accion):
+        try:
+            with transaction.atomic():
+                return accion(), None
+        except SacramentoError as exc:
+            return None, _error_http(exc)
 
     def create(self, request, *args, **kwargs):
-        entrada = BautismoEscrituraSerializer(data=request.data)
+        entrada = self.escritura_serializer_class(data=request.data)
         entrada.is_valid(raise_exception=True)
-        try:
-            with transaction.atomic():
-                partida_id = self.registrar_factory().execute(entrada.validated_data, **self._contexto(request))
-        except SacramentoError as exc:
-            return _error_http(exc)
-        return self._respuesta(partida_id, status.HTTP_201_CREATED)
+        partida_id, error = self._ejecutar(
+            lambda: self.registrar_factory(self.TIPO).execute(entrada.validated_data, **self._contexto(request)))
+        return error or self._respuesta(partida_id, status.HTTP_201_CREATED)
 
     def update(self, request, pk=None, *args, **kwargs):
-        entrada = BautismoEscrituraSerializer(data=request.data)
+        entrada = self.escritura_serializer_class(data=request.data)
         entrada.is_valid(raise_exception=True)
-        try:
-            with transaction.atomic():
-                self.editar_factory().execute(pk, entrada.validated_data, **self._contexto(request))
-        except SacramentoError as exc:
-            return _error_http(exc)
-        return self._respuesta(pk, status.HTTP_200_OK)
+        _, error = self._ejecutar(
+            lambda: self.editar_factory(self.TIPO).execute(pk, entrada.validated_data, **self._contexto(request)))
+        return error or self._respuesta(pk, status.HTTP_200_OK)
 
     partial_update = update
 
@@ -259,45 +308,39 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
     def anular(self, request, pk=None):
         entrada = AnularPartidaSerializer(data=request.data)
         entrada.is_valid(raise_exception=True)
-        try:
-            with transaction.atomic():
-                self.anular_factory().execute(pk, entrada.validated_data['motivo'], **self._contexto(request))
-        except SacramentoError as exc:
-            return _error_http(exc)
-        return self._respuesta(pk, status.HTTP_200_OK)
+        _, error = self._ejecutar(
+            lambda: self.anular_factory(self.TIPO).execute(pk, entrada.validated_data['motivo'], **self._contexto(request)))
+        return error or self._respuesta(pk, status.HTTP_200_OK)
+
+    def datos_certificado(self, detalle):
+        raise NotImplementedError
 
     @action(detail=True, methods=['get'])
     def certificado(self, request, pk=None):
         """PDF del certificado (solo cuerpo, para hoja membretada). ?presbitero=<persona_id> firma."""
         from django.http import HttpResponse
-        from apps.sacramentos.adapters.secondary.certificado_pdf import fecha_larga
 
-        b = self.get_object()  # 404 si está fuera de la jurisdicción
-        p = b.partida
-        n = lambda persona: str(persona) if persona else ''
+        detalle = self.get_object()  # 404 si está fuera de la jurisdicción
+        p = detalle.partida
         presbitero = PersonaModel.objects.filter(pk=request.query_params.get('presbitero') or None).first()
         notas = [p.observaciones] if p.observaciones else []
-        notas += [f"{x.tipo_anotacion}: {x.descripcion}" for x in b.notas_marginales.all()]
-        bt = b.bautizado
+        notas += [f"{x.tipo_anotacion}: {x.descripcion}"
+                  for x in NotaMarginalModel.objects.filter(partida_bautismo__partida=p)]
         datos = {
             'capilla': p.libro.capilla.nombre,
             'ciudad': (p.libro.capilla.ciudad or 'LA PAZ').title(),
-            'presbitero': n(presbitero),
+            'presbitero': _nombre(presbitero),
             'libro': p.libro.numero_libro,
             'folio': p.numero_folio,
             'partida': p.numero_partida,
-            'bautizado': n(bt),
-            'fecha_bautismo': fecha_larga(p.fecha_sacramento),
-            'lugar_nacimiento': bt.lugar_nacimiento,
-            'fecha_nacimiento': fecha_larga(bt.fecha_nacimiento),
-            'padre': n(b.padre), 'madre': n(b.madre), 'padrino': n(b.padrino), 'madrina': n(b.madrina),
-            'rc_oficialia': bt.reg_civil_oficialia, 'rc_libro': bt.reg_civil_libro, 'rc_partida': bt.reg_civil_partida,
-            'certificador': n(p.sacerdote_certificador),
+            'certificador': _nombre(p.sacerdote_certificador),
             'notas': ' / '.join(notas),
+            **self.datos_certificado(detalle),
         }
         pdf = self.pdf_factory().generar_certificado_pdf(datos)
         resp = HttpResponse(pdf, content_type='application/pdf')
-        resp['Content-Disposition'] = f'inline; filename="certificado_bautismo_{p.libro.numero_libro}_{p.numero_folio}_{p.numero_partida}.pdf"'
+        nombre = f'certificado_{self.TIPO.nombre}_{p.libro.numero_libro}_{p.numero_folio}_{p.numero_partida}.pdf'
+        resp['Content-Disposition'] = f'inline; filename="{nombre}"'
         return resp
 
     def destroy(self, request, *args, **kwargs):
@@ -307,31 +350,115 @@ class PartidaBautismoViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
 
-class PartidaMatrimonioViewSet(viewsets.ModelViewSet):
-    queryset = PartidaMatrimonioModel.objects.all().order_by('partida__fecha_sacramento', 'partida__numero_folio', 'partida__numero_partida')
+def _nombre(persona):
+    return str(persona) if persona else ''
+
+
+class PartidaBautismoViewSet(_PartidaSacramentoViewSet):
+    TIPO = BAUTISMO
+    modelo = PartidaBautismoModel
+    serializer_class = PartidaBautismoSerializer
+    escritura_serializer_class = BautismoEscrituraSerializer
+    relacionados = ('bautizado', 'padre', 'madre', 'padrino', 'madrina')
+    campos_busqueda = ('bautizado__nombres', 'bautizado__apellido_paterno', 'bautizado__apellido_materno',
+                       'bautizado__ci', 'padre__nombres', 'madre__nombres')
+
+    def datos_certificado(self, b):
+        from apps.sacramentos.adapters.secondary.certificado_pdf import fecha_larga
+        bt = b.bautizado
+        return {
+            'titulares': [_nombre(bt)],
+            'filas': [
+                ('Fecha de bautismo:', fecha_larga(b.partida.fecha_sacramento)),
+                ('Lugar de nacimiento:', bt.lugar_nacimiento),
+                ('Fecha de nacimiento:', fecha_larga(bt.fecha_nacimiento)),
+                ('Padre:', _nombre(b.padre)), ('Madre:', _nombre(b.madre)),
+                ('Padrino:', _nombre(b.padrino)), ('Madrina:', _nombre(b.madrina)),
+            ],
+            'rc_oficialia': bt.reg_civil_oficialia, 'rc_libro': bt.reg_civil_libro, 'rc_partida': bt.reg_civil_partida,
+        }
+
+
+class PartidaMatrimonioViewSet(_PartidaSacramentoViewSet):
+    TIPO = MATRIMONIO
+    modelo = PartidaMatrimonioModel
     serializer_class = PartidaMatrimonioSerializer
-    permission_classes = [IsAuthenticated]
+    escritura_serializer_class = MatrimonioEscrituraSerializer
+    relacionados = ('novio', 'novia', 'padrino', 'madrina', 'testigo_1', 'testigo_2')
+    campos_busqueda = ('novio__nombres', 'novio__apellido_paterno', 'novio__apellido_materno', 'novio__ci',
+                       'novia__nombres', 'novia__apellido_paterno', 'novia__apellido_materno', 'novia__ci')
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        instance.partida.estado_partida = 'ANULADA'
-        instance.partida.save()
-        return Response(
-            {"status": "success", "message": "Partida de matrimonio anulada exitosamente (baja lógica)."},
-            status=status.HTTP_200_OK
-        )
+    def datos_certificado(self, m):
+        from apps.sacramentos.adapters.secondary.certificado_pdf import fecha_larga
+        return {
+            'titulo': 'CERTIFICADO OFICIAL DE MATRIMONIO',
+            'libro_de': 'Matrimonios',
+            'frase': 'se halla inscrita la partida matrimonial de:',
+            'titulares': [_nombre(m.novio), _nombre(m.novia)],
+            'filas': [
+                ('Fecha de matrimonio:', fecha_larga(m.partida.fecha_sacramento)),
+                ('Celebrante:', _nombre(m.partida.sacerdote_celebrante)),
+                ('Padrino:', _nombre(m.padrino)), ('Madrina:', _nombre(m.madrina)),
+                ('Testigos:', ' / '.join(filter(None, [_nombre(m.testigo_1), _nombre(m.testigo_2)]))),
+            ],
+            'rc_oficialia': m.reg_civil_oficialia, 'rc_libro': m.reg_civil_libro, 'rc_partida': m.reg_civil_partida,
+            'texto_legal': '',  # Sin texto legal hasta tener el modelo oficial del certificado de matrimonio
+        }
 
 
-class NotaMarginalViewSet(viewsets.ModelViewSet):
-    queryset = NotaMarginalModel.objects.all().order_by('fecha_decreto', 'id')
+class NotaMarginalViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Notas marginales sobre bautismos de la jurisdicción. POST crea vía caso de uso (auditado);
+    las notas son inmutables: PUT/PATCH/DELETE responden 405 (corregir = nota RECTIFICACION).
+    ?partida_bautismo=<id> filtra por partida; ?q= busca por bautizado o descripción.
+    """
     serializer_class = NotaMarginalSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
 
-    def destroy(self, request, *args, **kwargs):
+    def __init__(self, registrar_factory=get_registrar_nota_marginal_use_case, **kwargs):
+        super().__init__(**kwargs)
+        self.registrar_factory = registrar_factory
+
+    def get_queryset(self):
+        qs = NotaMarginalModel.objects.select_related(
+            'autorizado_por', 'partida_bautismo__bautizado', 'partida_bautismo__partida__libro'
+        ).order_by('-created_at', 'id')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(partida_bautismo__partida__libro__capilla_id__in=ids)
+        if self.request.query_params.get('partida_bautismo'):
+            qs = qs.filter(partida_bautismo_id=self.request.query_params['partida_bautismo'])
+        for palabra in self.request.query_params.get('q', '').split():
+            qs = qs.filter(
+                Q(descripcion__icontains=palabra) | Q(partida_bautismo__bautizado__nombres__icontains=palabra)
+                | Q(partida_bautismo__bautizado__apellido_paterno__icontains=palabra)
+                | Q(partida_bautismo__bautizado__apellido_materno__icontains=palabra)
+            )
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        entrada = NotaMarginalEscrituraSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                nota_id = self.registrar_factory().execute(
+                    entrada.validated_data,
+                    usuario_id=request.user.pk,
+                    capillas_permitidas=capillas_en_jurisdiccion(request.user),
+                    ip_origen=request.META.get('REMOTE_ADDR'),
+                )
+        except SacramentoError as exc:
+            return _error_http(exc)
+        return Response(self.get_serializer(NotaMarginalModel.objects.get(pk=nota_id)).data,
+                        status=status.HTTP_201_CREATED)
+
+    def _inmutable(self, *args, **kwargs):
         return Response(
-            {"detail": "El borrado físico de notas marginales está estrictamente prohibido."},
+            {"detail": "Editar o borrar notas marginales está estrictamente prohibido. Emita una nota de RECTIFICACION."},
             status=status.HTTP_405_METHOD_NOT_ALLOWED
         )
+
+    update = partial_update = destroy = _inmutable
 
 
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):

@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard,
-  Search,
+  Contact,
   BookOpenCheck,
   BookOpen,
   Heart,
@@ -74,10 +74,10 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES']
       },
       {
-        id: 'busqueda',
-        path: '/busqueda',
-        label: 'Búsqueda Personas',
-        icon: Search,
+        id: 'personas',
+        path: '/personas',
+        label: 'Personas',
+        icon: Contact,
         roles: ALL_STAFF
       },
       {

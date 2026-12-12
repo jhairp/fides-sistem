@@ -1,6 +1,7 @@
 """
-Casos de uso de partidas de bautismo: registrar, editar y anular.
-Python puro: reciben primitivas/diccionarios y un repositorio que cumple BautismoRepositoryPort.
+Casos de uso de partidas sacramentales (bautismo, matrimonio): registrar, editar y anular.
+Python puro: reciben primitivas/diccionarios, un repositorio que cumple PartidaRepositoryPort
+y el TipoSacramento que indica roles, obligatorios y campos propios.
 
 Contexto común de cada ejecución:
 - usuario_id: id del usuario autenticado.
@@ -17,31 +18,23 @@ from apps.sacramentos.domain.exceptions import (
     SinJurisdiccionError,
 )
 from apps.sacramentos.domain.value_objects.ubicacion_fisica import UbicacionFisica
-from apps.sacramentos.ports.bautismo_repository_port import BautismoRepositoryPort
-
-# Tipo de persona con que se crea cada rol cuando llega como persona nueva
-TIPO_PERSONA_POR_ROL = {
-    'bautizado': 'FIEL',
-    'padre': 'PADRE_MADRE',
-    'madre': 'PADRE_MADRE',
-    'padrino': 'PADRINO_MADRINA',
-    'madrina': 'PADRINO_MADRINA',
-}
-
+from apps.sacramentos.domain.tipos_sacramento import TipoSacramento
+from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 
 def _verificar_jurisdiccion(capilla_id: str, capillas_permitidas: Optional[Set[str]]) -> None:
     if capillas_permitidas is not None and str(capilla_id) not in capillas_permitidas:
         raise SinJurisdiccionError("No tiene jurisdicción sobre la capilla de este libro.")
 
 
-class _BaseBautismoUseCase:
-    def __init__(self, repo: BautismoRepositoryPort):
+class _BasePartidaUseCase:
+    def __init__(self, repo: PartidaRepositoryPort, tipo: TipoSacramento):
         self.repo = repo
+        self.tipo = tipo
 
     def _cargar(self, partida_id: str) -> Dict[str, Any]:
-        actual = self.repo.obtener_bautismo(partida_id)
+        actual = self.repo.obtener_partida(self.tipo.codigo, partida_id)
         if not actual:
-            raise NoEncontradoError("La partida de bautismo no existe.")
+            raise NoEncontradoError(f"La partida de {self.tipo.nombre} no existe.")
         return actual
 
     def _preparar(self, datos: Dict[str, Any], capillas_permitidas, anterior: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -50,8 +43,8 @@ class _BaseBautismoUseCase:
         libro = self.repo.obtener_libro(str(datos['libro']))
         if not libro:
             raise DatosInvalidosError("El libro sacramental indicado no existe.")
-        if libro['tipo_sacramento'] != 'BAUTISMO':
-            raise DatosInvalidosError("El libro indicado no es un libro de bautismos.")
+        if libro['tipo_sacramento'] != self.tipo.codigo:
+            raise DatosInvalidosError(f"El libro indicado no es un libro de {self.tipo.nombre}s.")
         _verificar_jurisdiccion(libro['capilla_id'], capillas_permitidas)
 
         try:
@@ -68,14 +61,15 @@ class _BaseBautismoUseCase:
             'numero_partida': ubicacion.numero_partida,
             'fecha_sacramento': datos['fecha_sacramento'],
             'observaciones': datos.get('observaciones'),
-            'hijo_legitimo': datos.get('hijo_legitimo', True),
             'sacerdote_celebrante': self._resolver_sacerdote(datos.get('sacerdote_celebrante')),
             'sacerdote_certificador': self._resolver_sacerdote(datos.get('sacerdote_certificador')),
         }
-        for rol, tipo in TIPO_PERSONA_POR_ROL.items():
-            listos[rol] = self._guardar_persona(datos.get(rol), tipo, anterior.get(rol))
-        if not listos['bautizado']:
-            raise DatosInvalidosError("El bautizado es obligatorio.")
+        listos.update({campo: datos.get(campo) for campo in self.tipo.campos if campo in datos})
+        for rol, tipo_persona in self.tipo.roles.items():
+            listos[rol] = self._guardar_persona(datos.get(rol), tipo_persona, anterior.get(rol))
+        faltan = [rol for rol in self.tipo.obligatorios if not listos[rol]]
+        if faltan:
+            raise DatosInvalidosError(f"Faltan datos obligatorios: {', '.join(faltan)}.")
         return listos
 
     def _resolver_sacerdote(self, ref: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -111,17 +105,17 @@ def _norm(valor) -> str:
     return str(valor or '').strip().upper()
 
 
-class RegistrarBautismoUseCase(_BaseBautismoUseCase):
+class RegistrarPartidaUseCase(_BasePartidaUseCase):
     def execute(self, datos: Dict[str, Any], usuario_id: Any,
                 capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
         listos = self._preparar(datos, capillas_permitidas)
-        partida_id = self.repo.crear_bautismo(listos, usuario_id)
+        partida_id = self.repo.crear_partida(self.tipo.codigo, listos, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'CREACION', None,
-                                      self.repo.obtener_bautismo(partida_id), ip_origen=ip_origen)
+                                      self.repo.obtener_partida(self.tipo.codigo, partida_id), ip_origen=ip_origen)
         return partida_id
 
 
-class EditarBautismoUseCase(_BaseBautismoUseCase):
+class EditarPartidaUseCase(_BasePartidaUseCase):
     def execute(self, partida_id: str, datos: Dict[str, Any], usuario_id: Any,
                 capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
         anterior = self._cargar(partida_id)
@@ -129,13 +123,13 @@ class EditarBautismoUseCase(_BaseBautismoUseCase):
         if anterior['estado_partida'] == 'ANULADA':
             raise PartidaAnuladaError("No se puede editar una partida ANULADA.")
         listos = self._preparar(datos, capillas_permitidas, anterior={**anterior, 'id': partida_id})
-        self.repo.actualizar_bautismo(partida_id, listos, usuario_id)
+        self.repo.actualizar_partida(self.tipo.codigo, partida_id, listos, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'MODIFICACION', anterior,
-                                      self.repo.obtener_bautismo(partida_id), ip_origen=ip_origen)
+                                      self.repo.obtener_partida(self.tipo.codigo, partida_id), ip_origen=ip_origen)
         return partida_id
 
 
-class AnularBautismoUseCase(_BaseBautismoUseCase):
+class AnularPartidaUseCase(_BasePartidaUseCase):
     def execute(self, partida_id: str, motivo: str, usuario_id: Any,
                 capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
         motivo = (motivo or '').strip()
@@ -145,8 +139,8 @@ class AnularBautismoUseCase(_BaseBautismoUseCase):
         _verificar_jurisdiccion(anterior['capilla_id'], capillas_permitidas)
         if anterior['estado_partida'] == 'ANULADA':
             raise PartidaAnuladaError("La partida ya está ANULADA.")
-        self.repo.anular_bautismo(partida_id, usuario_id)
+        self.repo.anular_partida(partida_id, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'ANULACION', anterior,
-                                      self.repo.obtener_bautismo(partida_id),
+                                      self.repo.obtener_partida(self.tipo.codigo, partida_id),
                                       motivo=motivo, ip_origen=ip_origen)
         return partida_id

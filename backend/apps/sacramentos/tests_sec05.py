@@ -1,7 +1,6 @@
 import unittest
 from unittest.mock import MagicMock
 from apps.sacramentos.adapters.primary.views import (
-    PersonaViewSet,
     NotaMarginalViewSet,
     CapillaViewSet,
     PartidaBautismoViewSet
@@ -12,11 +11,7 @@ from rest_framework import status
 
 
 class SEC05SecurityTests(unittest.TestCase):
-    def test_persona_destroy_returns_405(self):
-        view = PersonaViewSet()
-        response = view.destroy(MagicMock())
-        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
-        self.assertIn("estrictamente prohibido", response.data['detail'])
+    # Personas: DELETE ahora es baja lógica (estado INACTIVO); ver tests/test_personas.py
 
     def test_nota_marginal_destroy_returns_405(self):
         view = NotaMarginalViewSet()

@@ -1,5 +1,8 @@
+export type EstadoPersona = 'ACTIVO' | 'INACTIVO' | 'FALLECIDO';
+
 export interface Persona {
   id?: string;
+  estado?: EstadoPersona;
   nombres: string;
   apellido_paterno: string;
   apellido_materno?: string;
@@ -142,10 +145,44 @@ export interface PartidaMatrimonio {
   testigo_2?: string;
   padrino?: string;
   madrina?: string;
+  padrino_detalle?: PersonaNombre | null;
+  madrina_detalle?: PersonaNombre | null;
+  testigo_1_detalle?: PersonaNombre | null;
+  testigo_2_detalle?: PersonaNombre | null;
   reg_civil_oficialia?: string;
   reg_civil_libro?: string;
   reg_civil_partida?: string;
   reg_civil_fecha?: string;
+}
+
+/** Novio y novia: CI y fecha de nacimiento obligatorios (el sexo lo pone el backend). */
+export interface ContrayenteDatos extends PersonaNombre {
+  apellido_paterno: string;
+  ci: string;
+  fecha_nacimiento: string;
+  lugar_nacimiento?: string;
+}
+
+export interface MatrimonioPayload {
+  libro: string;
+  numero_folio: string;
+  numero_partida: string;
+  fecha_sacramento: string;
+  sacerdote_celebrante?: SacerdoteRef | null;
+  sacerdote_certificador?: SacerdoteRef | null;
+  observaciones?: string;
+  novio: ContrayenteDatos;
+  novia: ContrayenteDatos;
+  padrino?: PersonaNombre | null;
+  madrina?: PersonaNombre | null;
+  testigo_1?: PersonaNombre | null;
+  testigo_2?: PersonaNombre | null;
+  reg_civil_oficialia?: string;
+  reg_civil_libro?: string;
+  reg_civil_partida?: string;
+  reg_civil_fecha?: string | null;
+  bautismo_novio?: string | null;
+  bautismo_novia?: string | null;
 }
 
 export interface NotaMarginal {
@@ -157,9 +194,19 @@ export interface NotaMarginal {
   fecha_decreto: string;
   autorizado_por: string;
   autorizado_por_nombre?: string;
-  parroquia_externa_nombre?: string;
-  ciudad_externa?: string;
+  bautizado_nombre?: string | null;
+  ubicacion?: string | null;
   created_at?: string;
+}
+
+export type TipoAnotacion = NotaMarginal['tipo_anotacion'];
+
+export interface NotaMarginalPayload {
+  partida_bautismo: string;
+  tipo_anotacion: TipoAnotacion;
+  descripcion: string;
+  fecha_decreto: string;
+  autorizado_por: SacerdoteRef | null;
 }
 
 export interface AuthUser {

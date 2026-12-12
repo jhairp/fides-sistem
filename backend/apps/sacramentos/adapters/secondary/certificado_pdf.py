@@ -54,11 +54,12 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
 
         buf = io.BytesIO()
         c = canvas.Canvas(buf, pagesize=A4)
-        c.setTitle('Certificado de Bautismo')
+        titulo = d.get('titulo', 'CERTIFICADO OFICIAL DE BAUTISMO')
+        c.setTitle(titulo.title())
         y = alto - sup
 
         c.setFont('Helvetica-Bold', 20)
-        c.drawCentredString(ancho / 2, y, 'CERTIFICADO OFICIAL DE BAUTISMO')
+        c.drawCentredString(ancho / 2, y, titulo)
         # 22 líneas de cuerpo entre el título y el margen inferior
         paso = max(7 * mm, min(9.5 * mm, (y - inf - 40 * mm) / 22))
         y -= paso * 1.6
@@ -76,30 +77,24 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
         campo('CERTIFICA:', '')
         y -= paso
         campo('Que en el libro:', d.get('libro', ''))
-        campo('De Bautismo De Este Archivo Parroquial, Página:', d.get('folio', ''), x=izq + 45 * mm)
+        campo(f"De {d.get('libro_de', 'Bautismo')} De Este Archivo Parroquial, Página:", d.get('folio', ''), x=izq + 45 * mm)
         y -= paso
         campo('Número:', d.get('partida', ''))
         c.setFont('Helvetica-Bold', 11)
-        c.drawString(izq + 45 * mm, y, 'se halla inscrita la partida bautismal de:')
+        c.drawString(izq + 45 * mm, y, d.get('frase', 'se halla inscrita la partida bautismal de:'))
         y -= paso * 1.2
 
-        c.setFont('Helvetica-Bold', 13)
-        c.drawCentredString(ancho / 2, y, d.get('bautizado', ''))
-        c.line(izq + 15 * mm, y - 2.5 * mm, der, y - 2.5 * mm)
-        c.setFont('Helvetica', 8)
-        c.drawCentredString(ancho / 2, y - 6.5 * mm, 'Apellidos y Nombres')
-        y -= paso * 1.6
+        # Uno o más titulares (bautizado; novio y novia), cada uno con su línea
+        for titular in d.get('titulares', []):
+            c.setFont('Helvetica-Bold', 13)
+            c.drawCentredString(ancho / 2, y, titular)
+            c.line(izq + 15 * mm, y - 2.5 * mm, der, y - 2.5 * mm)
+            c.setFont('Helvetica', 8)
+            c.drawCentredString(ancho / 2, y - 6.5 * mm, 'Apellidos y Nombres')
+            y -= paso * 1.6
 
-        for etiqueta, clave in (
-            ('Fecha de bautismo:', 'fecha_bautismo'),
-            ('Lugar de nacimiento:', 'lugar_nacimiento'),
-            ('Fecha de nacimiento:', 'fecha_nacimiento'),
-            ('Padre:', 'padre'),
-            ('Madre:', 'madre'),
-            ('Padrino:', 'padrino'),
-            ('Madrina:', 'madrina'),
-        ):
-            campo(etiqueta, d.get(clave, ''))
+        for etiqueta, valor in d.get('filas', []):
+            campo(etiqueta, valor)
             y -= paso
 
         campo('Oficialía de registro civil:', d.get('rc_oficialia', ''))
@@ -120,7 +115,7 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
         y -= 2 * mm
 
         c.setFont('Helvetica', 9)
-        for linea in simpleSplit(TEXTO_LEGAL, 'Helvetica', 9, util - 10 * mm):
+        for linea in simpleSplit(d.get('texto_legal', TEXTO_LEGAL), 'Helvetica', 9, util - 10 * mm):
             c.drawString(izq + 5 * mm, y, linea)
             y -= 4.2 * mm
         y -= paso * 0.8

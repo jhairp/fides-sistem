@@ -73,6 +73,11 @@ class PersonaModel(models.Model):
     reg_civil_libro = models.CharField(max_length=50, blank=True, null=True)
     reg_civil_partida = models.CharField(max_length=50, blank=True, null=True)
     tipo_persona = models.CharField(max_length=30, choices=TIPO_PERSONA_CHOICES, default='FIEL')
+    estado = models.CharField(
+        max_length=20, default='ACTIVO',
+        choices=[('ACTIVO', 'Activo'), ('INACTIVO', 'Inactivo'), ('FALLECIDO', 'Fallecido')],
+        help_text='Baja lógica: nunca se borra una persona',
+    )
     legacy_source = models.CharField(max_length=80, blank=True, null=True)
     legacy_ref = models.CharField(max_length=80, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)

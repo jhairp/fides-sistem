@@ -5,13 +5,14 @@ import { apiService } from '../../services/api';
 import { inputCls } from './utils';
 
 interface Props {
+  titulo: string;
   guardando: boolean;
   onClose: () => void;
   onSubmit: (data: { capilla: string; numero_libro: string; fecha_apertura: string }) => void;
 }
 
-/** Crea un libro de bautismos. El backend solo acepta capillas de la jurisdicción del usuario. */
-export const NuevoLibroModal: React.FC<Props> = ({ guardando, onClose, onSubmit }) => {
+/** Crea un libro sacramental. El backend solo acepta capillas de la jurisdicción del usuario. */
+export const NuevoLibroModal: React.FC<Props> = ({ titulo, guardando, onClose, onSubmit }) => {
   const [capillas, setCapillas] = useState<Capilla[]>([]);
   const [datos, setDatos] = useState({ capilla: '', numero_libro: '', fecha_apertura: new Date().toISOString().split('T')[0] });
 
@@ -31,7 +32,7 @@ export const NuevoLibroModal: React.FC<Props> = ({ guardando, onClose, onSubmit 
         className="w-full max-w-md p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-3 text-xs uppercase font-bold"
       >
         <h3 className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-          <BookPlus className="w-4 h-4 text-blue-600" /> NUEVO LIBRO DE BAUTISMOS
+          <BookPlus className="w-4 h-4 text-blue-600" /> {titulo}
         </h3>
         <div>
           <label className="text-[10px] text-slate-400 block mb-1">CAPILLA *</label>

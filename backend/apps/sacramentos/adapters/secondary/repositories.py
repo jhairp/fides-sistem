@@ -1,15 +1,22 @@
 from typing import Any, Dict, Optional
 
-from apps.sacramentos.ports.bautismo_repository_port import BautismoRepositoryPort
+from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
+from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 from .models import (
     AuditoriaPartidaModel,
     LibroSacramentalModel,
+    NotaMarginalModel,
     PartidaBaseModel,
     PartidaBautismoModel,
+    PartidaMatrimonioModel,
     PersonaModel,
 )
 
-ROLES_BAUTISMO = ('bautizado', 'padre', 'madre', 'padrino', 'madrina')
+# Modelo de detalle y configuración por tipo de sacramento
+DETALLE = {
+    BAUTISMO.codigo: (PartidaBautismoModel, BAUTISMO),
+    MATRIMONIO.codigo: (PartidaMatrimonioModel, MATRIMONIO),
+}
 CAMPOS_PERSONA = ('nombres', 'apellido_paterno', 'apellido_materno', 'ci',
                   'fecha_nacimiento', 'lugar_nacimiento', 'sexo',
                   'reg_civil_oficialia', 'reg_civil_libro', 'reg_civil_partida')
@@ -19,8 +26,12 @@ def _id(valor):
     return str(valor) if valor else None
 
 
-class DjangoSacramentoRepository(BautismoRepositoryPort):
-    """Adaptador secundario: implementa el puerto de bautismos con el ORM de Django."""
+def _plano(valor):
+    return valor.isoformat() if hasattr(valor, 'isoformat') else valor
+
+
+class DjangoSacramentoRepository(PartidaRepositoryPort):
+    """Adaptador secundario: implementa el puerto de partidas con el ORM de Django."""
 
     def obtener_libro(self, libro_id):
         libro = LibroSacramentalModel.objects.filter(pk=libro_id).first()
@@ -56,9 +67,9 @@ class DjangoSacramentoRepository(BautismoRepositoryPort):
             p['fecha_nacimiento'] = p['fecha_nacimiento'].isoformat()
         return p
 
-    def obtener_bautismo(self, partida_id):
-        b = (PartidaBautismoModel.objects.select_related('partida', 'partida__libro')
-             .filter(pk=partida_id).first())
+    def obtener_partida(self, tipo, partida_id):
+        modelo, conf = DETALLE[tipo]
+        b = modelo.objects.select_related('partida', 'partida__libro').filter(pk=partida_id).first()
         if not b:
             return None
         p = b.partida
@@ -72,9 +83,10 @@ class DjangoSacramentoRepository(BautismoRepositoryPort):
             'sacerdote_certificador': _id(p.sacerdote_certificador_id),
             'observaciones': p.observaciones,
             'estado_partida': p.estado_partida,
-            'hijo_legitimo': b.hijo_legitimo,
         }
-        for rol in ROLES_BAUTISMO:
+        for campo in conf.campos:
+            instantanea[campo] = _plano(getattr(b, campo))
+        for rol in conf.roles:
             instantanea[rol] = _id(getattr(b, f'{rol}_id'))
         return instantanea
 
@@ -89,30 +101,42 @@ class DjangoSacramentoRepository(BautismoRepositoryPort):
             'observaciones': datos.get('observaciones'),
         }
 
-    def _campos_bautismo(self, datos):
-        campos = {f'{rol}_id': datos.get(rol) for rol in ROLES_BAUTISMO}
-        campos['hijo_legitimo'] = datos.get('hijo_legitimo', True)
+    def _campos_detalle(self, conf, datos):
+        campos = {f'{rol}_id': datos.get(rol) for rol in conf.roles}
+        campos.update({c: datos[c] for c in conf.campos if c in datos})
         return campos
 
-    def crear_bautismo(self, datos, usuario_id):
+    def crear_partida(self, tipo, datos, usuario_id):
+        modelo, conf = DETALLE[tipo]
         partida = PartidaBaseModel.objects.create(
             registrado_por_id=usuario_id, **self._campos_partida(datos)
         )
-        PartidaBautismoModel.objects.create(partida=partida, **self._campos_bautismo(datos))
+        modelo.objects.create(partida=partida, **self._campos_detalle(conf, datos))
         return str(partida.id)
 
-    def actualizar_bautismo(self, partida_id, datos, usuario_id):
+    def actualizar_partida(self, tipo, partida_id, datos, usuario_id):
+        modelo, conf = DETALLE[tipo]
         partida = PartidaBaseModel.objects.get(pk=partida_id)
         for campo, valor in {**self._campos_partida(datos), 'modificado_por_id': usuario_id}.items():
             setattr(partida, campo, valor)
         partida.save()
-        PartidaBautismoModel.objects.filter(pk=partida_id).update(**self._campos_bautismo(datos))
+        modelo.objects.filter(pk=partida_id).update(**self._campos_detalle(conf, datos))
 
-    def anular_bautismo(self, partida_id, usuario_id):
+    def anular_partida(self, partida_id, usuario_id):
         partida = PartidaBaseModel.objects.get(pk=partida_id)
         partida.estado_partida = 'ANULADA'
         partida.modificado_por_id = usuario_id
         partida.save(update_fields=['estado_partida', 'modificado_por', 'updated_at'])
+
+    def crear_nota_marginal(self, datos):
+        return str(NotaMarginalModel.objects.create(
+            partida_bautismo_id=datos['partida_bautismo'],
+            tipo_anotacion=datos['tipo_anotacion'],
+            descripcion=datos['descripcion'],
+            fecha_decreto=datos['fecha_decreto'],
+            autorizado_por_id=datos['autorizado_por'],
+            partida_origen_id=datos.get('partida_origen'),
+        ).id)
 
     def registrar_auditoria(self, partida_id, usuario_id, accion, datos_anteriores,
                             datos_nuevos, motivo=None, ip_origen=None):
