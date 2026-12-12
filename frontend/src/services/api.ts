@@ -8,7 +8,6 @@ import type {
   PartidaBase,
   PartidaBautismo,
   PartidaMatrimonio,
-  NotaMarginal,
   Rol,
   Permiso,
   SacramentoSearchResult,
@@ -129,22 +128,6 @@ export const apiService = {
   getMatrimonios: async (): Promise<PartidaMatrimonio[]> => {
     const res = await apiClient.get('/sacramentos/matrimonios/');
     return res.data.results || res.data;
-  },
-
-  // Notas Marginales
-  getNotasMarginales: async (): Promise<NotaMarginal[]> => {
-    const res = await apiClient.get('/sacramentos/notas-marginales/');
-    return res.data.results || res.data;
-  },
-  createNotaMarginal: async (nota: NotaMarginal): Promise<NotaMarginal> => {
-    const upperNota = {
-      ...nota,
-      descripcion: nota.descripcion.toUpperCase(),
-      parroquia_externa_nombre: nota.parroquia_externa_nombre?.toUpperCase(),
-      ciudad_externa: nota.ciudad_externa?.toUpperCase(),
-    };
-    const res = await apiClient.post('/sacramentos/notas-marginales/', upperNota);
-    return res.data;
   },
 
   // ======= Usuarios =======

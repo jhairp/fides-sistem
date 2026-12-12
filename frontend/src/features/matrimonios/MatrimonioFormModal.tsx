@@ -9,6 +9,7 @@ import type {
 } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio } from '../partidas/utils';
 import { LibroSelect, NombreFieldset, SacerdoteSelect } from '../partidas/Campos';
+import { BautismoBuscador } from '../partidas/BautismoBuscador';
 
 type Contrayente = 'novio' | 'novia';
 type Rol = 'padrino' | 'madrina' | 'testigo_1' | 'testigo_2';
@@ -127,6 +128,17 @@ export const MatrimonioFormModal: React.FC<Props> = ({
 
           {fichaContrayente('novio')}
           {fichaContrayente('novia')}
+
+          {!matrimonio && (
+            <fieldset className="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 space-y-2">
+              <legend className="px-1 text-slate-500">ANOTAR EN EL BAUTISMO (OPCIONAL, SOLO SI ESTÁ EN SU CAPILLA)</legend>
+              <div className="grid grid-cols-2 gap-3">
+                <BautismoBuscador label="BAUTISMO DEL NOVIO" value={datos.bautismo_novio || null} onChange={(id) => set('bautismo_novio', id)} />
+                <BautismoBuscador label="BAUTISMO DE LA NOVIA" value={datos.bautismo_novia || null} onChange={(id) => set('bautismo_novia', id)} />
+              </div>
+              <p className="text-[10px] text-slate-400 normal-case">Se emitirá una nota marginal de matrimonio en cada bautismo elegido (requiere sacerdote celebrante).</p>
+            </fieldset>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             {ROLES.map(({ rol, label }) => (

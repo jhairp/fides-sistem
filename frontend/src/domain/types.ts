@@ -178,6 +178,8 @@ export interface MatrimonioPayload {
   reg_civil_libro?: string;
   reg_civil_partida?: string;
   reg_civil_fecha?: string | null;
+  bautismo_novio?: string | null;
+  bautismo_novia?: string | null;
 }
 
 export interface NotaMarginal {
@@ -189,9 +191,19 @@ export interface NotaMarginal {
   fecha_decreto: string;
   autorizado_por: string;
   autorizado_por_nombre?: string;
-  parroquia_externa_nombre?: string;
-  ciudad_externa?: string;
+  bautizado_nombre?: string | null;
+  ubicacion?: string | null;
   created_at?: string;
+}
+
+export type TipoAnotacion = NotaMarginal['tipo_anotacion'];
+
+export interface NotaMarginalPayload {
+  partida_bautismo: string;
+  tipo_anotacion: TipoAnotacion;
+  descripcion: string;
+  fecha_decreto: string;
+  autorizado_por: SacerdoteRef | null;
 }
 
 export interface AuthUser {

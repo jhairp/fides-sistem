@@ -9,7 +9,7 @@ import { BusquedaFeature } from './features/BusquedaFeature';
 import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
 import { BautismosFeature } from './features/bautismos/BautismosFeature';
 import { MatrimoniosFeature } from './features/matrimonios/MatrimoniosFeature';
-import { NotasMarginalesFeature } from './features/NotasMarginalesFeature';
+import { NotasMarginalesFeature } from './features/notas/NotasMarginalesFeature';
 import { CapillasFeature } from './features/CapillasFeature';
 import { OCRFeature } from './features/OCRFeature';
 import { UsuariosFeature } from './features/UsuariosFeature';

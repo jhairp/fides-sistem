@@ -1,10 +1,15 @@
-import React from 'react';
-import type { PartidaBautismo } from '../../domain/types';
+import React, { useEffect, useState } from 'react';
+import type { NotaMarginal, PartidaBautismo } from '../../domain/types';
+import { notasMarginalesService } from '../../services/notasMarginales';
 import { fechaDMY, nombreDe } from '../partidas/utils';
 import { ActaModal, type FilaActa } from '../partidas/ActaModal';
 
 /** Acta de bautismo de solo lectura. */
 export const VerActaModal: React.FC<{ bautismo: PartidaBautismo; onClose: () => void }> = ({ bautismo, onClose }) => {
+  const [notas, setNotas] = useState<NotaMarginal[]>([]);
+  useEffect(() => {
+    notasMarginalesService.getNotas({ partida_bautismo: bautismo.partida }).then(setNotas).catch(() => setNotas([]));
+  }, [bautismo.partida]);
   const p = bautismo.partida_detalle;
   const b = bautismo.bautizado_detalle;
   const filas: FilaActa[] = [
@@ -25,7 +30,8 @@ export const VerActaModal: React.FC<{ bautismo: PartidaBautismo; onClose: () => 
     ['Sacerdote celebrante', p?.sacerdote_nombre],
     ['Sacerdote que certifica', p?.sacerdote_certificador_nombre],
     ['Hijo legítimo', bautismo.hijo_legitimo ? 'SÍ' : 'NO'],
-    ['Notas marginales', p?.observaciones || 'NINGUNO.'],
+    ['Notas marginales', p?.observaciones || (notas.length ? '' : 'NINGUNO.')],
+    ...notas.map((n): FilaActa => [`Nota ${n.tipo_anotacion.replace('_', ' ')} (${fechaDMY(n.fecha_decreto)})`, n.descripcion]),
   ];
   return <ActaModal titulo="ACTA DE BAUTISMO" filas={filas} onClose={onClose} />;
 };
