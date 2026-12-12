@@ -53,6 +53,8 @@ class PersonaTests(APITestCase):
         r = self.client.patch(f'{URL}{self.persona.id}/', {'estado': 'FALLECIDO'}, format='json')
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertEqual(PersonaModel.objects.get(pk=self.persona.id).estado, 'FALLECIDO')
+        r = self.client.patch(f'{URL}{self.persona.id}/', {'estado': 'INACTIVO'}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_posibles_duplicados(self):
         self.client.force_authenticate(self.secretario)

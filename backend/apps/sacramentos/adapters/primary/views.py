@@ -137,6 +137,15 @@ class PersonaViewSet(viewsets.ModelViewSet):
             qs = qs.exclude(pk=p['excluir'])
         return Response(PersonaSerializer(qs[:10], many=True).data)
 
+    def perform_update(self, serializer):
+        # Dar de baja (INACTIVO) es baja lógica: mismos roles que DELETE
+        if serializer.validated_data.get('estado') == 'INACTIVO' and serializer.instance.estado != 'INACTIVO':
+            permiso = CanManageSacramentosPermission()
+            self.action = 'destroy'
+            if not permiso.has_permission(self.request, self):
+                raise PermissionDenied("Solo párroco, rector o administración pueden dar de baja a una persona.")
+        serializer.save()
+
     def destroy(self, request, *args, **kwargs):
         persona = self.get_object()
         persona.estado = 'INACTIVO'
