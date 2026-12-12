@@ -35,6 +35,9 @@ export const partidasService = {
   anular: async (ruta: string, partidaId: string, motivo: string): Promise<void> => {
     await apiClient.post(`/sacramentos/${ruta}/${partidaId}/anular/`, { motivo: motivo.trim().toUpperCase() });
   },
+  reactivar: async (ruta: string, partidaId: string, motivo: string): Promise<void> => {
+    await apiClient.post(`/sacramentos/${ruta}/${partidaId}/reactivar/`, { motivo: motivo.trim().toUpperCase() });
+  },
   /** PDF del certificado (cuerpo para hoja membretada). Se pide con el token y se abre en otra pestaña. */
   abrirCertificado: async (ruta: string, partidaId: string, presbiteroId: string): Promise<void> => {
     const res = await apiClient.get(`/sacramentos/${ruta}/${partidaId}/certificado/`, {

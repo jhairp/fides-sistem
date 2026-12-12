@@ -127,6 +127,23 @@ class BautismoEscrituraTests(APITestCase):
                          status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertTrue(PartidaBaseModel.objects.filter(pk=partida_id).exists())
 
+    def test_reactivar_partida_anulada(self):
+        partida_id = self.crear().data['partida']
+        url = f'{URL}{partida_id}/reactivar/'
+        self.client.force_authenticate(self.parroco)
+        self.assertEqual(self.client.post(url, {'motivo': 'X'}, format='json').status_code,
+                         status.HTTP_400_BAD_REQUEST)  # no está anulada
+        self.client.post(f'{URL}{partida_id}/anular/', {'motivo': 'ERROR'}, format='json')
+        self.client.force_authenticate(self.secretario)
+        self.assertEqual(self.client.post(url, {'motivo': 'X'}, format='json').status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.parroco)
+        r = self.client.post(url, {'motivo': 'ANULADA POR ERROR'}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertEqual(PartidaBaseModel.objects.get(pk=partida_id).estado_partida, 'ACTIVA')
+        self.assertTrue(AuditoriaPartidaModel.objects.filter(
+            partida_id=partida_id, motivo_justificacion='REACTIVACIÓN: ANULADA POR ERROR').exists())
+
     def test_editar_registra_modificacion(self):
         partida_id = self.crear().data['partida']
         r = self.client.put(f'{URL}{partida_id}/', self.payload(folio='11'), format='json')

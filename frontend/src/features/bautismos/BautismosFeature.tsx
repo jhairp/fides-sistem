@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Ban, BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
+import { BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
 import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
 import { partidasService, type NuevoLibro } from '../../services/partidas';
@@ -10,7 +10,7 @@ import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
-import { EditButton } from '../../components/common/TableButtons';
+import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
 import { BautismoFormModal } from './BautismoFormModal';
 import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
 import { NuevoLibroModal } from '../partidas/NuevoLibroModal';
@@ -130,12 +130,13 @@ export const BautismosFeature: React.FC = () => {
     if (!anulando) return;
     setGuardando(true);
     try {
-      await partidasService.anular('bautismos', anulando.partida, motivo);
-      triggerAlert('eliminado', 'PARTIDA DE BAUTISMO ANULADA (BAJA LÓGICA)');
+      const anulada = anulando.partida_detalle?.estado_partida === 'ANULADA';
+      await partidasService[anulada ? 'reactivar' : 'anular']('bautismos', anulando.partida, motivo);
+      triggerAlert(anulada ? 'activo' : 'eliminado', anulada ? 'PARTIDA DE BAUTISMO REACTIVADA' : 'PARTIDA DE BAUTISMO ANULADA (BAJA LÓGICA)');
       setAnulando(null);
       recargar();
     } catch (err) {
-      triggerAlert('error', mensajeErrorApi(err, 'ERROR AL ANULAR LA PARTIDA'), 3500);
+      triggerAlert('error', mensajeErrorApi(err, 'ERROR AL CAMBIAR EL ESTADO DE LA PARTIDA'), 3500);
     } finally {
       setGuardando(false);
     }
@@ -220,10 +221,8 @@ export const BautismosFeature: React.FC = () => {
                 <Printer className="w-4 h-4" />
               </button>
             )}
-            {activa && puedeAnular && (
-              <button onClick={() => setAnulando(b)} className={btnIcono('bg-rose-600')} title="Anular partida (baja lógica)">
-                <Ban className="w-4 h-4" />
-              </button>
+            {puedeAnular && (
+              <StatusToggleButton isActive={activa} onToggle={() => setAnulando(b)} activeText="ACTIVA" inactiveText="ANULADA" />
             )}
           </div>
         );
@@ -289,6 +288,7 @@ export const BautismosFeature: React.FC = () => {
       {anulando && (
         <AnularPartidaModal
           descripcion={`${nombreDe(anulando.bautizado_detalle)} · ${ubicacion(anulando)}`}
+          reactivar={anulando.partida_detalle?.estado_partida === 'ANULADA'}
           guardando={guardando}
           onClose={() => setAnulando(null)}
           onConfirm={anular}

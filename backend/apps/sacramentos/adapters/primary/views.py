@@ -13,6 +13,7 @@ from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoErro
 from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
 from apps.sacramentos.factories import (
     get_anular_partida_use_case,
+    get_reactivar_partida_use_case,
     get_editar_partida_use_case,
     get_pdf_generator,
     get_registrar_nota_marginal_use_case,
@@ -278,6 +279,7 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
     Las subclases definen TIPO, modelo, serializers, campos de búsqueda y datos del certificado.
     """
     permission_classes = [IsAuthenticated, CanManageSacramentosPermission]
+    acciones_restringidas = {'anular', 'reactivar'}
     TIPO = None
     modelo = None
     escritura_serializer_class = None
@@ -286,12 +288,14 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
 
     def __init__(self, registrar_factory=get_registrar_partida_use_case,
                  editar_factory=get_editar_partida_use_case,
-                 anular_factory=get_anular_partida_use_case, pdf_factory=get_pdf_generator, **kwargs):
+                 anular_factory=get_anular_partida_use_case, pdf_factory=get_pdf_generator,
+                 reactivar_factory=get_reactivar_partida_use_case, **kwargs):
         super().__init__(**kwargs)
         self.pdf_factory = pdf_factory
         self.registrar_factory = registrar_factory
         self.editar_factory = editar_factory
         self.anular_factory = anular_factory
+        self.reactivar_factory = reactivar_factory
 
     def get_queryset(self):
         qs = self.modelo.objects.select_related(
@@ -348,6 +352,14 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
         entrada.is_valid(raise_exception=True)
         _, error = self._ejecutar(
             lambda: self.anular_factory(self.TIPO).execute(pk, entrada.validated_data['motivo'], **self._contexto(request)))
+        return error or self._respuesta(pk, status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def reactivar(self, request, pk=None):
+        entrada = AnularPartidaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        _, error = self._ejecutar(
+            lambda: self.reactivar_factory(self.TIPO).execute(pk, entrada.validated_data['motivo'], **self._contexto(request)))
         return error or self._respuesta(pk, status.HTTP_200_OK)
 
     def datos_certificado(self, detalle):

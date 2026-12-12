@@ -44,7 +44,7 @@ class PartidaRepositoryPort(ABC):
         pass
 
     @abstractmethod
-    def anular_partida(self, partida_id: str, usuario_id: Any) -> None:
+    def cambiar_estado_partida(self, partida_id: str, estado: str, usuario_id: Any) -> None:
         pass
 
     @abstractmethod

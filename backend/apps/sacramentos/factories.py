@@ -2,6 +2,7 @@
 from apps.sacramentos.adapters.secondary.repositories import DjangoSacramentoRepository
 from apps.sacramentos.application.use_cases.partida_use_cases import (
     AnularPartidaUseCase,
+    ReactivarPartidaUseCase,
     EditarPartidaUseCase,
     RegistrarPartidaUseCase,
 )
@@ -30,6 +31,10 @@ def get_editar_partida_use_case(tipo: TipoSacramento) -> EditarPartidaUseCase:
 
 def get_anular_partida_use_case(tipo: TipoSacramento) -> AnularPartidaUseCase:
     return AnularPartidaUseCase(DjangoSacramentoRepository(), tipo)
+
+
+def get_reactivar_partida_use_case(tipo: TipoSacramento) -> ReactivarPartidaUseCase:
+    return ReactivarPartidaUseCase(DjangoSacramentoRepository(), tipo)
 
 
 def get_pdf_generator():

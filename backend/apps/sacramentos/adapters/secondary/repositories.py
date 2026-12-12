@@ -122,9 +122,9 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
         partida.save()
         modelo.objects.filter(pk=partida_id).update(**self._campos_detalle(conf, datos))
 
-    def anular_partida(self, partida_id, usuario_id):
+    def cambiar_estado_partida(self, partida_id, estado, usuario_id):
         partida = PartidaBaseModel.objects.get(pk=partida_id)
-        partida.estado_partida = 'ANULADA'
+        partida.estado_partida = estado
         partida.modificado_por_id = usuario_id
         partida.save(update_fields=['estado_partida', 'modificado_por', 'updated_at'])
 

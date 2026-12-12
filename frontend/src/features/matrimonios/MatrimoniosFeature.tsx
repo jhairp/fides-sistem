@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Ban, Calendar, Eye, Heart, MapPin, Plus, Printer, User } from 'lucide-react';
+import { Calendar, Eye, Heart, MapPin, Plus, Printer, User } from 'lucide-react';
 import type { LibroSacramental, MatrimonioPayload, PartidaMatrimonio, Persona } from '../../domain/types';
 import { matrimoniosService } from '../../services/matrimonios';
 import { mensajeErrorApi } from '../../services/bautismos';
@@ -11,7 +11,7 @@ import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
-import { EditButton } from '../../components/common/TableButtons';
+import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
 import { MatrimonioFormModal } from './MatrimonioFormModal';
 import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
 import { NuevoLibroModal } from '../partidas/NuevoLibroModal';
@@ -151,12 +151,13 @@ export const MatrimoniosFeature: React.FC = () => {
     if (!anulando) return;
     setGuardando(true);
     try {
-      await partidasService.anular('matrimonios', anulando.partida, motivo);
-      triggerAlert('eliminado', 'PARTIDA DE MATRIMONIO ANULADA (BAJA LÓGICA)');
+      const anulada = anulando.partida_detalle?.estado_partida === 'ANULADA';
+      await partidasService[anulada ? 'reactivar' : 'anular']('matrimonios', anulando.partida, motivo);
+      triggerAlert(anulada ? 'activo' : 'eliminado', anulada ? 'PARTIDA DE MATRIMONIO REACTIVADA' : 'PARTIDA DE MATRIMONIO ANULADA (BAJA LÓGICA)');
       setAnulando(null);
       recargar();
     } catch (err) {
-      triggerAlert('error', mensajeErrorApi(err, 'ERROR AL ANULAR LA PARTIDA'), 3500);
+      triggerAlert('error', mensajeErrorApi(err, 'ERROR AL CAMBIAR EL ESTADO DE LA PARTIDA'), 3500);
     } finally {
       setGuardando(false);
     }
@@ -232,10 +233,8 @@ export const MatrimoniosFeature: React.FC = () => {
                 <Printer className="w-4 h-4" />
               </button>
             )}
-            {activa && puedeAnular && (
-              <button onClick={() => setAnulando(m)} className={btnIcono('bg-rose-600')} title="Anular partida (baja lógica)">
-                <Ban className="w-4 h-4" />
-              </button>
+            {puedeAnular && (
+              <StatusToggleButton isActive={activa} onToggle={() => setAnulando(m)} activeText="ACTIVA" inactiveText="ANULADA" />
             )}
           </div>
         );
@@ -303,6 +302,7 @@ export const MatrimoniosFeature: React.FC = () => {
       {anulando && (
         <AnularPartidaModal
           descripcion={`${contrayentes(anulando)} · ${ubicacion(anulando)}`}
+          reactivar={anulando.partida_detalle?.estado_partida === 'ANULADA'}
           guardando={guardando}
           onClose={() => setAnulando(null)}
           onConfirm={anular}

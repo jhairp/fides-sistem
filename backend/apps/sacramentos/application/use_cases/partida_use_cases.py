@@ -139,8 +139,28 @@ class AnularPartidaUseCase(_BasePartidaUseCase):
         _verificar_jurisdiccion(anterior['capilla_id'], capillas_permitidas)
         if anterior['estado_partida'] == 'ANULADA':
             raise PartidaAnuladaError("La partida ya está ANULADA.")
-        self.repo.anular_partida(partida_id, usuario_id)
+        self.repo.cambiar_estado_partida(partida_id, 'ANULADA', usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'ANULACION', anterior,
                                       self.repo.obtener_partida(self.tipo.codigo, partida_id),
                                       motivo=motivo, ip_origen=ip_origen)
+        return partida_id
+
+
+class ReactivarPartidaUseCase(_BasePartidaUseCase):
+    """Revierte una anulación (ANULADA -> ACTIVA) con motivo; queda en auditoría como MODIFICACION."""
+
+    def execute(self, partida_id: str, motivo: str, usuario_id: Any,
+                capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
+        motivo = (motivo or '').strip()
+        if not motivo:
+            raise DatosInvalidosError("El motivo de reactivación es obligatorio.")
+        anterior = self._cargar(partida_id)
+        _verificar_jurisdiccion(anterior['capilla_id'], capillas_permitidas)
+        if anterior['estado_partida'] != 'ANULADA':
+            raise DatosInvalidosError("Solo se puede reactivar una partida ANULADA.")
+        self.repo.cambiar_estado_partida(partida_id, 'ACTIVA', usuario_id)
+        # ponytail: sin acción REACTIVACION en auditoría para no migrar; el motivo lo identifica
+        self.repo.registrar_auditoria(partida_id, usuario_id, 'MODIFICACION', anterior,
+                                      self.repo.obtener_partida(self.tipo.codigo, partida_id),
+                                      motivo=f"REACTIVACIÓN: {motivo}", ip_origen=ip_origen)
         return partida_id
