@@ -5,7 +5,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from django.db import transaction
-from apps.authentication.permissions import CanManageSacramentosPermission, capillas_en_jurisdiccion
+from apps.authentication.permissions import (
+    CanManageSacramentosPermission, RolRequeridoPermission, ROLES_GOBIERNO, capillas_en_jurisdiccion,
+)
 from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
 from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
 from apps.sacramentos.factories import (
@@ -49,7 +51,9 @@ from .serializers import (
 class ParroquiaViewSet(viewsets.ModelViewSet):
     queryset = ParroquiaModel.objects.all().order_by('nombre')
     serializer_class = ParroquiaSerializer
-    permission_classes = [IsAuthenticated]
+    # Lectura: todos. Crear/editar/baja: SUPERADMIN, ADMINISTRADOR, PARROCO (role-permissions.md §4)
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_escritura = {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'}
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre', 'diocesis']
 
@@ -65,7 +69,14 @@ class ParroquiaViewSet(viewsets.ModelViewSet):
 
 class CapillaViewSet(viewsets.ModelViewSet):
     serializer_class = CapillaSerializer
-    permission_classes = [IsAuthenticated]
+    # Lectura: todos (en su jurisdicción). Editar: gobierno (RECTOR solo la suya, vía queryset).
+    # Crear y dar de baja: SUPERADMIN, ADMINISTRADOR, PARROCO.
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_escritura = ROLES_GOBIERNO
+    roles_por_accion = {
+        'create': {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'},
+        'destroy': {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'},
+    }
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre', 'ciudad']
 
@@ -204,21 +215,17 @@ class LibroSacramentalViewSet(viewsets.ModelViewSet):
         )
 
 
-class PartidaBaseViewSet(viewsets.ModelViewSet):
-    queryset = PartidaBaseModel.objects.all().order_by('fecha_sacramento', 'numero_folio', 'numero_partida', 'id')
+class PartidaBaseViewSet(viewsets.ReadOnlyModelViewSet):
+    """Solo lectura: crear, editar o anular se hace en /bautismos/ y /matrimonios/ (con auditoría)."""
     serializer_class = PartidaBaseSerializer
     permission_classes = [IsAuthenticated]
     filter_backends = [filters.SearchFilter]
     search_fields = ['numero_folio', 'numero_partida']
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        instance.estado_partida = 'ANULADA'
-        instance.save()
-        return Response(
-            {"status": "success", "message": "Partida base anulada exitosamente (baja lógica)."},
-            status=status.HTTP_200_OK
-        )
+    def get_queryset(self):
+        qs = PartidaBaseModel.objects.all().order_by('fecha_sacramento', 'numero_folio', 'numero_partida', 'id')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        return qs if ids is None else qs.filter(libro__capilla_id__in=ids)
 
 
 def _error_http(exc):
@@ -462,9 +469,23 @@ class NotaMarginalViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = AuditoriaPartidaModel.objects.all().order_by('-created_at', 'id')
+    """
+    Pista de auditoría (solo lectura): SUPERADMIN, ADMINISTRADOR, PARROCO y RECTOR, en su jurisdicción.
+    ?accion=, ?search= (usuario, folio o partida).
+    """
     serializer_class = AuditoriaPartidaSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_GOBIERNO
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['usuario__username', 'partida__numero_folio', 'partida__numero_partida', 'motivo_justificacion']
+
+    def get_queryset(self):
+        qs = AuditoriaPartidaModel.objects.select_related('usuario', 'partida__libro__capilla').order_by('-created_at', 'id')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(partida__libro__capilla_id__in=ids)
+        accion = self.request.query_params.get('accion')
+        return qs.filter(accion=accion.upper()) if accion else qs
 
 
 

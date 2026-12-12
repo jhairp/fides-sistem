@@ -165,7 +165,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/auditoria',
         label: 'Auditoría',
         icon: ClipboardList,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR']
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
       }
     ]
   }

@@ -2,13 +2,17 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from apps.authentication.permissions import RolRequeridoPermission
 from django.contrib.auth.models import Permission
 from .serializers import RolSerializer, PermissionSerializer
 from ..secondary.repositories import DjangoRolRepository
 from ...application.use_cases import ListarRolesUseCase, ObtenerRolUseCase, CrearRolUseCase, ActualizarRolUseCase
 
 class RolViewSet(viewsets.ViewSet):
-    permission_classes = [IsAuthenticated]
+    # Listar: cualquiera (filtrado vertical abajo). Crear/editar roles y ver permisos: solo SUPERADMIN.
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_escritura = {'SUPERADMIN'}
+    roles_por_accion = {'permisos': {'SUPERADMIN'}, 'retrieve': {'SUPERADMIN'}}
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

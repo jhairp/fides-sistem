@@ -13,17 +13,11 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMenuOpen }) => {
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
-  const [selectedCapilla, setSelectedCapilla] = useState('SANTÍSIMA TRINIDAD (SEDE)');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
 
-  const capillas = [
-    'SANTÍSIMA TRINIDAD (SEDE)',
-    'SANTUARIO JESÚS DEL GRAN PODER',
-    'SANTA RITA',
-    'SEÑOR DE EXALTACIÓN',
-    'CAPILLA DE SANTA MÓNICA'
-  ];
+  // Solo informativo: la jurisdicción la aplica el backend según las capillas asignadas
+  const capillasUsuario = user?.capillas?.map((c) => c.nombre).join(' · ') || (user?.role === 'SUPERADMIN' || user?.role === 'ADMINISTRADOR' ? 'TODAS LAS CAPILLAS' : 'SIN CAPILLA ASIGNADA');
 
   return (
     <>
@@ -58,17 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
           <div className="relative">
               <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-blue-50/80 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-xs font-medium text-blue-900 dark:text-blue-200">
                 <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                <select
-                  value={selectedCapilla}
-                  onChange={(e) => setSelectedCapilla(e.target.value)}
-                  className="bg-transparent outline-none font-bold cursor-pointer uppercase text-[11px]"
-                >
-                  {capillas.map((c, i) => (
-                    <option key={i} value={c} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-                      {c}
-                    </option>
-                  ))}
-                </select>
+<span className="font-bold uppercase text-[11px] max-w-md truncate" title={capillasUsuario}>{capillasUsuario}</span>
               </div>
           </div>
         </div>

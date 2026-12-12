@@ -1,0 +1,86 @@
+"""Permisos por rol en parroquias, capillas, partidas base, auditoría y roles. Base temporal de tests."""
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.sacramentos.models import (
+    AuditoriaPartidaModel, CapillaModel, LibroSacramentalModel, ParroquiaModel, PartidaBaseModel,
+)
+
+User = get_user_model()
+
+
+def usuario(nombre, rol, capilla=None):
+    u = User.objects.create_user(username=nombre, password='x-no-usada')
+    u.groups.add(Group.objects.get_or_create(name=rol)[0])
+    if capilla:
+        u.capillas.add(capilla)
+    return u
+
+
+class PermisosInstitucionTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.parroquia = ParroquiaModel.objects.create(nombre='P1', diocesis='D')
+        cls.capilla = CapillaModel.objects.create(nombre='C1', parroquia=cls.parroquia)
+        cls.otra = CapillaModel.objects.create(nombre='C2', parroquia=cls.parroquia)
+        cls.secretario = usuario('secretario', 'SECRETARIO', cls.capilla)
+        cls.rector = usuario('rector', 'RECTOR', cls.capilla)
+        cls.parroco = usuario('parroco', 'PARROCO', cls.capilla)
+        cls.admin = usuario('admin', 'ADMINISTRADOR')
+        libro_otra = LibroSacramentalModel.objects.create(
+            capilla=cls.otra, tipo_sacramento='BAUTISMO', numero_libro='1', fecha_apertura='2020-01-01')
+        cls.partida_otra = PartidaBaseModel.objects.create(
+            libro=libro_otra, numero_folio='1', numero_partida='1', fecha_sacramento='2020-01-01',
+            registrado_por=cls.secretario)
+        AuditoriaPartidaModel.objects.create(partida=cls.partida_otra, usuario=cls.secretario, accion='CREACION')
+
+    def test_secretario_lee_pero_no_escribe_capillas_ni_parroquias(self):
+        self.client.force_authenticate(self.secretario)
+        self.assertEqual(self.client.get('/api/sacramentos/capillas/').status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.post('/api/sacramentos/parroquias/', {'nombre': 'X'}).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.patch(f'/api/sacramentos/capillas/{self.capilla.id}/', {'telefono': '1'}).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.delete(f'/api/sacramentos/capillas/{self.capilla.id}/').status_code,
+                         status.HTTP_403_FORBIDDEN)
+
+    def test_rector_edita_su_capilla_pero_no_crea_ni_da_de_baja(self):
+        self.client.force_authenticate(self.rector)
+        r = self.client.patch(f'/api/sacramentos/capillas/{self.capilla.id}/', {'telefono': '777'})
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.patch(f'/api/sacramentos/capillas/{self.otra.id}/', {'telefono': '1'}).status_code,
+                         status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.delete(f'/api/sacramentos/capillas/{self.capilla.id}/').status_code,
+                         status.HTTP_403_FORBIDDEN)
+
+    def test_parroco_da_de_baja_capilla_logicamente(self):
+        self.client.force_authenticate(self.parroco)
+        self.assertEqual(self.client.delete(f'/api/sacramentos/capillas/{self.capilla.id}/').status_code,
+                         status.HTTP_200_OK)
+        self.capilla.refresh_from_db()
+        self.assertEqual(self.capilla.estado, 'INACTIVA')
+
+    def test_partidas_base_solo_lectura_y_por_jurisdiccion(self):
+        self.client.force_authenticate(self.parroco)
+        self.assertEqual(self.client.get('/api/sacramentos/partidas/').data['count'], 0)
+        self.assertEqual(self.client.delete(f'/api/sacramentos/partidas/{self.partida_otra.id}/').status_code,
+                         status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get('/api/sacramentos/partidas/').data['count'], 1)
+
+    def test_auditoria_solo_gobierno_y_jurisdiccion(self):
+        self.client.force_authenticate(self.secretario)
+        self.assertEqual(self.client.get('/api/sacramentos/auditorias/').status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.rector)
+        self.assertEqual(self.client.get('/api/sacramentos/auditorias/').data['count'], 0)
+        self.client.force_authenticate(self.admin)
+        r = self.client.get('/api/sacramentos/auditorias/')
+        self.assertEqual(r.data['count'], 1)
+        self.assertIn('FOLIO 1', r.data['results'][0]['ubicacion'])
+
+    def test_solo_superadmin_crea_roles(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.post('/api/roles/', {'nombre': 'X'}).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get('/api/roles/').status_code, status.HTTP_200_OK)

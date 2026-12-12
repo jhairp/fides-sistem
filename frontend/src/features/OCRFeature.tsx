@@ -43,6 +43,7 @@ export const OCRFeature: React.FC = () => {
         description="Sube la fotografía o escaneo de un libro histórico manuscrito. El motor de IA extraerá automáticamente los datos para revisión humana."
         icon={ScanLine}
       />
+      <p className="flex items-center gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400"><span className="px-2 py-1 text-xs bg-amber-500/20 text-amber-500 rounded-md font-bold">[PROTOTIPO / NO PERSISTIDO]</span> <span>Módulo en desarrollo: la lectura de la imagen es simulada; no hay motor OCR conectado.</span></p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Upload Box */}
