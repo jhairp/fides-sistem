@@ -16,6 +16,7 @@ import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
 import { NuevoLibroModal } from '../partidas/NuevoLibroModal';
 import { VerActaModal } from './VerActaModal';
 import { ImprimirCertificadoModal } from '../partidas/ImprimirCertificadoModal';
+import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
 import { btnIcono, fechaDMY, nombreDe } from '../partidas/utils';
 
 // Solo ergonomía: el backend valida (CanManageSacramentosPermission)
@@ -234,6 +235,8 @@ export const BautismosFeature: React.FC = () => {
     <div className="space-y-4">
       <ActionOverlay isVisible={isVisible} type={alertType} />
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
+
+      <SinCapillaAviso />
 
       <FeatureHeader
         title="REGISTRO DE PARTIDAS DE BAUTISMO"

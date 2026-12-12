@@ -11,6 +11,7 @@ import { FeatureHeader } from '../components/common/FeatureHeader';
 import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
 import { FeatureTable, type TableColumn } from '../components/common/FeatureTable';
 import { EditButton } from '../components/common/TableButtons';
+import { SinCapillaAviso } from '../components/common/SinCapillaAviso';
 import { fechaDMY, inputCls, labelCls } from './partidas/utils';
 
 // Solo ergonomía: crear libros = roles de escritura en su capilla; editar/cerrar/archivar = gobierno
@@ -163,6 +164,7 @@ export const LibrosFeature: React.FC = () => {
     <div className="space-y-4">
       <ActionOverlay isVisible={isVisible} type={alertType} />
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
+      <SinCapillaAviso />
       <FeatureHeader
         title="LIBROS SACRAMENTALES"
         description="Libros de las capillas de su jurisdicción. Cerrar o archivar un libro lo hacen párroco, rector o administración."

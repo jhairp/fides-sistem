@@ -111,3 +111,23 @@ class PermisosInstitucionTests(APITestCase):
         self.assertEqual(len(r.data), 1)
         self.assertEqual(r.data[0]['total_partidas'], 1)
         self.assertEqual(len(self.client.get('/api/sacramentos/libros/', {'all': 'true', 'estado': 'CERRADO'}).data), 0)
+
+    def test_asignacion_de_capillas_a_usuarios(self):
+        url = '/api/auth/users/'
+        base = {'email': '', 'password': 'Clave-Segura-123', 'nombres': 'ANA', 'apellido_paterno': 'LOPEZ'}
+        self.client.force_authenticate(self.parroco)
+        # secretario: una sola capilla
+        r = self.client.post(url, {**base, 'username': 'sec2', 'role': 'SECRETARIO',
+                                   'capillas': [str(self.capilla.id), str(self.otra.id)]}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        # parroco no asigna capillas fuera de su jurisdiccion
+        r = self.client.post(url, {**base, 'username': 'sac1', 'role': 'SACERDOTE',
+                                   'capillas': [str(self.otra.id)]}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('capillas', r.data)
+        # admin: sacerdote con varias capillas
+        self.client.force_authenticate(self.admin)
+        r = self.client.post(url, {**base, 'username': 'sac2', 'role': 'SACERDOTE',
+                                   'capillas': [str(self.capilla.id), str(self.otra.id)]}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(User.objects.get(username='sac2').capillas.count(), 2)

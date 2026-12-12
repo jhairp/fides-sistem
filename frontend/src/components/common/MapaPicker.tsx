@@ -23,7 +23,7 @@ const pinIcon = L.divIcon({
 });
 
 /** Extrae lat,lng de "lat, lng" o de un enlace de Google Maps (@lat,lng / q=lat,lng / ll=lat,lng). */
-export function parseCoordinates(coordStr?: string): [number, number] | null {
+function parseCoordinates(coordStr?: string): [number, number] | null {
   if (!coordStr) return null;
   const m =
     coordStr.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||

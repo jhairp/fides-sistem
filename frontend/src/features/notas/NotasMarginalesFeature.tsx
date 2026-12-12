@@ -11,6 +11,7 @@ import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
 import { NotaMarginalFormModal } from './NotaMarginalFormModal';
+import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
 import { fechaDMY } from '../partidas/utils';
 
 export const NotasMarginalesFeature: React.FC = () => {
@@ -80,6 +81,8 @@ export const NotasMarginalesFeature: React.FC = () => {
     <div className="space-y-4">
       <ActionOverlay isVisible={isVisible} type={alertType} />
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
+
+      <SinCapillaAviso />
 
       <FeatureHeader
         title="NOTAS MARGINALES"
