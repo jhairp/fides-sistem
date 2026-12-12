@@ -84,3 +84,23 @@ class PermisosInstitucionTests(APITestCase):
         self.client.force_authenticate(self.admin)
         self.assertEqual(self.client.post('/api/roles/', {'nombre': 'X'}).status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self.client.get('/api/roles/').status_code, status.HTTP_200_OK)
+
+    def test_parroco_crea_capilla_solo_en_su_parroquia_y_queda_asignada(self):
+        otra_parroquia = ParroquiaModel.objects.create(nombre='P2', diocesis='D')
+        self.client.force_authenticate(self.parroco)
+        url = '/api/sacramentos/capillas/'
+        self.assertEqual(self.client.post(url, {'nombre': 'X', 'parroquia': str(otra_parroquia.id)}).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        r = self.client.post(url, {'nombre': 'NUEVA', 'parroquia': str(self.parroquia.id)})
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(self.parroco.capillas.filter(nombre='NUEVA').exists())
+        # y solo edita la parroquia de sus capillas
+        self.assertEqual(self.client.patch(f'/api/sacramentos/parroquias/{otra_parroquia.id}/', {'telefono': '1'}).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.post('/api/sacramentos/parroquias/', {'nombre': 'P3'}).status_code,
+                         status.HTTP_403_FORBIDDEN)
+
+    def test_rector_no_da_de_baja_por_patch(self):
+        self.client.force_authenticate(self.rector)
+        r = self.client.patch(f'/api/sacramentos/capillas/{self.capilla.id}/', {'estado': 'INACTIVA'})
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)

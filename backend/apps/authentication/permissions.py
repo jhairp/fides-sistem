@@ -1,4 +1,5 @@
 from rest_framework import permissions
+from rest_framework.exceptions import PermissionDenied
 
 
 class CanManageUsersPermission(permissions.BasePermission):
@@ -73,6 +74,19 @@ class RolRequeridoPermission(permissions.BasePermission):
             else:
                 roles = getattr(view, 'roles_escritura', set())
         return roles is None or _tiene_rol(user, roles)
+
+
+def exigir_roles_de_baja(request, view, serializer):
+    """
+    Pasar `estado` a INACTIVO/INACTIVA por PATCH equivale a dar de baja:
+    exige los mismos roles que DELETE (roles_por_accion['destroy'] de la vista).
+    """
+    nuevo = serializer.validated_data.get('estado')
+    if nuevo in ('INACTIVO', 'INACTIVA') and serializer.instance.estado != nuevo:
+        roles = getattr(view, 'roles_por_accion', {}).get('destroy')
+        user = request.user
+        if roles and not (user.is_superuser or _tiene_rol(user, roles)):
+            raise PermissionDenied("Su rol no puede dar de baja este registro.")
 
 
 def capillas_en_jurisdiccion(user):

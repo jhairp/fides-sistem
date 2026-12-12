@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from django.db import transaction
 from apps.authentication.permissions import (
     CanManageSacramentosPermission, RolRequeridoPermission, ROLES_GOBIERNO, capillas_en_jurisdiccion,
+    exigir_roles_de_baja,
 )
 from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
 from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
@@ -51,9 +52,18 @@ from .serializers import (
 class ParroquiaViewSet(viewsets.ModelViewSet):
     queryset = ParroquiaModel.objects.all().order_by('nombre')
     serializer_class = ParroquiaSerializer
-    # Lectura: todos. Crear/editar/baja: SUPERADMIN, ADMINISTRADOR, PARROCO (role-permissions.md §4)
+    # Lectura: todos. Editar: SUPERADMIN, ADMINISTRADOR y PARROCO (este solo las parroquias de sus capillas).
+    # Crear y dar de baja: SUPERADMIN, ADMINISTRADOR.
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
     roles_escritura = {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'}
+    roles_por_accion = {'create': {'SUPERADMIN', 'ADMINISTRADOR'}, 'destroy': {'SUPERADMIN', 'ADMINISTRADOR'}}
+
+    def perform_update(self, serializer):
+        exigir_roles_de_baja(self.request, self, serializer)
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None and not serializer.instance.capillas.filter(id__in=ids).exists():
+            raise PermissionDenied("Solo puede editar la parroquia de sus capillas.")
+        serializer.save()
     filter_backends = [filters.SearchFilter]
     search_fields = ['nombre', 'diocesis']
 
@@ -93,6 +103,22 @@ class CapillaViewSet(viewsets.ModelViewSet):
         if self.request.query_params.get('all') == 'true':
             return None
         return super().paginate_queryset(queryset)
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        ids = capillas_en_jurisdiccion(user)
+        if ids is None:
+            serializer.save()
+            return
+        # PARROCO: solo en la parroquia de sus capillas; la nueva capilla queda asignada a él
+        parroquia = serializer.validated_data.get('parroquia')
+        if not user.capillas.filter(parroquia=parroquia).exists():
+            raise PermissionDenied("Solo puede crear capillas en su parroquia.")
+        user.capillas.add(serializer.save())
+
+    def perform_update(self, serializer):
+        exigir_roles_de_baja(self.request, self, serializer)
+        serializer.save()
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
