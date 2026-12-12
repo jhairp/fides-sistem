@@ -2,9 +2,10 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, Optional
 
 
-class BautismoRepositoryPort(ABC):
+class PartidaRepositoryPort(ABC):
     """
-    Puerto de salida para persistir partidas de bautismo.
+    Puerto de salida para persistir partidas sacramentales (bautismo, matrimonio).
+    `tipo` es el código del TipoSacramento (domain/tipos_sacramento.py).
     Trabaja con primitivas y diccionarios: nunca expone instancias del ORM.
     Los ids se manejan como str.
     """
@@ -31,19 +32,19 @@ class BautismoRepositoryPort(ABC):
         """Datos de la persona (campos de CAMPOS_PERSONA, fechas ISO) o None."""
 
     @abstractmethod
-    def obtener_bautismo(self, partida_id: str) -> Optional[Dict[str, Any]]:
+    def obtener_partida(self, tipo: str, partida_id: str) -> Optional[Dict[str, Any]]:
         """Instantánea plana de la partida (ids como str) o None."""
 
     @abstractmethod
-    def crear_bautismo(self, datos: Dict[str, Any], usuario_id: Any) -> str:
-        """Crea partida base + bautismo y devuelve el id de la partida."""
+    def crear_partida(self, tipo: str, datos: Dict[str, Any], usuario_id: Any) -> str:
+        """Crea partida base + detalle del tipo y devuelve el id de la partida."""
 
     @abstractmethod
-    def actualizar_bautismo(self, partida_id: str, datos: Dict[str, Any], usuario_id: Any) -> None:
+    def actualizar_partida(self, tipo: str, partida_id: str, datos: Dict[str, Any], usuario_id: Any) -> None:
         pass
 
     @abstractmethod
-    def anular_bautismo(self, partida_id: str, usuario_id: Any) -> None:
+    def anular_partida(self, partida_id: str, usuario_id: Any) -> None:
         pass
 
     @abstractmethod

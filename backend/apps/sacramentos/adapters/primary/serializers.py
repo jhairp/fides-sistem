@@ -199,6 +199,10 @@ class PartidaMatrimonioSerializer(serializers.ModelSerializer):
     partida_detalle = PartidaBaseSerializer(source='partida', read_only=True)
     novio_detalle = PersonaSerializer(source='novio', read_only=True)
     novia_detalle = PersonaSerializer(source='novia', read_only=True)
+    padrino_detalle = PersonaNombreLecturaSerializer(source='padrino', read_only=True)
+    madrina_detalle = PersonaNombreLecturaSerializer(source='madrina', read_only=True)
+    testigo_1_detalle = PersonaNombreLecturaSerializer(source='testigo_1', read_only=True)
+    testigo_2_detalle = PersonaNombreLecturaSerializer(source='testigo_2', read_only=True)
 
     class Meta:
         model = PartidaMatrimonioModel
@@ -276,6 +280,40 @@ class BautismoEscrituraSerializer(serializers.Serializer):
     madre = PersonaNombreSerializer(required=False, allow_null=True)
     padrino = PersonaNombreSerializer(required=False, allow_null=True)
     madrina = PersonaNombreSerializer(required=False, allow_null=True)
+
+
+class ContrayenteSerializer(PersonaNombreSerializer):
+    """Novio y novia: CI y fecha de nacimiento obligatorios."""
+    apellido_paterno = _texto(100, requerido=True)
+    ci = _texto(20, requerido=True)
+    fecha_nacimiento = serializers.DateField()
+    lugar_nacimiento = _texto(150)
+
+
+class MatrimonioEscrituraSerializer(serializers.Serializer):
+    libro = serializers.UUIDField()
+    numero_folio = serializers.CharField(max_length=50)
+    numero_partida = serializers.CharField(max_length=50)
+    fecha_sacramento = serializers.DateField()
+    sacerdote_celebrante = SacerdoteRefSerializer(required=False, allow_null=True)
+    sacerdote_certificador = SacerdoteRefSerializer(required=False, allow_null=True)
+    observaciones = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    novio = ContrayenteSerializer()
+    novia = ContrayenteSerializer()
+    padrino = PersonaNombreSerializer(required=False, allow_null=True)
+    madrina = PersonaNombreSerializer(required=False, allow_null=True)
+    testigo_1 = PersonaNombreSerializer(required=False, allow_null=True)
+    testigo_2 = PersonaNombreSerializer(required=False, allow_null=True)
+    reg_civil_oficialia = _texto(50)
+    reg_civil_libro = _texto(50)
+    reg_civil_partida = _texto(50)
+    reg_civil_fecha = serializers.DateField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        # El sexo de cada contrayente se deduce de su rol
+        attrs['novio'] = {**attrs['novio'], 'sexo': 'M'}
+        attrs['novia'] = {**attrs['novia'], 'sexo': 'F'}
+        return attrs
 
 
 class AnularPartidaSerializer(serializers.Serializer):
