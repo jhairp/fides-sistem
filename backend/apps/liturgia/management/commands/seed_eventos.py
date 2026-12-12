@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.liturgia.domain.evento import EventoError
@@ -49,7 +50,9 @@ class Command(BaseCommand):
                    else User.objects.filter(is_superuser=True).order_by('id').first())
         if not usuario:
             raise CommandError('No hay usuario registrador: use --usuario.')
-        capillas = list(CapillaModel.objects.filter(estado='ACTIVA').order_by('-es_sede_principal', 'nombre')[:4])
+        # Preferir capillas con usuarios asignados, para que los eventos se vean en el calendario
+        capillas = list(CapillaModel.objects.filter(estado='ACTIVA')
+                        .annotate(n_usuarios=Count('usuarios_asignados')).order_by('-n_usuarios', '-es_sede_principal', 'nombre')[:4])
         if not capillas:
             raise CommandError('No hay capillas activas.')
         sacerdotes = list(PersonaModel.objects.filter(tipo_persona='SACERDOTE').order_by('id')[:4])
