@@ -4,7 +4,7 @@ import { ThemeProvider } from './hooks/useTheme';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
-import { DashboardFeature } from './features/DashboardFeature';
+import { DashboardFeature } from './features/dashboard/DashboardFeature';
 import { PersonasFeature } from './features/personas/PersonasFeature';
 import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
 import { BautismosFeature } from './features/bautismos/BautismosFeature';

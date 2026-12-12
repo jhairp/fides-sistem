@@ -131,3 +131,12 @@ class PermisosInstitucionTests(APITestCase):
                                    'capillas': [str(self.capilla.id), str(self.otra.id)]}, format='json')
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
         self.assertEqual(User.objects.get(username='sac2').capillas.count(), 2)
+
+    def test_estadisticas_por_jurisdiccion(self):
+        self.client.force_authenticate(self.admin)
+        r = self.client.get('/api/sacramentos/estadisticas/')
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r.data['totales']['bautismos'], 1)
+        self.assertEqual(r.data['por_anio'], [{'anio': 2020, 'BAUTISMO': 1}])
+        self.client.force_authenticate(self.parroco)
+        self.assertEqual(self.client.get('/api/sacramentos/estadisticas/').data['totales']['bautismos'], 0)

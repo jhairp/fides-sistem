@@ -764,3 +764,45 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(estado_partida=estado)
 
         return qs
+
+
+class EstadisticasViewSet(viewsets.ViewSet):
+    """
+    GET /estadisticas/: totales y partidas por año (últimos 12 años con registros) y por sacramento,
+    siempre dentro de la jurisdicción del usuario. Solo lectura, cualquier usuario autenticado.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def list(self, request):
+        from django.db.models.functions import ExtractYear
+        from django.utils import timezone
+
+        ids = capillas_en_jurisdiccion(request.user)
+        partidas = PartidaBaseModel.objects.all()
+        libros = LibroSacramentalModel.objects.all()
+        notas = NotaMarginalModel.objects.all()
+        if ids is not None:
+            partidas = partidas.filter(libro__capilla_id__in=ids)
+            libros = libros.filter(capilla_id__in=ids)
+            notas = notas.filter(partida_bautismo__partida__libro__capilla_id__in=ids)
+        activas = partidas.exclude(estado_partida='ANULADA')
+        hoy = timezone.localdate()
+
+        filas = (activas.annotate(anio=ExtractYear('fecha_sacramento'))
+                 .values('anio', 'libro__tipo_sacramento').annotate(total=Count('id')))
+        por_anio = {}
+        for f in filas:
+            por_anio.setdefault(f['anio'], {})[f['libro__tipo_sacramento']] = f['total']
+        anios = sorted(por_anio)[-12:]
+
+        return Response({
+            'totales': {
+                'bautismos': activas.filter(libro__tipo_sacramento='BAUTISMO').count(),
+                'matrimonios': activas.filter(libro__tipo_sacramento='MATRIMONIO').count(),
+                'anuladas': partidas.filter(estado_partida='ANULADA').count(),
+                'libros_abiertos': libros.filter(estado='ABIERTO').count(),
+                'notas_marginales': notas.count(),
+                'registradas_mes': partidas.filter(created_at__year=hoy.year, created_at__month=hoy.month).count(),
+            },
+            'por_anio': [{'anio': a, **por_anio[a]} for a in anios],
+        })
