@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Count, Q
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -202,13 +202,18 @@ class LibroSacramentalViewSet(viewsets.ModelViewSet):
     search_fields = ['numero_libro', 'tipo_sacramento']
 
     def get_queryset(self):
-        qs = LibroSacramentalModel.objects.select_related('capilla').order_by('tipo_sacramento', 'numero_libro', 'id')
+        qs = (LibroSacramentalModel.objects.select_related('capilla')
+              .annotate(total_partidas=Count('partidas'))
+              .order_by('capilla__nombre', 'tipo_sacramento', 'numero_libro', 'id'))
         ids = capillas_en_jurisdiccion(self.request.user)
         if ids is not None:
             qs = qs.filter(capilla_id__in=ids)
-        tipo = self.request.query_params.get('tipo_sacramento')
-        if tipo:
-            qs = qs.filter(tipo_sacramento=tipo.upper())
+        p = self.request.query_params
+        for campo in ('tipo_sacramento', 'estado'):
+            if p.get(campo):
+                qs = qs.filter(**{campo: p[campo].upper()})
+        if p.get('capilla'):
+            qs = qs.filter(capilla_id=p['capilla'])
         return qs
 
     def _verificar_capilla(self, serializer):

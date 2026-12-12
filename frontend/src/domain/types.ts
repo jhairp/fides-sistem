@@ -54,6 +54,7 @@ export interface LibroSacramental {
   fecha_apertura: string;
   fecha_cierre?: string;
   estado: 'ABIERTO' | 'CERRADO' | 'ARCHIVADO';
+  total_partidas?: number;
 }
 
 export interface PartidaBase {

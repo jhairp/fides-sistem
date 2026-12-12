@@ -11,6 +11,8 @@ import { BautismosFeature } from './features/bautismos/BautismosFeature';
 import { MatrimoniosFeature } from './features/matrimonios/MatrimoniosFeature';
 import { NotasMarginalesFeature } from './features/notas/NotasMarginalesFeature';
 import { CapillasFeature } from './features/capillas/CapillasFeature';
+import { ParroquiasFeature } from './features/ParroquiasFeature';
+import { LibrosFeature } from './features/LibrosFeature';
 import { OCRFeature } from './features/OCRFeature';
 import { UsuariosFeature } from './features/UsuariosFeature';
 import { RolesFeature } from './features/RolesFeature';
@@ -80,6 +82,8 @@ const MainLayout: React.FC = () => {
             {/* Sección Herramientas */}
             <Route path="/ocr" element={<ProtectedRoute path="/ocr"><OCRFeature /></ProtectedRoute>} />
             <Route path="/capillas" element={<ProtectedRoute path="/capillas"><CapillasFeature /></ProtectedRoute>} />
+            <Route path="/parroquias" element={<ProtectedRoute path="/parroquias"><ParroquiasFeature /></ProtectedRoute>} />
+            <Route path="/libros" element={<ProtectedRoute path="/libros"><LibrosFeature /></ProtectedRoute>} />
             <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
             <Route path="/comprobantes" element={<ProtectedRoute path="/comprobantes"><ComprobantesFeature /></ProtectedRoute>} />
             

@@ -104,3 +104,10 @@ class PermisosInstitucionTests(APITestCase):
         self.client.force_authenticate(self.rector)
         r = self.client.patch(f'/api/sacramentos/capillas/{self.capilla.id}/', {'estado': 'INACTIVA'})
         self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_libros_filtros_y_total_partidas(self):
+        self.client.force_authenticate(self.admin)
+        r = self.client.get('/api/sacramentos/libros/', {'all': 'true', 'capilla': str(self.otra.id), 'estado': 'abierto'})
+        self.assertEqual(len(r.data), 1)
+        self.assertEqual(r.data[0]['total_partidas'], 1)
+        self.assertEqual(len(self.client.get('/api/sacramentos/libros/', {'all': 'true', 'estado': 'CERRADO'}).data), 0)

@@ -8,6 +8,8 @@ import {
   FileText,
   ScanLine,
   Building2,
+  Church,
+  BookMarked,
   Users,
   ShieldCheck,
   Calendar,
@@ -125,7 +127,21 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/capillas',
         label: 'Capillas',
         icon: Building2,
-        roles: CLERGY_AND_ADMIN
+        roles: ALL_STAFF
+      },
+      {
+        id: 'parroquias',
+        path: '/parroquias',
+        label: 'Parroquias',
+        icon: Church,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO']
+      },
+      {
+        id: 'libros',
+        path: '/libros',
+        label: 'Libros',
+        icon: BookMarked,
+        roles: ALL_STAFF
       },
       {
         id: 'eventos',
