@@ -40,6 +40,8 @@ export const ComprobantesFeature: React.FC = () => {
             className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Printer className="w-4 h-4" />
+
+      <p className="flex items-center gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400"><span className="px-2 py-1 text-xs bg-amber-500/20 text-amber-500 rounded-md font-bold">[PROTOTIPO / NO PERSISTIDO]</span> <span>Módulo en desarrollo: el certificado mostrado es un ejemplo fijo; los certificados reales se imprimen desde Bautismos y Matrimonios (Fase 4).</span></p>
             <span>IMPRIMIR CERTIFICADO</span>
           </button>
         }

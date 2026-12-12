@@ -92,6 +92,8 @@ export const EventosFeature: React.FC = () => {
             className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
+
+      <p className="flex items-center gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400"><span className="px-2 py-1 text-xs bg-amber-500/20 text-amber-500 rounded-md font-bold">[PROTOTIPO / NO PERSISTIDO]</span> <span>Módulo en desarrollo: las intenciones se guardan solo en pantalla; se pierden al recargar (Fase 5).</span></p>
             <span>REGISTRAR INTENCIÓN</span>
           </button>
         }
