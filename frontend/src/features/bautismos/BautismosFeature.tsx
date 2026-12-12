@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
+import { Ban, BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
 import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
 import { useActionAlert } from '../../hooks/useActionAlert';
@@ -25,8 +25,9 @@ const ubicacion = (b: PartidaBautismo) => {
   return p ? `LIBRO ${p.libro_numero} / FOLIO ${p.numero_folio} / PARTIDA ${p.numero_partida}` : '—';
 };
 
-const btnAccion =
-  'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-blue-700 dark:text-blue-300 text-[10px] font-bold uppercase transition-all shadow-sm cursor-pointer border border-blue-200 dark:border-slate-700';
+// Botones cuadrados de solo ícono, mismo tamaño que EditButton
+const btnIcono = (color: string) =>
+  `w-8 h-8 flex items-center justify-center rounded-lg text-white ${color} hover:bg-slate-300 dark:hover:bg-slate-600 hover:text-slate-700 dark:hover:text-white transition-all cursor-pointer`;
 
 export const BautismosFeature: React.FC = () => {
   const { user } = useAuth();
@@ -213,21 +214,17 @@ export const BautismosFeature: React.FC = () => {
         return (
           <div className="flex items-center justify-center gap-1.5">
             {activa && <EditButton title="Editar partida" onClick={() => { setEditando(b); setFormAbierto(true); }} />}
-            <button onClick={() => setViendo(b)} className={btnAccion} title="Ver acta">
-              <Eye className="w-3.5 h-3.5" /> <span>VER ACTA</span>
+            <button onClick={() => setViendo(b)} className={btnIcono('bg-blue-600')} title="Ver acta">
+              <Eye className="w-4 h-4" />
             </button>
             {activa && (
-              <button onClick={() => setImprimiendo(b)} className={btnAccion} title="Imprimir certificado">
-                <Printer className="w-3.5 h-3.5" /> <span>CERTIFICADO</span>
+              <button onClick={() => setImprimiendo(b)} className={btnIcono('bg-emerald-600')} title="Imprimir certificado">
+                <Printer className="w-4 h-4" />
               </button>
             )}
             {activa && puedeAnular && (
-              <button
-                onClick={() => setAnulando(b)}
-                className="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-300 text-[10px] font-bold uppercase transition-all cursor-pointer"
-                title="Anular partida (baja lógica)"
-              >
-                ANULAR
+              <button onClick={() => setAnulando(b)} className={btnIcono('bg-rose-600')} title="Anular partida (baja lógica)">
+                <Ban className="w-4 h-4" />
               </button>
             )}
           </div>
