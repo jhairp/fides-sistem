@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ClipboardList, User, Clock } from 'lucide-react';
+import { ClipboardList, User, Clock, X } from 'lucide-react';
 import type { AuditLog } from '../domain/types';
 import { apiClient } from '../services/api';
 import { mensajeErrorApi } from '../services/bautismos';
@@ -8,6 +8,61 @@ import TopAlert from '../components/common/TopAlert';
 import { FeatureHeader } from '../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
+import { btnIcono } from './partidas/utils';
+import { Eye } from 'lucide-react';
+
+const texto = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+// Compara datos anteriores y nuevos campo por campo; resalta lo que cambió
+const DetalleAuditoria: React.FC<{ log: AuditLog; onClose: () => void }> = ({ log, onClose }) => {
+  const antes = log.datos_anteriores || {};
+  const despues = log.datos_nuevos || {};
+  const campos = [...new Set([...Object.keys(antes), ...Object.keys(despues)])].sort();
+  const cambiados = campos.filter((c) => texto(antes[c]) !== texto(despues[c]));
+  const [todos, setTodos] = useState(false);
+  const lista = todos ? campos : cambiados;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 text-xs">
+        <div className="flex items-start justify-between gap-3">
+          <div className="uppercase font-bold">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${accionColor[log.accion] || ''}`}>{log.accion}</span>
+            <p className="mt-1 text-slate-900 dark:text-slate-100">{log.tipo_sacramento} · {log.ubicacion}</p>
+            <p className="text-[10px] text-slate-500">{new Date(log.created_at).toLocaleString('es-BO')} · {log.usuario_username}{log.ip_origen ? ` · IP ${log.ip_origen}` : ''}</p>
+            {log.motivo_justificacion && <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">MOTIVO: {log.motivo_justificacion}</p>}
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-5 h-5" /></button>
+        </div>
+        <label className="flex items-center gap-2 text-[11px] font-bold uppercase text-slate-500 cursor-pointer">
+          <input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} className="accent-blue-600" />
+          Mostrar también los campos sin cambios ({cambiados.length} de {campos.length} cambiaron)
+        </label>
+        <table className="w-full border-collapse">
+          <thead>
+            <tr className="text-[10px] uppercase text-slate-500 text-left">
+              <th className="p-2 border-b border-slate-200 dark:border-slate-800">Campo</th>
+              <th className="p-2 border-b border-slate-200 dark:border-slate-800">Antes</th>
+              <th className="p-2 border-b border-slate-200 dark:border-slate-800">Después</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.length === 0 && <tr><td colSpan={3} className="p-4 text-center text-slate-400">Sin diferencias registradas.</td></tr>}
+            {lista.map((c) => {
+              const cambio = cambiados.includes(c);
+              return (
+                <tr key={c} className={cambio ? 'bg-amber-50/60 dark:bg-amber-950/20' : ''}>
+                  <td className="p-2 border-b border-slate-100 dark:border-slate-800 font-mono font-bold">{c}</td>
+                  <td className={`p-2 border-b border-slate-100 dark:border-slate-800 font-mono break-all ${cambio ? 'text-rose-700 dark:text-rose-300' : ''}`}>{texto(antes[c])}</td>
+                  <td className={`p-2 border-b border-slate-100 dark:border-slate-800 font-mono break-all ${cambio ? 'text-emerald-700 dark:text-emerald-300' : ''}`}>{texto(despues[c])}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
 
 const accionColor: Record<string, string> = {
   CREACION: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
@@ -23,6 +78,7 @@ export const AuditoriaFeature: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [accion, setAccion] = useState('');
+  const [detalle, setDetalle] = useState<AuditLog | null>(null);
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
   useEffect(() => {
@@ -73,6 +129,15 @@ export const AuditoriaFeature: React.FC = () => {
       header: 'Motivo',
       render: (log) => <span className="text-xs uppercase text-slate-600 dark:text-slate-300">{log.motivo_justificacion || '—'}</span>,
     },
+    {
+      header: 'Detalle',
+      className: 'text-center',
+      render: (log) => (
+        <div className="flex justify-center">
+          <button onClick={() => setDetalle(log)} title="Ver qué cambió" className={btnIcono('bg-blue-600')}><Eye className="w-4 h-4" /></button>
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -104,6 +169,7 @@ export const AuditoriaFeature: React.FC = () => {
         emptyMessage="No hay registros de auditoría en su jurisdicción."
         defaultPageSize={20}
       />
+      {detalle && <DetalleAuditoria log={detalle} onClose={() => setDetalle(null)} />}
     </div>
   );
 };

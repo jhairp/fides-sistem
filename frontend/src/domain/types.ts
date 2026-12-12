@@ -326,6 +326,9 @@ export interface AuditLog {
   tipo_sacramento: string;
   ubicacion: string;
   motivo_justificacion?: string | null;
+  datos_anteriores?: Record<string, unknown> | null;
+  datos_nuevos?: Record<string, unknown> | null;
+  ip_origen?: string | null;
   created_at: string;
 }
 
