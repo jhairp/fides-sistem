@@ -14,6 +14,14 @@ interface FeatureTableProps<T> {
   emptyMessage: string;
   defaultPageSize?: number;
   title?: string;
+  /** Paginación en servidor: `data` ya es la página actual y el total viene de la API. */
+  serverPagination?: {
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (size: number) => void;
+  };
 }
 
 export function FeatureTable<T>({
@@ -23,21 +31,24 @@ export function FeatureTable<T>({
   emptyMessage,
   defaultPageSize = 20,
   title,
+  serverPagination: sp,
 }: FeatureTableProps<T>) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [localPage, setLocalPage] = useState(1);
+  const [localPageSize, setLocalPageSize] = useState(defaultPageSize);
 
-  // Total pages calculation
-  const totalItems = data.length;
+  const pageSize = sp ? sp.pageSize : localPageSize;
+  const totalItems = sp ? sp.totalItems : data.length;
   const totalPages = Math.ceil(totalItems / pageSize) || 1;
 
   // Sync page if out of bounds (e.g., after filter)
-  const activePage = Math.min(currentPage, totalPages);
+  const activePage = Math.min(sp ? sp.page : localPage, totalPages);
+  const setCurrentPage = sp ? sp.onPageChange : setLocalPage;
+  const setPageSize = sp ? sp.onPageSizeChange : setLocalPageSize;
 
-  // Pagination slice
+  // Pagination slice (en modo servidor la API ya entrega solo la página)
   const startIndex = (activePage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, totalItems);
-  const paginatedData = data.slice(startIndex, endIndex);
+  const endIndex = Math.min(startIndex + (sp ? data.length : pageSize), totalItems);
+  const paginatedData = sp ? data : data.slice(startIndex, endIndex);
 
   return (
     <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm space-y-3">
@@ -127,7 +138,8 @@ export function FeatureTable<T>({
                   <option value={20}>20</option>
                   <option value={50}>50</option>
                   <option value={100}>100</option>
-                  <option value={totalItems}>TODOS</option>
+                  {/* ponytail: el backend limita page_size a 100, sin TODOS en modo servidor */}
+                  {!sp && <option value={totalItems}>TODOS</option>}
                 </select>
               </div>
 
@@ -135,7 +147,7 @@ export function FeatureTable<T>({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  disabled={activePage === 1}
+                  disabled={activePage === 1 || loading}
                   onClick={() => setCurrentPage(activePage - 1)}
                   className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
@@ -146,7 +158,7 @@ export function FeatureTable<T>({
                 </span>
                 <button
                   type="button"
-                  disabled={activePage === totalPages}
+                  disabled={activePage === totalPages || loading}
                   onClick={() => setCurrentPage(activePage + 1)}
                   className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >

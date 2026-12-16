@@ -13,8 +13,6 @@ import {
   ShieldCheck,
   X,
   FileText,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
   Search,
   Hash,
@@ -67,7 +65,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [totalCount, setTotalCount] = useState(0);
 
   // 1. Buscador dividido por Nombres y Apellidos del Titular
@@ -122,7 +120,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     try {
       const params: Record<string, any> = {
         page,
-        page_size: 50,
+        page_size: pageSize,
       };
       if (filters.nombres.trim()) params.nombres = filters.nombres.trim();
       if (filters.apellido_paterno.trim()) params.apellido_paterno = filters.apellido_paterno.trim();
@@ -141,13 +139,11 @@ export const BusquedaSacramentosFeature: React.FC = () => {
       const res = await apiService.buscarSacramentos(params);
       setSacramentos(res.results || []);
       setTotalCount(res.count || 0);
-      setTotalPages(res.total_pages || 1);
       setCurrentPage(res.current_page || 1);
     } catch (err) {
       console.error('Error al buscar sacramentos:', err);
       setSacramentos([]);
       setTotalCount(0);
-      setTotalPages(1);
     } finally {
       setLoading(false);
     }
@@ -162,7 +158,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
       return;
     }
     fetchSacramentos(currentPage, appliedFilters);
-  }, [currentPage]);
+  }, [currentPage, pageSize]);
 
   const handleSearch = () => {
     const newFilters: AppliedFilters = {
@@ -649,37 +645,18 @@ export const BusquedaSacramentosFeature: React.FC = () => {
           data={sacramentos}
           loading={loading}
           emptyMessage="No se encontraron registros de sacramentos con los criterios de búsqueda aplicados."
+          serverPagination={{
+            page: currentPage,
+            pageSize,
+            totalItems: totalCount,
+            onPageChange: setCurrentPage,
+            onPageSizeChange: (size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            },
+          }}
         />
 
-        {/* Controles de Paginación Optimizados */}
-        {totalPages > 1 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">
-              MOSTRANDO PÁGINA <span className="font-bold text-blue-600 dark:text-blue-400">{currentPage}</span> DE{' '}
-              <span className="font-bold text-slate-900 dark:text-slate-100">{totalPages}</span> ({totalCount.toLocaleString()} REGISTROS)
-            </p>
-
-            <div className="flex items-center gap-2">
-              <button
-                disabled={currentPage <= 1 || loading}
-                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white disabled:opacity-40 disabled:hover:bg-slate-100 dark:disabled:hover:bg-slate-800 disabled:hover:text-inherit text-slate-700 dark:text-slate-300 text-xs font-bold uppercase transition-all cursor-pointer disabled:cursor-not-allowed"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>ANTERIOR</span>
-              </button>
-
-              <button
-                disabled={currentPage >= totalPages || loading}
-                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-600 hover:text-white disabled:opacity-40 disabled:hover:bg-slate-100 dark:disabled:hover:bg-slate-800 disabled:hover:text-inherit text-slate-700 dark:text-slate-300 text-xs font-bold uppercase transition-all cursor-pointer disabled:cursor-not-allowed"
-              >
-                <span>SIGUIENTE</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Modal de Detalle Completo de la Partida Canónica (Carga bajo demanda) */}
