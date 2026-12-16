@@ -16,5 +16,5 @@ python manage.py collectstatic --no-input
 # 3. Aplicar migraciones a PostgreSQL
 python manage.py migrate
 
-# 4. Poblar datos iniciales
-python manage.py seed_data
+# seed_data NO va aquí: reinicia las contraseñas de los usuarios semilla en cada despliegue.
+# Correrlo a mano una sola vez si la base está vacía.
