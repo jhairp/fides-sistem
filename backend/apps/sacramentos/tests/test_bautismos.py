@@ -103,6 +103,21 @@ class BautismoEscrituraTests(APITestCase):
         self.assertEqual(len(ids), 1)
         self.assertNotIn(str(partida_b.id), ids)
 
+    def test_listado_filtra_y_pagina_en_servidor(self):
+        self.crear(folio='1', partida='1')
+        self.crear(folio='2', partida='2')
+        otro = self.payload(folio='3', partida='3')
+        otro['bautizado'] = {'nombres': 'OTRA', 'apellido_paterno': 'PERSONA', 'ci': '999', 'sexo': 'F'}
+        r = self.client.post(URL, otro, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+
+        r = self.client.get(URL, {'page_size': 2})
+        self.assertEqual((r.data['count'], r.data['total_pages'], len(r.data['results'])), (3, 2, 2))
+        r = self.client.get(URL, {'apellido_paterno': 'persona'})
+        self.assertEqual(r.data['count'], 1)
+        r = self.client.get(URL, {'folio': '2'})
+        self.assertEqual([d['partida_detalle']['numero_folio'] for d in r.data['results']], ['2'])
+
     def test_anular_deja_anulada_con_auditoria_y_bloquea_edicion(self):
         partida_id = self.crear().data['partida']
         url = f'{URL}{partida_id}/anular/'

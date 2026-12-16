@@ -1,9 +1,12 @@
+import re
+
 from django.db.models import Count, Q
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from apps.common.pagination import SacramentoPagination
 from django.db import transaction
 from apps.authentication.permissions import (
     CanManageSacramentosPermission, RolRequeridoPermission, ROLES_GOBIERNO, capillas_en_jurisdiccion,
@@ -311,6 +314,10 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
             for campo in self.campos_busqueda:
                 filtro |= Q(**{f'{campo}__icontains': palabra})
             qs = qs.filter(filtro)
+        # Mismos filtros que Búsqueda de Sacramentos (nombres, padres, libro/folio/partida, fechas, estado)
+        params = self.request.query_params
+        if any(params.get(k, '').strip() for k in FILTROS_PARTIDA):
+            qs = qs.filter(partida__in=filtrar_partidas(PartidaBaseModel.objects.all(), params).values('id'))
         return qs
 
     def _contexto(self, request):
@@ -532,25 +539,192 @@ class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 
-from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
+FILTROS_PARTIDA = (
+    'nombres', 'apellido_paterno', 'apellido_materno', 'nombre', 'search', 'padre', 'madre', 'libro', 'folio',
+    'partida', 'ubicacion', 'fecha_nac_desde', 'fecha_nac_hasta', 'fecha_desde', 'fecha_hasta', 'capilla_id', 'estado',
+)
 
 
-class SacramentoPagination(PageNumberPagination):
-    page_size = 50
-    page_size_query_param = 'page_size'
-    max_page_size = 100
+def filtrar_partidas(qs, params):
+    """
+    Filtros de Búsqueda de Sacramentos sobre un queryset de PartidaBaseModel: nombres y apellidos
+    del titular, padres, libro/folio/partida, tipo, rangos de fechas, capilla y estado.
+    También los usan los listados de bautismos y matrimonios.
+    """
 
-    def get_paginated_response(self, data):
-        return Response({
-            'count': self.page.paginator.count,
-            'total_pages': self.page.paginator.num_pages,
-            'current_page': self.page.number,
-            'page_size': self.get_page_size(self.request),
-            'next': self.get_next_link(),
-            'previous': self.get_previous_link(),
-            'results': data
-        })
+    def _build_word_pattern(word: str) -> str:
+        escaped = re.escape(word)
+        vowel_map = {
+            'a': '[aáàäAÁÀÄ]', 'A': '[aáàäAÁÀÄ]', 'á': '[aáàäAÁÀÄ]', 'Á': '[aáàäAÁÀÄ]',
+            'e': '[eéèëEÉÈË]', 'E': '[eéèëEÉÈË]', 'é': '[eéèëEÉÈË]', 'É': '[eéèëEÉÈË]',
+            'i': '[iíìïIÍÌÏ]', 'I': '[iíìïIÍÌÏ]', 'í': '[iíìïIÍÌÏ]', 'Í': '[iíìïIÍÌÏ]',
+            'o': '[oóòöOÓÒÖ]', 'O': '[oóòöOÓÒÖ]', 'ó': '[oóòöOÓÒÖ]', 'Ó': '[oóòöOÓÒÖ]',
+            'u': '[uúùüUÚÙÜ]', 'U': '[uúùüUÚÙÜ]', 'ú': '[uúùüUÚÙÜ]', 'Ú': '[uúùüUÚÙÜ]',
+        }
+        chars = [vowel_map.get(ch, ch) for ch in escaped]
+        return rf'\y{"".join(chars)}\y'
+
+    def _word_terms_q(field_name: str, text: str) -> Q:
+        words = [w.strip() for w in text.strip().split() if w.strip()]
+        if not words:
+            return Q()
+        q = Q()
+        for w in words:
+            q &= Q(**{f"{field_name}__iregex": _build_word_pattern(w)})
+        return q
+
+    # 1. Filtro dividido por NOMBRES, APELLIDO PATERNO y APELLIDO MATERNO del titular
+    nombres = params.get('nombres', '').strip()
+    apellido_paterno = params.get('apellido_paterno', '').strip()
+    apellido_materno = params.get('apellido_materno', '').strip()
+
+    if nombres or apellido_paterno or apellido_materno:
+        # Para Bautismo (evaluado sobre bautizado)
+        q_baut = Q()
+        if nombres:
+            q_baut &= _word_terms_q('bautismo__bautizado__nombres', nombres)
+        if apellido_paterno:
+            q_baut &= _word_terms_q('bautismo__bautizado__apellido_paterno', apellido_paterno)
+        if apellido_materno:
+            q_baut &= _word_terms_q('bautismo__bautizado__apellido_materno', apellido_materno)
+
+        # Para Matrimonio (evaluado individualmente sobre el novio o sobre la novia)
+        q_novio = Q()
+        if nombres:
+            q_novio &= _word_terms_q('matrimonio__novio__nombres', nombres)
+        if apellido_paterno:
+            q_novio &= _word_terms_q('matrimonio__novio__apellido_paterno', apellido_paterno)
+        if apellido_materno:
+            q_novio &= _word_terms_q('matrimonio__novio__apellido_materno', apellido_materno)
+
+        q_novia = Q()
+        if nombres:
+            q_novia &= _word_terms_q('matrimonio__novia__nombres', nombres)
+        if apellido_paterno:
+            q_novia &= _word_terms_q('matrimonio__novia__apellido_paterno', apellido_paterno)
+        if apellido_materno:
+            q_novia &= _word_terms_q('matrimonio__novia__apellido_materno', apellido_materno)
+
+        qs = qs.filter(q_baut | q_novio | q_novia).distinct()
+    else:
+        # Fallback a búsqueda unificada por nombre si se envía 'nombre' o 'search'
+        nombre = params.get('nombre', '').strip() or params.get('search', '').strip()
+        if nombre:
+            terms = [w.strip() for w in nombre.split() if w.strip()]
+            q_nom = Q()
+            for term in terms:
+                pattern = _build_word_pattern(term)
+                q_term = (
+                    Q(bautismo__bautizado__nombres__iregex=pattern) |
+                    Q(bautismo__bautizado__apellido_paterno__iregex=pattern) |
+                    Q(bautismo__bautizado__apellido_materno__iregex=pattern) |
+                    Q(matrimonio__novio__nombres__iregex=pattern) |
+                    Q(matrimonio__novio__apellido_paterno__iregex=pattern) |
+                    Q(matrimonio__novio__apellido_materno__iregex=pattern) |
+                    Q(matrimonio__novia__nombres__iregex=pattern) |
+                    Q(matrimonio__novia__apellido_paterno__iregex=pattern) |
+                    Q(matrimonio__novia__apellido_materno__iregex=pattern)
+                )
+                q_nom &= q_term
+            qs = qs.filter(q_nom).distinct()
+
+    # 2. Filtro por PADRES (Bautismos)
+    padre = params.get('padre', '').strip()
+    if padre:
+        words = [w.strip() for w in padre.split() if w.strip()]
+        q_padre = Q()
+        for w in words:
+            pattern = _build_word_pattern(w)
+            q_padre &= (
+                Q(bautismo__padre__nombres__iregex=pattern) |
+                Q(bautismo__padre__apellido_paterno__iregex=pattern) |
+                Q(bautismo__padre__apellido_materno__iregex=pattern)
+            )
+        qs = qs.filter(q_padre).distinct()
+
+    madre = params.get('madre', '').strip()
+    if madre:
+        words = [w.strip() for w in madre.split() if w.strip()]
+        q_madre = Q()
+        for w in words:
+            pattern = _build_word_pattern(w)
+            q_madre &= (
+                Q(bautismo__madre__nombres__iregex=pattern) |
+                Q(bautismo__madre__apellido_paterno__iregex=pattern) |
+                Q(bautismo__madre__apellido_materno__iregex=pattern)
+            )
+        qs = qs.filter(q_madre).distinct()
+
+    # 3. Buscador por UBICACIÓN física exacta en 3 secciones (Libro, Folio/Página, Partida)
+    libro = params.get('libro', '').strip()
+    if libro:
+        qs = qs.filter(libro__numero_libro__iexact=libro)
+
+    folio = params.get('folio', '').strip()
+    if folio:
+        qs = qs.filter(numero_folio__iexact=folio)
+
+    partida = params.get('partida', '').strip()
+    if partida:
+        qs = qs.filter(numero_partida__iexact=partida)
+
+    # Fallback si se envía campo unificado ubicacion
+    ubicacion = params.get('ubicacion', '').strip()
+    if ubicacion:
+        terms = ubicacion.split()
+        q_ubi = Q()
+        for term in terms:
+            q_term = (
+                Q(libro__numero_libro__iexact=term) |
+                Q(numero_folio__iexact=term) |
+                Q(numero_partida__iexact=term)
+            )
+            q_ubi &= q_term
+        qs = qs.filter(q_ubi)
+
+    # 4. Filtro por tipo de sacramento
+    tipo_sacramento = params.get('tipo_sacramento', '').strip().upper()
+    if tipo_sacramento and tipo_sacramento != 'TODOS':
+        qs = qs.filter(libro__tipo_sacramento=tipo_sacramento)
+
+    # 5. Rango de Fechas de Nacimiento
+    fecha_nac_desde = params.get('fecha_nac_desde', '').strip()
+    if fecha_nac_desde:
+        q_nac_desde = (
+            Q(bautismo__bautizado__fecha_nacimiento__gte=fecha_nac_desde) |
+            Q(matrimonio__novio__fecha_nacimiento__gte=fecha_nac_desde) |
+            Q(matrimonio__novia__fecha_nacimiento__gte=fecha_nac_desde)
+        )
+        qs = qs.filter(q_nac_desde).distinct()
+
+    fecha_nac_hasta = params.get('fecha_nac_hasta', '').strip()
+    if fecha_nac_hasta:
+        q_nac_hasta = (
+            Q(bautismo__bautizado__fecha_nacimiento__lte=fecha_nac_hasta) |
+            Q(matrimonio__novio__fecha_nacimiento__lte=fecha_nac_hasta) |
+            Q(matrimonio__novia__fecha_nacimiento__lte=fecha_nac_hasta)
+        )
+        qs = qs.filter(q_nac_hasta).distinct()
+
+    # 6. Rango de Fechas de Celebración (Fecha Sacramento)
+    fecha_desde = params.get('fecha_desde', '').strip()
+    if fecha_desde:
+        qs = qs.filter(fecha_sacramento__gte=fecha_desde)
+
+    fecha_hasta = params.get('fecha_hasta', '').strip()
+    if fecha_hasta:
+        qs = qs.filter(fecha_sacramento__lte=fecha_hasta)
+
+    # Filtros opcionales adicionales
+    capilla_id = params.get('capilla_id', '').strip()
+    if capilla_id:
+        qs = qs.filter(libro__capilla_id=capilla_id)
+
+    estado = params.get('estado', '').strip().upper()
+    if estado and estado != 'TODOS':
+        qs = qs.filter(estado_partida=estado)
+
+    return qs
 
 
 class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
@@ -563,8 +737,6 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
         return BusquedaSacramentoListSerializer
 
     def get_queryset(self):
-        from django.db.models import Q
-
         if self.action == 'retrieve':
             qs = PartidaBaseModel.objects.select_related(
                 'libro',
@@ -596,186 +768,10 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
 
         qs = qs.order_by('-fecha_sacramento', '-numero_folio', '-numero_partida')
 
-        user = self.request.user
         ids = capillas_en_jurisdiccion(self.request.user)
         if ids is not None:
             qs = qs.filter(libro__capilla_id__in=ids)
-
-        import re
-
-        def _build_word_pattern(word: str) -> str:
-            escaped = re.escape(word)
-            vowel_map = {
-                'a': '[aáàäAÁÀÄ]', 'A': '[aáàäAÁÀÄ]', 'á': '[aáàäAÁÀÄ]', 'Á': '[aáàäAÁÀÄ]',
-                'e': '[eéèëEÉÈË]', 'E': '[eéèëEÉÈË]', 'é': '[eéèëEÉÈË]', 'É': '[eéèëEÉÈË]',
-                'i': '[iíìïIÍÌÏ]', 'I': '[iíìïIÍÌÏ]', 'í': '[iíìïIÍÌÏ]', 'Í': '[iíìïIÍÌÏ]',
-                'o': '[oóòöOÓÒÖ]', 'O': '[oóòöOÓÒÖ]', 'ó': '[oóòöOÓÒÖ]', 'Ó': '[oóòöOÓÒÖ]',
-                'u': '[uúùüUÚÙÜ]', 'U': '[uúùüUÚÙÜ]', 'ú': '[uúùüUÚÙÜ]', 'Ú': '[uúùüUÚÙÜ]',
-            }
-            chars = [vowel_map.get(ch, ch) for ch in escaped]
-            return rf'\y{"".join(chars)}\y'
-
-        def _word_terms_q(field_name: str, text: str) -> Q:
-            words = [w.strip() for w in text.strip().split() if w.strip()]
-            if not words:
-                return Q()
-            q = Q()
-            for w in words:
-                q &= Q(**{f"{field_name}__iregex": _build_word_pattern(w)})
-            return q
-
-        # 1. Filtro dividido por NOMBRES, APELLIDO PATERNO y APELLIDO MATERNO del titular
-        nombres = self.request.query_params.get('nombres', '').strip()
-        apellido_paterno = self.request.query_params.get('apellido_paterno', '').strip()
-        apellido_materno = self.request.query_params.get('apellido_materno', '').strip()
-
-        if nombres or apellido_paterno or apellido_materno:
-            # Para Bautismo (evaluado sobre bautizado)
-            q_baut = Q()
-            if nombres:
-                q_baut &= _word_terms_q('bautismo__bautizado__nombres', nombres)
-            if apellido_paterno:
-                q_baut &= _word_terms_q('bautismo__bautizado__apellido_paterno', apellido_paterno)
-            if apellido_materno:
-                q_baut &= _word_terms_q('bautismo__bautizado__apellido_materno', apellido_materno)
-
-            # Para Matrimonio (evaluado individualmente sobre el novio o sobre la novia)
-            q_novio = Q()
-            if nombres:
-                q_novio &= _word_terms_q('matrimonio__novio__nombres', nombres)
-            if apellido_paterno:
-                q_novio &= _word_terms_q('matrimonio__novio__apellido_paterno', apellido_paterno)
-            if apellido_materno:
-                q_novio &= _word_terms_q('matrimonio__novio__apellido_materno', apellido_materno)
-
-            q_novia = Q()
-            if nombres:
-                q_novia &= _word_terms_q('matrimonio__novia__nombres', nombres)
-            if apellido_paterno:
-                q_novia &= _word_terms_q('matrimonio__novia__apellido_paterno', apellido_paterno)
-            if apellido_materno:
-                q_novia &= _word_terms_q('matrimonio__novia__apellido_materno', apellido_materno)
-
-            qs = qs.filter(q_baut | q_novio | q_novia).distinct()
-        else:
-            # Fallback a búsqueda unificada por nombre si se envía 'nombre' o 'search'
-            nombre = self.request.query_params.get('nombre', '').strip() or self.request.query_params.get('search', '').strip()
-            if nombre:
-                terms = [w.strip() for w in nombre.split() if w.strip()]
-                q_nom = Q()
-                for term in terms:
-                    pattern = _build_word_pattern(term)
-                    q_term = (
-                        Q(bautismo__bautizado__nombres__iregex=pattern) |
-                        Q(bautismo__bautizado__apellido_paterno__iregex=pattern) |
-                        Q(bautismo__bautizado__apellido_materno__iregex=pattern) |
-                        Q(matrimonio__novio__nombres__iregex=pattern) |
-                        Q(matrimonio__novio__apellido_paterno__iregex=pattern) |
-                        Q(matrimonio__novio__apellido_materno__iregex=pattern) |
-                        Q(matrimonio__novia__nombres__iregex=pattern) |
-                        Q(matrimonio__novia__apellido_paterno__iregex=pattern) |
-                        Q(matrimonio__novia__apellido_materno__iregex=pattern)
-                    )
-                    q_nom &= q_term
-                qs = qs.filter(q_nom).distinct()
-
-        # 2. Filtro por PADRES (Bautismos)
-        padre = self.request.query_params.get('padre', '').strip()
-        if padre:
-            words = [w.strip() for w in padre.split() if w.strip()]
-            q_padre = Q()
-            for w in words:
-                pattern = _build_word_pattern(w)
-                q_padre &= (
-                    Q(bautismo__padre__nombres__iregex=pattern) |
-                    Q(bautismo__padre__apellido_paterno__iregex=pattern) |
-                    Q(bautismo__padre__apellido_materno__iregex=pattern)
-                )
-            qs = qs.filter(q_padre).distinct()
-
-        madre = self.request.query_params.get('madre', '').strip()
-        if madre:
-            words = [w.strip() for w in madre.split() if w.strip()]
-            q_madre = Q()
-            for w in words:
-                pattern = _build_word_pattern(w)
-                q_madre &= (
-                    Q(bautismo__madre__nombres__iregex=pattern) |
-                    Q(bautismo__madre__apellido_paterno__iregex=pattern) |
-                    Q(bautismo__madre__apellido_materno__iregex=pattern)
-                )
-            qs = qs.filter(q_madre).distinct()
-
-        # 3. Buscador por UBICACIÓN física exacta en 3 secciones (Libro, Folio/Página, Partida)
-        libro = self.request.query_params.get('libro', '').strip()
-        if libro:
-            qs = qs.filter(libro__numero_libro__iexact=libro)
-
-        folio = self.request.query_params.get('folio', '').strip()
-        if folio:
-            qs = qs.filter(numero_folio__iexact=folio)
-
-        partida = self.request.query_params.get('partida', '').strip()
-        if partida:
-            qs = qs.filter(numero_partida__iexact=partida)
-
-        # Fallback si se envía campo unificado ubicacion
-        ubicacion = self.request.query_params.get('ubicacion', '').strip()
-        if ubicacion:
-            terms = ubicacion.split()
-            q_ubi = Q()
-            for term in terms:
-                q_term = (
-                    Q(libro__numero_libro__iexact=term) |
-                    Q(numero_folio__iexact=term) |
-                    Q(numero_partida__iexact=term)
-                )
-                q_ubi &= q_term
-            qs = qs.filter(q_ubi)
-
-        # 4. Filtro por tipo de sacramento
-        tipo_sacramento = self.request.query_params.get('tipo_sacramento', '').strip().upper()
-        if tipo_sacramento and tipo_sacramento != 'TODOS':
-            qs = qs.filter(libro__tipo_sacramento=tipo_sacramento)
-
-        # 5. Rango de Fechas de Nacimiento
-        fecha_nac_desde = self.request.query_params.get('fecha_nac_desde', '').strip()
-        if fecha_nac_desde:
-            q_nac_desde = (
-                Q(bautismo__bautizado__fecha_nacimiento__gte=fecha_nac_desde) |
-                Q(matrimonio__novio__fecha_nacimiento__gte=fecha_nac_desde) |
-                Q(matrimonio__novia__fecha_nacimiento__gte=fecha_nac_desde)
-            )
-            qs = qs.filter(q_nac_desde).distinct()
-
-        fecha_nac_hasta = self.request.query_params.get('fecha_nac_hasta', '').strip()
-        if fecha_nac_hasta:
-            q_nac_hasta = (
-                Q(bautismo__bautizado__fecha_nacimiento__lte=fecha_nac_hasta) |
-                Q(matrimonio__novio__fecha_nacimiento__lte=fecha_nac_hasta) |
-                Q(matrimonio__novia__fecha_nacimiento__lte=fecha_nac_hasta)
-            )
-            qs = qs.filter(q_nac_hasta).distinct()
-
-        # 6. Rango de Fechas de Celebración (Fecha Sacramento)
-        fecha_desde = self.request.query_params.get('fecha_desde', '').strip()
-        if fecha_desde:
-            qs = qs.filter(fecha_sacramento__gte=fecha_desde)
-
-        fecha_hasta = self.request.query_params.get('fecha_hasta', '').strip()
-        if fecha_hasta:
-            qs = qs.filter(fecha_sacramento__lte=fecha_hasta)
-
-        # Filtros opcionales adicionales
-        capilla_id = self.request.query_params.get('capilla_id', '').strip()
-        if capilla_id:
-            qs = qs.filter(libro__capilla_id=capilla_id)
-
-        estado = self.request.query_params.get('estado', '').strip().upper()
-        if estado and estado != 'TODOS':
-            qs = qs.filter(estado_partida=estado)
-
-        return qs
+        return filtrar_partidas(qs, self.request.query_params)
 
 
 class EstadisticasViewSet(viewsets.ViewSet):

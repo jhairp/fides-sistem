@@ -134,7 +134,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': 'apps.common.pagination.SacramentoPagination',
     'PAGE_SIZE': 50,
     'EXCEPTION_HANDLER': 'config.exceptions.custom_exception_handler',
 }
