@@ -30,20 +30,9 @@ from apps.sacramentos.models import (  # noqa: E402
 )
 
 
-MAIN_CAPILLA_ID = "c0115d06-8d59-4d1f-95f9-4540ff47caee"
+DEFAULT_CAPILLA = 'SANTUARIO "JESÚS DEL GRAN PODER"'
 NULLISH = {
     "",
-    "-",
-    "--",
-    "---",
-    "----",
-    "-----",
-    "------",
-    "-------",
-    "--------",
-    "---------",
-    "----------",
-    "-----------",
     "NINGUNO",
     "NINUGNO",
     "NINGUNA",
@@ -54,6 +43,58 @@ NULLISH = {
     "NO",
     "NULL",
 }
+
+# Unificación de parroquias externas de Access (tabParroquias.parRegistro).
+# Valor de 6 dígitos = otro parRegistro que se conserva; otro texto = nombre de
+# una capilla real del seed. ponytail: lista revisada a mano con Jhair; agregar aquí nuevos casos.
+CAPILLAS_UNIFICADAS = {
+    "000026": DEFAULT_CAPILLA,  # SANTUARIO " JESUS DEL GRAN PODER "
+    "000136": DEFAULT_CAPILLA,  # JESUS DEL GRAN PODER
+    "000146": DEFAULT_CAPILLA,  # GRAN PODER
+    "000013": "SANTÍSIMA TRINIDAD",
+    "000099": "000100",  # SATIAGO DE GUAQUI -> SANTIAGO DE GUAQUI
+    "000284": "000100",  # APOSTOL SANTIAGO DE GUAQUI
+    "000012": "000123",  # BAS. CATE. METR. -> CATEDRAL METROPOLITANA NTRA. SRA. DE LA PAZ
+    "000071": "000041",  # "VIRGEN DE LA CANDELARIA" COLLPANI
+    "000124": "000102",  # TIHUANACU -> TIWANACU
+    "000141": "000102",  # SAN PEDRO TIAHUANACU
+    "000077": "000277",  # COPACABANA -> BASILICA DE COPACABANA
+    "000132": "000277",  # SANTUARIO DE COPACABANA
+    "000193": "SANTA RITA",
+    "000051": "SEÑOR DE EXALTACIÓN",  # SEÑOR DE LA EXALTACIÓN - GARITA DE LIMA
+    # Pueblo -> su parroquia patronal.
+    "000134": "000100",  # GUAQUI -> SANTIAGO DE GUAQUI
+    "000069": "000042",  # ACHACACHI -> SAN PEDRO DE ACHACACHI
+    "000096": "000097",  # AYGACHI -> NUESTRA SEÑORA DE CONCEPCIÓN - AYGACHI
+    "000080": "000075",  # ACHOCALLA -> APOSTOL SANTIAGO - ACHOCALLA
+    "000208": "000075",  # SANTIAGO DE ACHOCALLA
+    "000283": "000092",  # MUNAYPATA -> APOSTOL SANTIAGO - MUNAYPATA
+    "000059": "000004",  # LA MERCED -> NUESTRA SEÑORA DE LA MERCED
+    "000108": "000061",  # PUCARANI -> SAN JOSE DE PUCARANI
+    "000043": "000133",  # LAMBATE -> APOSTOL SANTIAGO DE LAMBATE
+    "000178": "000068",  # ESCOMA -> SAN JOSE DE ESCOMA
+    "000090": "000081",  # SAPAHAQUI -> SAN JOSE DE SAPAHAQUI
+    "000062": "000211",  # CORIPATA -> SANTIAGO DE CORIPATA
+    "000086": "000200",  # ANCORAIMES -> SANTIAGO DE ANCORAIMES
+    "000250": "000278",  # ACHIRI -> SANTIAGO DE ACHIRI
+    "000183": "000095",  # ITALAQUE -> SAN MIGUEL DE ITALAQUE
+    "000104": "000205",  # MOCOMOCO -> SAN PEDRO DE MOCOMOCO
+    "000161": "000214",  # TIQUINA -> SAN PEDRO DE TIQUINA
+    "000074": "000182",  # SICA SICA -> SAN PEDRO DE SICA SICA
+    "000073": "000194",  # LURIBAY -> SAN PEDRO DE LURIBAY
+    "000210": "000271",  # ARACA -> SAN MARCOS DE ARACA
+    "000038": "000158",  # UMALA -> SAN FRANCISCO DE UMALA
+    "000157": "000158",  # UMALA - COROCORO
+    "000066": "000306",  # TOPOHOCO - COROCORO -> SAN ANDRES DE TOPOHOCO
+    "000254": "000273",  # COMBAYA -> SAN FRANCISCO DE COMBAYA
+    "000119": "000101",  # TARACO -> SANTA ROSA DE TARACO
+    "000036": "000301",  # MECAPACA -> EL SALVADOR - MECAPACA
+    "000115": "000219",  # PALCA -> NUESTRA SEÑORA DE LA ASUNCION - PALCA
+    "000177": "000231",  # IRUPANA -> SANTIAGO APOSTOL DE IRUPANA
+    "000112": "000163",  # SORATA -> SANTA MARIA MAGDALENA DE SORATA
+}
+# Entradas de tabParroquias que no son parroquias (NINGUNA, SIN PARROQUIA, SIN DATOS).
+CAPILLAS_DESCARTADAS = {"000029", "000028", "000131"}
 SPANISH_MONTHS = {
     "ENERO": 1,
     "FEBRERO": 2,
@@ -79,8 +120,10 @@ class DryRunRollback(Exception):
 def clean(value, upper=True, max_length=None):
     if value is None:
         return None
-    text = str(value).replace("\x00", " ").strip()
-    text = re.sub(r"\s+", " ", text)
+    text = str(value).replace("\x00", " ")
+    # Rellenos de Access ("TOMAS ILALUQUE --------", "--- - ---").
+    text = re.sub(r"-{2,}", " ", text)
+    text = re.sub(r"\s+", " ", text).strip(" -|")
     if upper:
         text = text.upper()
     if text.strip().upper() in NULLISH:
@@ -167,6 +210,19 @@ def fetch_dicts(query, params=None):
         cursor.execute(query, params or [])
         columns = [col[0] for col in cursor.description]
         return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
+def canonical_chapel_names():
+    """Nombre normalizado de cada parroquia de Access -> nombre unificado a mostrar."""
+    rows = fetch_dicts("select parregistro, parnombre from staging_access.stg_tabparroquias")
+    by_ref = {clean(r["parregistro"]): clean(r["parnombre"], max_length=150) for r in rows}
+    names = {}
+    for ref, nombre in by_ref.items():
+        if not nombre or ref in CAPILLAS_DESCARTADAS:
+            continue
+        target = CAPILLAS_UNIFICADAS.get(ref, ref)
+        names[normalize_key(nombre)] = by_ref.get(target, target)
+    return names
 
 
 def get_migration_user():
@@ -264,7 +320,8 @@ def migrate_external_chapels(stats):
     )
     for row in rows:
         legacy_ref = clean(row["parregistro"], max_length=80)
-        if not legacy_ref:
+        if not legacy_ref or legacy_ref in CAPILLAS_DESCARTADAS or legacy_ref in CAPILLAS_UNIFICADAS:
+            stats["capillas_externas_unificadas"] += 1
             continue
         chapel = CapillaModel.objects.filter(
             legacy_source="access_tabparroquias",
@@ -358,7 +415,44 @@ def migrate_priests(stats):
     return priest_cache
 
 
-def migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user):
+def marginal_note_type(text):
+    if text.startswith("RECTIFIC") or "MATRIMONIO" not in text:
+        return "RECTIFICACION"
+    return "MATRIMONIO"
+
+
+def marginal_note_text(row, chapel_names):
+    """Nota marginal de Access + cónyuge y parroquia del matrimonio (sección "nota matrimonio")."""
+    # Access antepone "NINGUNO" a algunas notas reales ("NINGUNO RECTIFICACION DE ...").
+    marginal = clean(re.sub(r"^\s*NINGUN[OA]\b[\s.,-]*", "", row["baunotasmarginales"] or "", flags=re.I))
+    if not marginal:
+        return None, None
+    parroquia = clean(row["bauparroquiam"], max_length=150)
+    parroquia = chapel_names.get(normalize_key(parroquia), parroquia)
+    conyuge = clean(row["baupersonam"])
+    return build_observaciones(
+        marginal,
+        f"CÓNYUGE: {conyuge}" if conyuge else None,
+        f"PARROQUIA: {parroquia}" if parroquia else None,
+    ), parroquia
+
+
+def set_civil_registry(person, row):
+    """Registro civil del bautizado: va a la persona, sin pisar lo que ya tenga."""
+    values = {
+        "reg_civil_oficialia": clean(row["bauregistrocivil"], max_length=50),
+        "reg_civil_libro": clean(row["baulibrocivil"], max_length=50),
+        "reg_civil_partida": clean(row["baupartidacivil"], max_length=50),
+    }
+    changed = [field for field, value in values.items() if value and not getattr(person, field)]
+    for field in changed:
+        setattr(person, field, values[field])
+    if changed:
+        person.save(update_fields=changed)
+    return bool(changed)
+
+
+def migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user, chapel_names):
     source_people = {
         row["perregistro"]: row
         for row in fetch_dicts(
@@ -427,11 +521,7 @@ def migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user):
             fecha_sacramento=sacrament_date,
             sacerdote_celebrante=celebrante,
             sacerdote_certificador=certificador,
-            observaciones=build_observaciones(
-                f"LEGACY BAUTISMO {legacy_ref}",
-                row["baunotasinternas"],
-                f"REG. CIVIL: {clean(row['bauregistrocivil']) or ''} LIBRO: {clean(row['baulibrocivil']) or ''} PARTIDA: {clean(row['baupartidacivil']) or ''}",
-            ),
+            nota_interna=build_observaciones(row["baunotasinternas"]),
             registrado_por=migration_user,
             legacy_source="access_tabbautismo",
             legacy_ref=legacy_ref,
@@ -446,32 +536,29 @@ def migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user):
             hijo_legitimo=True,
         )
 
-        marginal = clean(row["baunotasmarginales"])
-        if marginal:
-            spouse, _ = create_free_text_person(
-                row["baupersonam"],
-                "access_bautismo_conyuge_marginal",
-                f"{legacy_ref}:CONYUGE",
-                "HISTORICO",
-            )
-            spouse_text = f"CONYUGE: {spouse}" if spouse else None
+        set_civil_registry(bautizado, row)
+        descripcion, parroquia = marginal_note_text(row, chapel_names)
+        if descripcion:
             NotaMarginalModel.objects.create(
                 partida_bautismo=bautismo,
-                tipo_anotacion="MATRIMONIO",
+                tipo_anotacion=marginal_note_type(descripcion),
                 partida_origen=None,
-                descripcion=build_observaciones(
-                    marginal,
-                    spouse_text,
-                    f"PARROQUIA/CAPILLA MATRIMONIO: {clean(row['bauparroquiam']) or ''}",
-                )
-                or marginal,
+                descripcion=descripcion,
                 fecha_decreto=sacrament_date,
                 autorizado_por=certificador or celebrante or bautizado,
-                parroquia_externa_nombre=clean(row["bauparroquiam"], max_length=150),
+                parroquia_externa_nombre=parroquia,
             )
             stats["notas_marginales_created"] += 1
 
         stats["bautismos_created"] += 1
+
+
+def marriage_internal_note(row):
+    civil = clean(row["matlugarfechamatcivil"])
+    return build_observaciones(
+        row["matnotasinternas"],
+        f"LUGAR Y FECHA MATRIMONIO CIVIL: {civil}" if civil else None,
+    )
 
 
 def migrate_marriages(stats, capilla, people_map, priest_cache, migration_user):
@@ -513,12 +600,8 @@ def migrate_marriages(stats, capilla, people_map, priest_cache, migration_user):
             fecha_sacramento=sacrament_date,
             sacerdote_celebrante=celebrante,
             sacerdote_certificador=certificador,
-            observaciones=build_observaciones(
-                f"LEGACY MATRIMONIO {legacy_ref}",
-                row["matnotasinternas"],
-                row["matnotasmarginales"],
-                f"MATRIMONIO CIVIL ORIGINAL: {clean(row['matlugarfechamatcivil']) or ''}",
-            ),
+            observaciones=build_observaciones(row["matnotasmarginales"]),
+            nota_interna=marriage_internal_note(row),
             registrado_por=migration_user,
             legacy_source="access_tabmatrimonio",
             legacy_ref=legacy_ref,
@@ -544,6 +627,7 @@ def empty_stats():
         "parroquias_externas_created",
         "capillas_externas_created",
         "capillas_externas_skipped",
+        "capillas_externas_unificadas",
         "personas_created",
         "personas_skipped",
         "sacerdotes_created",
@@ -559,16 +643,21 @@ def empty_stats():
     return {key: 0 for key in keys}
 
 
-def run(execute):
+def get_target_chapel(nombre):
+    """Capilla real (del seed) que recibe los libros de Access; nunca la sede por defecto."""
+    return CapillaModel.objects.get(nombre=nombre, legacy_source__isnull=True)
+
+
+def run(execute, capilla_nombre=DEFAULT_CAPILLA):
     stats = empty_stats()
-    capilla = CapillaModel.objects.get(es_sede_principal=True)
+    capilla = get_target_chapel(capilla_nombre)
     migration_user = get_migration_user()
 
     with transaction.atomic():
         migrate_external_chapels(stats)
         people_map = migrate_base_people(stats)
         priest_cache = migrate_priests(stats)
-        migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user)
+        migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user, canonical_chapel_names())
         migrate_marriages(stats, capilla, people_map, priest_cache, migration_user)
 
         if not execute:
@@ -577,9 +666,9 @@ def run(execute):
     return stats
 
 
-def dry_run_report():
+def dry_run_report(capilla_nombre=DEFAULT_CAPILLA):
     stats = empty_stats()
-    capilla = CapillaModel.objects.get(es_sede_principal=True)
+    capilla = get_target_chapel(capilla_nombre)
     get_migration_user()
 
     stats["capilla_destino"] = str(capilla)
@@ -628,12 +717,13 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="Run all transformations and roll back.")
     mode.add_argument("--execute", action="store_true", help="Persist the migration.")
+    parser.add_argument("--capilla", default=DEFAULT_CAPILLA, help="Nombre exacto de la capilla destino de los libros.")
     args = parser.parse_args()
 
     if args.dry_run:
-        stats = dry_run_report()
+        stats = dry_run_report(args.capilla)
     else:
-        stats = run(execute=True)
+        stats = run(execute=True, capilla_nombre=args.capilla)
 
     print("Migration summary")
     for key, value in stats.items():

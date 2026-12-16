@@ -32,6 +32,7 @@ export const VerActaModal: React.FC<{ bautismo: PartidaBautismo; onClose: () => 
     ['Hijo legítimo', bautismo.hijo_legitimo ? 'SÍ' : 'NO'],
     ['Notas marginales', p?.observaciones || (notas.length ? '' : 'NINGUNO.')],
     ...notas.map((n): FilaActa => [`Nota ${n.tipo_anotacion.replace('_', ' ')} (${fechaDMY(n.fecha_decreto)})`, n.descripcion]),
+    ['Nota interna', p?.nota_interna],
   ];
   return <ActaModal titulo="ACTA DE BAUTISMO" filas={filas} onClose={onClose} />;
 };

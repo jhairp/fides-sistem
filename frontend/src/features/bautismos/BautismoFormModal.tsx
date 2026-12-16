@@ -41,6 +41,7 @@ export const BautismoFormModal: React.FC<Props> = ({
     sacerdote_celebrante: p?.sacerdote_celebrante ? { id: p.sacerdote_celebrante } : null,
     sacerdote_certificador: p?.sacerdote_certificador ? { id: p.sacerdote_certificador } : null,
     observaciones: p?.observaciones || '',
+    nota_interna: p?.nota_interna || '',
     hijo_legitimo: bautismo?.hijo_legitimo ?? true,
     bautizado: {
       ...nombre(b),
@@ -163,6 +164,11 @@ export const BautismoFormModal: React.FC<Props> = ({
               <input type="checkbox" checked={datos.hijo_legitimo} onChange={(e) => set('hijo_legitimo', e.target.checked)} />
               HIJO LEGÍTIMO
             </label>
+          </div>
+
+          <div>
+            <label className={labelCls}>NOTA INTERNA (NO SALE EN EL CERTIFICADO)</label>
+            <textarea rows={2} value={datos.nota_interna || ''} onChange={(e) => set('nota_interna', e.target.value.toUpperCase())} className={inputCls} />
           </div>
 
           <div className="pt-3 flex justify-end space-x-2">

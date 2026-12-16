@@ -20,13 +20,15 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
     es_sede_principal: !!capilla?.es_sede_principal,
     ciudad: capilla?.ciudad || 'LA PAZ',
     municipio: capilla?.municipio || 'NUESTRA SEÑORA DE LA PAZ',
+    provincia: capilla?.provincia || '',
+    pais: capilla?.pais || 'BOLIVIA',
     direccion: capilla?.direccion || '',
     telefono: capilla?.telefono || '',
     capacidad_personas: capilla?.capacidad_personas ?? 200,
     coordenadas_gps: capilla?.coordenadas_gps || capilla?.coordenadas || '',
   });
   const set = (k: keyof typeof d, v: string | number | boolean) => setD((x) => ({ ...x, [k]: v }));
-  const texto = (k: 'nombre' | 'ciudad' | 'municipio' | 'direccion', label: string, required = false) => (
+  const texto = (k: 'nombre' | 'ciudad' | 'municipio' | 'provincia' | 'pais' | 'direccion', label: string, required = false) => (
     <div>
       <label className={labelCls}>{label}{required && ' *'}</label>
       <input required={required} value={d[k]} onChange={(e) => set(k, e.target.value.toUpperCase())} className={inputCls} />
@@ -39,6 +41,8 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
       ...d,
       nombre: d.nombre.trim(),
       direccion: d.direccion.trim() || null,
+      provincia: d.provincia.trim() || null,
+      pais: d.pais.trim() || 'BOLIVIA',
       telefono: d.telefono.trim() || null,
       coordenadas_gps: d.coordenadas_gps.trim() || null,
       capacidad_personas: Number(d.capacidad_personas) || 0,
@@ -70,6 +74,8 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
         <div className="grid grid-cols-2 gap-3">
           {texto('ciudad', 'CIUDAD')}
           {texto('municipio', 'MUNICIPIO')}
+          {texto('provincia', 'PROVINCIA / DEPARTAMENTO')}
+          {texto('pais', 'PAÍS')}
         </div>
         {texto('direccion', 'DIRECCIÓN')}
         <div className="grid grid-cols-3 gap-3">

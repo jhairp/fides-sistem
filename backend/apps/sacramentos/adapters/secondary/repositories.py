@@ -82,6 +82,7 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
             'sacerdote_celebrante': _id(p.sacerdote_celebrante_id),
             'sacerdote_certificador': _id(p.sacerdote_certificador_id),
             'observaciones': p.observaciones,
+            'nota_interna': p.nota_interna,
             'estado_partida': p.estado_partida,
         }
         for campo in conf.campos:
@@ -99,6 +100,7 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
             'sacerdote_celebrante_id': datos.get('sacerdote_celebrante'),
             'sacerdote_certificador_id': datos.get('sacerdote_certificador'),
             'observaciones': datos.get('observaciones'),
+            'nota_interna': datos.get('nota_interna'),
         }
 
     def _campos_detalle(self, conf, datos):

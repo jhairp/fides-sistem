@@ -1,4 +1,6 @@
 import os
+import re
+import unicodedata
 from datetime import date
 from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
@@ -9,6 +11,39 @@ from apps.sacramentos.models import (
     CapillaModel,
     PersonaModel
 )
+
+PARROQUIA_NOMBRE = 'PARROQUIA SANTÍSIMA TRINIDAD'
+
+# Datos entregados por la parroquia (2026-12-16).
+CAPILLAS = [
+    {'nombre': 'SANTÍSIMA TRINIDAD', 'telefono': '74185852', 'pais': 'BOLIVIA',
+     'municipio': 'PEDRO DOMINGO MURILLO PROVINCE', 'ciudad': 'LA PAZ', 'provincia': 'LA PAZ DEPARTMENT',
+     'direccion': 'GV25+HJ5, LA PAZ, BOLIVIA', 'coordenadas_gps': '-16.4986163,-68.1408758',
+     'es_sede_principal': True},
+    {'nombre': 'SANTUARIO "JESÚS DEL GRAN PODER"', 'telefono': '72062964', 'pais': 'BOLIVIA',
+     'municipio': 'MURILLO', 'ciudad': 'LA PAZ', 'provincia': 'MURILLO',
+     'direccion': 'GALLARDO, VICENTE OCHOA, ELOY SALMON', 'coordenadas_gps': '-16.4997032,-68.14259419999999',
+     'es_sede_principal': False},
+    {'nombre': 'SANTA RITA', 'telefono': '67107486', 'pais': 'BOLIVIA',
+     'municipio': 'MURILLO', 'ciudad': 'LA PAZ', 'provincia': 'MURILLO',
+     'direccion': 'AV. EDUARDO AVAROA, LA PAZ, BOLIVIA', 'coordenadas_gps': '-16.4998146,-68.1501187',
+     'es_sede_principal': False},
+    {'nombre': 'SEÑOR DE EXALTACIÓN', 'telefono': '74856914', 'pais': 'BOLIVIA',
+     'municipio': 'MURILLO', 'ciudad': 'LA PAZ', 'provincia': 'DEPARTAMENTO DE LA PAZ',
+     'direccion': '0000 0000, LA PAZ, BOLIVIA', 'coordenadas_gps': '-16.4961481,-68.1454899',
+     'es_sede_principal': False},
+    {'nombre': 'CAPILLA DE SANTA MÓNICA', 'telefono': None, 'pais': 'BOLIVIA',
+     'municipio': 'MURILLO', 'ciudad': 'LA PAZ', 'provincia': 'DEPARTAMENTO DE LA PAZ',
+     'direccion': 'FRVX+62Q, LA PAZ, BOLIVIA', 'coordenadas_gps': '-16.5069112,-68.1524014',
+     'es_sede_principal': False},
+]
+
+
+def _clave(nombre):
+    """Nombre comparable: sin tildes, comillas ni espacios extra."""
+    texto = unicodedata.normalize('NFKD', nombre.upper())
+    return re.sub(r'[^A-Z0-9]+', ' ', ''.join(c for c in texto if not unicodedata.combining(c))).strip()
+
 
 class Command(BaseCommand):
     help = 'Poblar la base de datos con parroquias, capillas y usuarios para cada rol.'
@@ -27,63 +62,32 @@ class Command(BaseCommand):
         self.stdout.write(self.style.WARNING('Llamando a seed_roles...'))
         call_command('seed_roles')
 
-        # 1. Crear Parroquia
-        parroquia, _ = ParroquiaModel.objects.get_or_create(
-            nombre='PARROQUIA ESPIRITU SANTO',
-            defaults={
-                'diocesis': 'ARQUIDIOCESIS DE LA PAZ',
-                'telefono': '74185852',
-                'direccion': 'LA PAZ, BOLIVIA',
-                'estado': 'ACTIVA'
-            }
+        # 1. Parroquia sede (antes se llamaba PARROQUIA ESPIRITU SANTO: se renombra).
+        parroquia = (
+            ParroquiaModel.objects.filter(nombre__in=[PARROQUIA_NOMBRE, 'PARROQUIA ESPIRITU SANTO']).first()
+            or ParroquiaModel(nombre=PARROQUIA_NOMBRE)
         )
+        parroquia.nombre = PARROQUIA_NOMBRE
+        parroquia.diocesis = 'ARQUIDIOCESIS DE LA PAZ'
+        parroquia.telefono = '74185852'
+        parroquia.direccion = 'GV25+HJ5, LA PAZ, BOLIVIA'
+        parroquia.estado = 'ACTIVA'
+        parroquia.save()
 
-        # 2. Crear Capillas
-        capillas_data = [
-            {
-                'nombre': 'SANTISIMA TRINIDAD',
-                'telefono': '74856914',
-                'ciudad': 'LA PAZ',
-                'municipio': 'LA PAZ',
-                'direccion': 'AV. NUEVA YORK',
-                'capacidad_personas': 200,
-                'es_sede_principal': True,
-                'estado': 'ACTIVA'
-            },
-            {
-                'nombre': 'SANTUARIO JESUS DEL GRAN PODER',
-                'telefono': '74851234',
-                'ciudad': 'LA PAZ',
-                'municipio': 'LA PAZ',
-                'direccion': 'CALLE ANTONIO GALLARDO',
-                'capacidad_personas': 500,
-                'es_sede_principal': False,
-                'estado': 'ACTIVA'
-            },
-            {
-                'nombre': 'CAPILLA DE SANTA MONICA',
-                'telefono': '741',
-                'ciudad': 'LA PAZ',
-                'municipio': 'LA PAZ',
-                'direccion': 'LA PAZ, BOLIVIA',
-                'capacidad_personas': 200,
-                'es_sede_principal': False,
-                'estado': 'ACTIVA'
-            }
-        ]
-
+        # 2. Capillas de la parroquia. Se actualizan si ya existen (comparando el nombre sin tildes ni comillas).
+        existentes = {_clave(c.nombre): c for c in CapillaModel.objects.filter(legacy_source__isnull=True)}
         capillas_db = {}
-        for data in capillas_data:
-            capilla, _ = CapillaModel.objects.get_or_create(
-                parroquia=parroquia,
-                nombre=data['nombre'].upper(),
-                defaults=data
-            )
+        for data in CAPILLAS:
+            capilla = existentes.get(_clave(data['nombre'])) or CapillaModel()
+            for campo, valor in data.items():
+                setattr(capilla, campo, valor)
+            capilla.parroquia = parroquia
+            capilla.estado = 'ACTIVA'
+            capilla.save()
             capillas_db[capilla.nombre] = capilla
 
-        capilla_principal = capillas_db['SANTISIMA TRINIDAD']
-        capilla_gran_poder = capillas_db['SANTUARIO JESUS DEL GRAN PODER']
-        capilla_secundaria = capillas_db['CAPILLA DE SANTA MONICA']
+        capilla_principal = capillas_db['SANTÍSIMA TRINIDAD']
+        capilla_gran_poder = capillas_db['SANTUARIO "JESÚS DEL GRAN PODER"']
 
         # 3. Crear Usuarios por Rol (uno por rol + un secretario de capilla para probar jurisdicción).
         # Contraseña: SEED_PASSWORD_<USERNAME EN MAYÚSCULAS> si existe en .env; si no, SEED_DEFAULT_PASSWORD.

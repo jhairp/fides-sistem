@@ -48,6 +48,7 @@ const filasActa = (m: PartidaMatrimonio): [string, string | undefined | null][] 
     ['Sacerdote celebrante', p?.sacerdote_nombre],
     ['Sacerdote que certifica', p?.sacerdote_certificador_nombre],
     ['Notas marginales', p?.observaciones || 'NINGUNO.'],
+    ['Nota interna', p?.nota_interna],
   ];
 };
 

@@ -61,6 +61,7 @@ class _BasePartidaUseCase:
             'numero_partida': ubicacion.numero_partida,
             'fecha_sacramento': datos['fecha_sacramento'],
             'observaciones': datos.get('observaciones'),
+            'nota_interna': datos.get('nota_interna'),
             'sacerdote_celebrante': self._resolver_sacerdote(datos.get('sacerdote_celebrante')),
             'sacerdote_certificador': self._resolver_sacerdote(datos.get('sacerdote_certificador')),
         }

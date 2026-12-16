@@ -51,6 +51,7 @@ export const MatrimonioFormModal: React.FC<Props> = ({
     sacerdote_celebrante: p?.sacerdote_celebrante ? { id: p.sacerdote_celebrante } : null,
     sacerdote_certificador: p?.sacerdote_certificador ? { id: p.sacerdote_certificador } : null,
     observaciones: p?.observaciones || '',
+    nota_interna: p?.nota_interna || '',
     novio: contrayente(m?.novio_detalle),
     novia: contrayente(m?.novia_detalle),
     padrino: nombreVacio(m?.padrino_detalle),
@@ -159,6 +160,11 @@ export const MatrimonioFormModal: React.FC<Props> = ({
           <div>
             <label className={labelCls}>NOTAS MARGINALES</label>
             <textarea rows={2} value={datos.observaciones || ''} onChange={(e) => set('observaciones', e.target.value.toUpperCase())} className={inputCls} />
+          </div>
+
+          <div>
+            <label className={labelCls}>NOTA INTERNA (NO SALE EN EL CERTIFICADO)</label>
+            <textarea rows={2} value={datos.nota_interna || ''} onChange={(e) => set('nota_interna', e.target.value.toUpperCase())} className={inputCls} />
           </div>
 
           <div className="pt-3 flex justify-end space-x-2">

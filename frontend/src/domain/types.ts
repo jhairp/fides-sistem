@@ -29,6 +29,8 @@ export interface Capilla {
   es_sede_principal?: boolean;
   ciudad?: string;
   municipio?: string;
+  provincia?: string | null;
+  pais?: string;
   direccion?: string;
   coordenadas_gps?: string;
   coordenadas?: string;
@@ -70,6 +72,7 @@ export interface PartidaBase {
   sacerdote_certificador?: string | null;
   sacerdote_certificador_nombre?: string | null;
   observaciones?: string;
+  nota_interna?: string | null;
   imagen_escaneada_url?: string;
   estado_partida: 'ACTIVA' | 'RECTIFICADA' | 'ANULADA';
   registrado_por?: string;
@@ -127,6 +130,7 @@ export interface BautismoPayload {
   sacerdote_celebrante?: SacerdoteRef | null;
   sacerdote_certificador?: SacerdoteRef | null;
   observaciones?: string;
+  nota_interna?: string;
   hijo_legitimo: boolean;
   bautizado: BautizadoDatos;
   padre?: PersonaNombre | null;
@@ -172,6 +176,7 @@ export interface MatrimonioPayload {
   sacerdote_celebrante?: SacerdoteRef | null;
   sacerdote_certificador?: SacerdoteRef | null;
   observaciones?: string;
+  nota_interna?: string;
   novio: ContrayenteDatos;
   novia: ContrayenteDatos;
   padrino?: PersonaNombre | null;

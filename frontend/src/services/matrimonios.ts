@@ -16,6 +16,7 @@ const toUpperPayload = (d: MatrimonioPayload) => ({
   numero_folio: up(d.numero_folio),
   numero_partida: up(d.numero_partida),
   observaciones: up(d.observaciones),
+  nota_interna: up(d.nota_interna),
   sacerdote_celebrante: sacerdoteUpper(d.sacerdote_celebrante),
   sacerdote_certificador: sacerdoteUpper(d.sacerdote_certificador),
   novio: contrayenteUpper(d.novio),
