@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 
 export interface TableColumn<T> {
   header: string;
   render?: (item: T, index: number) => React.ReactNode;
   className?: string;
+  /** Botones de orden en la cabecera (solo con serverPagination). Varios = sub-columnas, p. ej. libro/folio/partida. */
+  sort?: { key: string; label?: string }[];
 }
 
 interface FeatureTableProps<T> {
@@ -21,6 +23,8 @@ interface FeatureTableProps<T> {
     totalItems: number;
     onPageChange: (page: number) => void;
     onPageSizeChange: (size: number) => void;
+    orden?: { clave: string; desc: boolean }[];
+    onOrdenar?: (clave: string) => void;
   };
 }
 
@@ -49,6 +53,28 @@ export function FeatureTable<T>({
   const startIndex = (activePage - 1) * pageSize;
   const endIndex = Math.min(startIndex + (sp ? data.length : pageSize), totalItems);
   const paginatedData = sp ? data : data.slice(startIndex, endIndex);
+
+  // Botón de orden: muestra la dirección y, si hay varias columnas ordenadas, su prioridad
+  const botonOrden = ({ key, label }: { key: string; label?: string }) => {
+    const idx = sp?.orden?.findIndex((o) => o.clave === key) ?? -1;
+    const activo = idx >= 0 ? sp!.orden![idx] : null;
+    const Icono = !activo ? ArrowUpDown : activo.desc ? ArrowDown : ArrowUp;
+    return (
+      <button
+        key={key}
+        type="button"
+        onClick={() => sp?.onOrdenar?.(key)}
+        title={`Ordenar${label ? ` por ${label}` : ''}: ${!activo ? 'ascendente' : !activo.desc ? 'descendente' : 'quitar orden'}`}
+        className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded-md transition-colors cursor-pointer ${
+          activo ? 'bg-blue-600 text-white' : 'text-blue-900/50 dark:text-slate-500 hover:bg-blue-100 dark:hover:bg-slate-700'
+        }`}
+      >
+        {label && <span className="text-[9px]">{label}</span>}
+        <Icono className="w-3 h-3" />
+        {activo && (sp?.orden?.length ?? 0) > 1 && <span className="text-[9px]">{idx + 1}</span>}
+      </button>
+    );
+  };
 
   return (
     <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm space-y-3">
@@ -89,7 +115,14 @@ export function FeatureTable<T>({
                           : ''
                       }`}
                     >
-                      {col.header}
+                      {col.sort && sp?.onOrdenar ? (
+                        <div className={`flex items-center gap-1 flex-wrap ${col.className?.includes('text-center') ? 'justify-center' : ''}`}>
+                          <span>{col.header}</span>
+                          {col.sort.map(botonOrden)}
+                        </div>
+                      ) : (
+                        col.header
+                      )}
                     </th>
                   ))}
                 </tr>

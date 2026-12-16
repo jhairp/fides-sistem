@@ -66,7 +66,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtros, pag.tabla.page, pag.tabla.pageSize]);
+  }, [filtros, pag.tabla.page, pag.tabla.pageSize, pag.ordenParam]);
 
   const buscar = (f: FiltrosSacramento) => {
     setLoading(true);
@@ -132,10 +132,12 @@ export const BusquedaSacramentosFeature: React.FC = () => {
   const columns: TableColumn<SacramentoSearchResult>[] = [
     {
       header: 'Sacramento',
+      sort: [{ key: 'tipo' }],
       render: (s) => getSacramentoBadge(s.tipo_sacramento),
     },
     {
       header: 'Titular(es) / Feligrés',
+      sort: [{ key: 'titular' }],
       render: (s) => (
         <div className="space-y-0.5">
           <p className="font-bold text-slate-900 dark:text-slate-100 uppercase text-xs flex items-center gap-1.5">
@@ -158,6 +160,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     },
     {
       header: 'Fecha Nacimiento',
+      sort: [{ key: 'fecha_nacimiento' }],
       render: (s) => (
         <div className="space-y-0.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 font-mono">
@@ -174,6 +177,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     },
     {
       header: 'Ubicación Canónica (Libro / Página / Partida)',
+      sort: [{ key: 'libro', label: 'LIBRO' }, { key: 'folio', label: 'PÁGINA' }, { key: 'partida', label: 'PARTIDA' }],
       render: (s) => (
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700/60 text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -192,6 +196,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     },
     {
       header: 'Fecha Celebración',
+      sort: [{ key: 'fecha' }],
       render: (s) => (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 font-mono">
           <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -201,6 +206,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     },
     {
       header: 'Sacerdote Celebrante',
+      sort: [{ key: 'sacerdote' }],
       render: (s) => (
         <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase">
           {s.sacerdote_nombre || 'PBRO. DE TURNO'}

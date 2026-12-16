@@ -118,6 +118,20 @@ class BautismoEscrituraTests(APITestCase):
         r = self.client.get(URL, {'folio': '2'})
         self.assertEqual([d['partida_detalle']['numero_folio'] for d in r.data['results']], ['2'])
 
+    def test_orden_por_varias_columnas_con_folio_numerico(self):
+        for folio, partida in (('2', '1'), ('10', '1'), ('2', '3')):
+            self.crear(folio=folio, partida=partida)
+        ubic = lambda r: [(d['partida_detalle']['numero_folio'], d['partida_detalle']['numero_partida'])
+                          for d in r.data['results']]
+        r = self.client.get(URL, {'orden': '-folio,partida'})
+        self.assertEqual(ubic(r), [('10', '1'), ('2', '1'), ('2', '3')])  # 10 > 2 (numérico, no texto)
+        r = self.client.get(URL, {'orden': 'folio,-partida'})
+        self.assertEqual(ubic(r), [('2', '3'), ('2', '1'), ('10', '1')])
+        # Búsqueda: orden combinado con un filtro que usa distinct()
+        r = self.client.get('/api/sacramentos/busqueda-sacramentos/',
+                            {'apellido_paterno': 'BAUTIZADO', 'orden': 'titular,-folio,partida'})
+        self.assertEqual([d['numero_folio'] for d in r.data['results']], ['10', '2', '2'])
+
     def test_anular_deja_anulada_con_auditoria_y_bloquea_edicion(self):
         partida_id = self.crear().data['partida']
         url = f'{URL}{partida_id}/anular/'

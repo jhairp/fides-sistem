@@ -68,7 +68,7 @@ export const BautismosFeature: React.FC = () => {
       .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PARTIDAS'), 3000))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtros, recarga, pag.tabla.page, pag.tabla.pageSize]);
+  }, [filtros, recarga, pag.tabla.page, pag.tabla.pageSize, pag.ordenParam]);
 
   const recargar = () => {
     setLoading(true);
@@ -153,6 +153,7 @@ export const BautismosFeature: React.FC = () => {
   const columns: TableColumn<PartidaBautismo>[] = [
     {
       header: 'Bautizado',
+      sort: [{ key: 'titular' }],
       render: (b) => {
         const anulada = b.partida_detalle?.estado_partida === 'ANULADA';
         return (
@@ -171,6 +172,7 @@ export const BautismosFeature: React.FC = () => {
     },
     {
       header: 'Fecha Nacimiento',
+      sort: [{ key: 'fecha_nacimiento' }],
       render: (b) => (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 font-mono">
           <Cake className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
@@ -180,6 +182,7 @@ export const BautismosFeature: React.FC = () => {
     },
     {
       header: 'Ubicación Canónica (Libro / Página / Partida)',
+      sort: [{ key: 'libro', label: 'LIBRO' }, { key: 'folio', label: 'PÁGINA' }, { key: 'partida', label: 'PARTIDA' }],
       render: (b) => (
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700/60 text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -198,6 +201,7 @@ export const BautismosFeature: React.FC = () => {
     },
     {
       header: 'Fecha Celebración',
+      sort: [{ key: 'fecha' }],
       render: (b) => (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 font-mono">
           <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -207,6 +211,7 @@ export const BautismosFeature: React.FC = () => {
     },
     {
       header: 'Sacerdote Celebrante',
+      sort: [{ key: 'sacerdote' }],
       render: (b) => (
         <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase">
           {b.partida_detalle?.sacerdote_nombre || '—'}

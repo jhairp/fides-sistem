@@ -1,6 +1,7 @@
 import re
 
-from django.db.models import Count, Q
+from django.db.models import Count, F, Func, IntegerField, Q, Value
+from django.db.models.functions import Cast, Coalesce
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -263,6 +264,43 @@ class PartidaBaseViewSet(viewsets.ReadOnlyModelViewSet):
         return qs if ids is None else qs.filter(libro__capilla_id__in=ids)
 
 
+def _numero(campo):
+    """Parte numérica inicial de libros/folios/partidas alfanuméricos ("10-BIS" -> 10), para orden natural."""
+    return Cast(Func(F(campo), Value(r'^[0-9]+'), function='substring'), IntegerField())
+
+
+def _de_titular(titulares, campo):
+    rutas = [f'{t}__{campo}' for t in titulares]
+    return Coalesce(*rutas) if len(rutas) > 1 else F(rutas[0])
+
+
+def campos_orden(prefijo, titulares):
+    """Columnas ordenables de las tablas de partidas: clave de ?orden= -> expresiones de orden."""
+    return {
+        'tipo': [F(f'{prefijo}libro__tipo_sacramento')],
+        'titular': [_de_titular(titulares, c) for c in ('apellido_paterno', 'apellido_materno', 'nombres')],
+        'fecha_nacimiento': [_de_titular(titulares, 'fecha_nacimiento')],
+        'libro': [_numero(f'{prefijo}libro__numero_libro'), F(f'{prefijo}libro__numero_libro')],
+        'folio': [_numero(f'{prefijo}numero_folio'), F(f'{prefijo}numero_folio')],
+        'partida': [_numero(f'{prefijo}numero_partida'), F(f'{prefijo}numero_partida')],
+        'fecha': [F(f'{prefijo}fecha_sacramento')],
+        'sacerdote': [F(f'{prefijo}sacerdote_celebrante__apellido_paterno'), F(f'{prefijo}sacerdote_celebrante__nombres')],
+    }
+
+
+def ordenar(qs, orden, campos):
+    """
+    ?orden=libro,-folio,partida: varias columnas a la vez, en ese orden de prioridad ('-' = descendente).
+    Claves desconocidas se ignoran; sin claves válidas se conserva el orden por defecto.
+    """
+    expresiones = []
+    for clave in filter(None, (c.strip() for c in orden.split(','))):
+        desc = clave.startswith('-')
+        for expr in campos.get(clave.lstrip('-'), ()):
+            expresiones.append(expr.desc(nulls_last=True) if desc else expr.asc(nulls_last=True))
+    return qs.order_by(*expresiones, 'pk') if expresiones else qs
+
+
 def _error_http(exc):
     """Traduce excepciones de dominio a respuestas HTTP (backend-architecture.md §3)."""
     if isinstance(exc, SinJurisdiccionError):
@@ -288,6 +326,7 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
     escritura_serializer_class = None
     relacionados = ()
     campos_busqueda = ()
+    titulares = ()  # persona(s) que la columna 'titular' ordena
 
     def __init__(self, registrar_factory=get_registrar_partida_use_case,
                  editar_factory=get_editar_partida_use_case,
@@ -318,7 +357,7 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
         params = self.request.query_params
         if any(params.get(k, '').strip() for k in FILTROS_PARTIDA):
             qs = qs.filter(partida__in=filtrar_partidas(PartidaBaseModel.objects.all(), params).values('id'))
-        return qs
+        return ordenar(qs, params.get('orden', ''), campos_orden('partida__', self.titulares))
 
     def _contexto(self, request):
         return {
@@ -417,6 +456,7 @@ class PartidaBautismoViewSet(_PartidaSacramentoViewSet):
     serializer_class = PartidaBautismoSerializer
     escritura_serializer_class = BautismoEscrituraSerializer
     relacionados = ('bautizado', 'padre', 'madre', 'padrino', 'madrina')
+    titulares = ('bautizado',)
     campos_busqueda = ('bautizado__nombres', 'bautizado__apellido_paterno', 'bautizado__apellido_materno',
                        'bautizado__ci', 'padre__nombres', 'madre__nombres')
 
@@ -442,6 +482,7 @@ class PartidaMatrimonioViewSet(_PartidaSacramentoViewSet):
     serializer_class = PartidaMatrimonioSerializer
     escritura_serializer_class = MatrimonioEscrituraSerializer
     relacionados = ('novio', 'novia', 'padrino', 'madrina', 'testigo_1', 'testigo_2')
+    titulares = ('novio',)
     campos_busqueda = ('novio__nombres', 'novio__apellido_paterno', 'novio__apellido_materno', 'novio__ci',
                        'novia__nombres', 'novia__apellido_paterno', 'novia__apellido_materno', 'novia__ci')
 
@@ -771,7 +812,9 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
         ids = capillas_en_jurisdiccion(self.request.user)
         if ids is not None:
             qs = qs.filter(libro__capilla_id__in=ids)
-        return filtrar_partidas(qs, self.request.query_params)
+        qs = filtrar_partidas(qs, self.request.query_params)
+        return ordenar(qs, self.request.query_params.get('orden', ''),
+                       campos_orden('', ('bautismo__bautizado', 'matrimonio__novio')))
 
 
 class EstadisticasViewSet(viewsets.ViewSet):
