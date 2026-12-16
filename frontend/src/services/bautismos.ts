@@ -29,6 +29,9 @@ const toUpperPayload = (d: BautismoPayload) => ({
 });
 
 export const bautismosService = {
+  /** Una página del listado (paginación y filtros de Búsqueda de Sacramentos en el backend). */
+  listarBautismos: async (params: Record<string, string | number>): Promise<{ count: number; results: PartidaBautismo[] }> =>
+    (await apiClient.get('/sacramentos/bautismos/', { params })).data,
   /** Últimas partidas (primera página del backend, ya filtrada por la capilla del usuario). */
   getBautismos: async (q?: string): Promise<PartidaBautismo[]> => {
     const res = await apiClient.get('/sacramentos/bautismos/', { params: { page_size: 100, q: q || undefined } });

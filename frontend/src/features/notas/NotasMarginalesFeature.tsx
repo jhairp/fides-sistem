@@ -9,6 +9,7 @@ import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
+import { usePaginacionServidor } from '../../hooks/usePaginacionServidor';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
 import { NotaMarginalFormModal } from './NotaMarginalFormModal';
 import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
@@ -21,16 +22,19 @@ export const NotasMarginalesFeature: React.FC = () => {
   const [guardando, setGuardando] = useState(false);
   const [formAbierto, setFormAbierto] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const pag = usePaginacionServidor(20, () => setLoading(true));
+  const { page, pageSize } = pag.tabla;
+  const { setTotalItems } = pag;
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
   const cargar = useCallback(
-    (q?: string) =>
+    (q: string, pagina: number, tamano: number) =>
       notasMarginalesService
-        .getNotas({ q })
-        .then(setNotas)
+        .listarNotas({ q: q || undefined, page: pagina, page_size: tamano })
+        .then((r) => { setNotas(r.results); setTotalItems(r.count); })
         .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS NOTAS'), 3000))
         .finally(() => setLoading(false)),
-    [triggerAlert]
+    [triggerAlert, setTotalItems]
   );
 
   useEffect(() => {
@@ -38,9 +42,9 @@ export const NotasMarginalesFeature: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => cargar(searchTerm.trim()), 350);
+    const t = setTimeout(() => cargar(searchTerm.trim(), page, pageSize), 350);
     return () => clearTimeout(t);
-  }, [searchTerm, cargar]);
+  }, [searchTerm, page, pageSize, cargar]);
 
   const guardar = async (datos: NotaMarginalPayload) => {
     setGuardando(true);
@@ -49,7 +53,7 @@ export const NotasMarginalesFeature: React.FC = () => {
       triggerAlert('creado', 'NOTA MARGINAL EMITIDA');
       setFormAbierto(false);
       setLoading(true);
-      cargar(searchTerm.trim());
+      cargar(searchTerm.trim(), page, pageSize);
       partidasService.getSacerdotes().then(setSacerdotes).catch(() => undefined);
     } catch (err) {
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL EMITIR LA NOTA'), 3500);
@@ -99,7 +103,7 @@ export const NotasMarginalesFeature: React.FC = () => {
         }
       />
 
-      <FeatureSearchFilters searchTerm={searchTerm} onSearchTermChange={setSearchTerm} placeholder="BUSCAR POR BAUTIZADO O DESCRIPCIÓN..." />
+      <FeatureSearchFilters searchTerm={searchTerm} onSearchTermChange={(v) => { setSearchTerm(v); pag.irAPrimera(); }} placeholder="BUSCAR POR BAUTIZADO O DESCRIPCIÓN..." />
 
       <FeatureTable
         title="Notas emitidas"
@@ -107,7 +111,7 @@ export const NotasMarginalesFeature: React.FC = () => {
         data={notas}
         loading={loading}
         emptyMessage="No hay notas marginales en su capilla."
-        defaultPageSize={20}
+        serverPagination={pag.tabla}
       />
 
       {formAbierto && (

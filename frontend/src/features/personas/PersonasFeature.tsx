@@ -10,6 +10,7 @@ import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
+import { usePaginacionServidor } from '../../hooks/usePaginacionServidor';
 import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
 import { PersonaFormModal } from './PersonaFormModal';
 import { fechaDMY, nombreDe } from '../partidas/utils';
@@ -34,26 +35,29 @@ export const PersonasFeature: React.FC = () => {
   const [editando, setEditando] = useState<Persona | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
+  const pag = usePaginacionServidor(20, () => setLoading(true));
+  const { page, pageSize } = pag.tabla;
+  const { setTotalItems } = pag;
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
   const cargar = useCallback(
-    (search: string, estado: string) =>
+    (search: string, estado: string, pagina: number, tamano: number) =>
       personasService
-        .getPersonas({ search, estado })
-        .then((r) => { setPersonas(r.results); setTotal(r.count); })
+        .getPersonas({ search, estado, page: pagina, page_size: tamano })
+        .then((r) => { setPersonas(r.results); setTotal(r.count); setTotalItems(r.count); })
         .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PERSONAS'), 3000))
         .finally(() => setLoading(false)),
-    [triggerAlert]
+    [triggerAlert, setTotalItems]
   );
 
   useEffect(() => {
-    const t = setTimeout(() => cargar(searchTerm.trim(), filtroEstado), 350);
+    const t = setTimeout(() => cargar(searchTerm.trim(), filtroEstado, page, pageSize), 350);
     return () => clearTimeout(t);
-  }, [searchTerm, filtroEstado, cargar]);
+  }, [searchTerm, filtroEstado, page, pageSize, cargar]);
 
   const recargar = () => {
     setLoading(true);
-    cargar(searchTerm.trim(), filtroEstado);
+    cargar(searchTerm.trim(), filtroEstado, page, pageSize);
   };
 
   const guardar = async (p: Persona) => {
@@ -139,7 +143,7 @@ export const PersonasFeature: React.FC = () => {
 
       <FeatureHeader
         title="PERSONAS"
-        description={`Fichas de feligreses y personas de las partidas (${total.toLocaleString('es-BO')} encontradas). Se muestran las primeras 100; afine la búsqueda.`}
+        description={`Fichas de feligreses y personas de las partidas (${total.toLocaleString('es-BO')} encontradas).`}
         icon={Users}
         action={
           <button
@@ -154,11 +158,11 @@ export const PersonasFeature: React.FC = () => {
 
       <FeatureSearchFilters
         searchTerm={searchTerm}
-        onSearchTermChange={setSearchTerm}
+        onSearchTermChange={(v) => { setSearchTerm(v); pag.irAPrimera(); }}
         placeholder="BUSCAR POR NOMBRE O CI..."
         selectFilters={[{
           value: filtroEstado,
-          onChange: setFiltroEstado,
+          onChange: (v) => { setFiltroEstado(v); pag.irAPrimera(); },
           placeholder: 'TODOS LOS ESTADOS',
           options: [
             { label: 'ACTIVOS', value: 'ACTIVO' },
@@ -168,7 +172,7 @@ export const PersonasFeature: React.FC = () => {
         }]}
       />
 
-      <FeatureTable title="Personas" columns={columns} data={personas} loading={loading} emptyMessage="No se encontraron personas." defaultPageSize={20} />
+      <FeatureTable title="Personas" columns={columns} data={personas} loading={loading} emptyMessage="No se encontraron personas." serverPagination={pag.tabla} />
 
       {formAbierto && (
         <PersonaFormModal persona={editando} guardando={guardando} onClose={() => { setFormAbierto(false); setEditando(null); }} onSubmit={guardar} />

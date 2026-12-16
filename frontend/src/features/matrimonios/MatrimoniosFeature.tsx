@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Eye, Heart, MapPin, Plus, Printer, User } from 'lucide-react';
 import type { LibroSacramental, MatrimonioPayload, PartidaMatrimonio, Persona } from '../../domain/types';
 import { matrimoniosService } from '../../services/matrimonios';
@@ -10,7 +10,9 @@ import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
-import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
+import { SacramentoFiltros } from '../../components/common/SacramentoFiltros';
+import { filtrosVacios, paramsDeFiltros, type FiltrosSacramento } from '../../domain/filtrosSacramento';
+import { usePaginacionServidor } from '../../hooks/usePaginacionServidor';
 import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
 import { MatrimonioFormModal } from './MatrimonioFormModal';
 import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
@@ -67,18 +69,11 @@ export const MatrimoniosFeature: React.FC = () => {
   const [viendo, setViendo] = useState<PartidaMatrimonio | null>(null);
   const [imprimiendo, setImprimiendo] = useState<PartidaMatrimonio | null>(null);
   const [anulando, setAnulando] = useState<PartidaMatrimonio | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [filtros, setFiltros] = useState<FiltrosSacramento>(filtrosVacios);
+  const [recarga, setRecarga] = useState(0);
+  const pag = usePaginacionServidor(20, () => setLoading(true));
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
-  const cargar = useCallback(
-    (q?: string) =>
-      matrimoniosService
-        .getMatrimonios(q)
-        .then(setMatrimonios)
-        .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PARTIDAS'), 3000))
-        .finally(() => setLoading(false)),
-    [triggerAlert]
-  );
   const cargarSacerdotes = () => partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
 
   useEffect(() => {
@@ -86,14 +81,28 @@ export const MatrimoniosFeature: React.FC = () => {
     partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, []);
 
+  // Página actual con los filtros aplicados; el indicador de carga lo enciende quien cambia página o filtros
   useEffect(() => {
-    const t = setTimeout(() => cargar(searchTerm.trim()), 350);
-    return () => clearTimeout(t);
-  }, [searchTerm, cargar]);
+    matrimoniosService
+      .listarMatrimonios({ ...pag.params, ...paramsDeFiltros(filtros) })
+      .then((r) => {
+        setMatrimonios(r.results);
+        pag.setTotalItems(r.count);
+      })
+      .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PARTIDAS'), 3000))
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtros, recarga, pag.tabla.page, pag.tabla.pageSize]);
 
   const recargar = () => {
     setLoading(true);
-    cargar(searchTerm.trim());
+    setRecarga((n) => n + 1);
+  };
+
+  const buscar = (f: FiltrosSacramento) => {
+    setLoading(true);
+    setFiltros({ ...f });
+    pag.irAPrimera();
   };
 
   const cerrarForm = () => {
@@ -265,7 +274,7 @@ export const MatrimoniosFeature: React.FC = () => {
         }
       />
 
-      <FeatureSearchFilters searchTerm={searchTerm} onSearchTermChange={setSearchTerm} placeholder="BUSCAR POR NOMBRE O CI DE LOS CONTRAYENTES..." />
+      <SacramentoFiltros loading={loading} onBuscar={buscar} titularLabel="DATOS DE LOS CONTRAYENTES (NOVIO O NOVIA):" mostrarPadres={false} />
 
       <FeatureTable
         title="Libro de Matrimonios"
@@ -273,7 +282,7 @@ export const MatrimoniosFeature: React.FC = () => {
         data={matrimonios}
         loading={loading}
         emptyMessage="No se encontraron partidas de matrimonio en su capilla."
-        defaultPageSize={20}
+        serverPagination={pag.tabla}
       />
 
       {formAbierto && (

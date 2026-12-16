@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
 import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
@@ -9,7 +9,9 @@ import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
-import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
+import { SacramentoFiltros } from '../../components/common/SacramentoFiltros';
+import { filtrosVacios, paramsDeFiltros, type FiltrosSacramento } from '../../domain/filtrosSacramento';
+import { usePaginacionServidor } from '../../hooks/usePaginacionServidor';
 import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
 import { BautismoFormModal } from './BautismoFormModal';
 import { AnularPartidaModal } from '../partidas/AnularPartidaModal';
@@ -42,19 +44,11 @@ export const BautismosFeature: React.FC = () => {
   const [viendo, setViendo] = useState<PartidaBautismo | null>(null);
   const [imprimiendo, setImprimiendo] = useState<PartidaBautismo | null>(null);
   const [anulando, setAnulando] = useState<PartidaBautismo | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [filtros, setFiltros] = useState<FiltrosSacramento>(filtrosVacios);
+  const [recarga, setRecarga] = useState(0);
+  const pag = usePaginacionServidor(20, () => setLoading(true));
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
-  // El indicador de carga lo enciende quien recarga (evita setState síncrono dentro del efecto)
-  const cargar = useCallback(
-    (q?: string) =>
-      bautismosService
-        .getBautismos(q)
-        .then(setBautismos)
-        .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PARTIDAS'), 3000))
-        .finally(() => setLoading(false)),
-    [triggerAlert]
-  );
   const cargarSacerdotes = () => partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
 
   useEffect(() => {
@@ -63,14 +57,28 @@ export const BautismosFeature: React.FC = () => {
   }, []);
 
   // Búsqueda en el backend (todas las partidas de su capilla), con espera breve al escribir
+  // Página actual con los filtros aplicados; el indicador de carga lo enciende quien cambia página o filtros
   useEffect(() => {
-    const t = setTimeout(() => cargar(searchTerm.trim()), 350);
-    return () => clearTimeout(t);
-  }, [searchTerm, cargar]);
+    bautismosService
+      .listarBautismos({ ...pag.params, ...paramsDeFiltros(filtros) })
+      .then((r) => {
+        setBautismos(r.results);
+        pag.setTotalItems(r.count);
+      })
+      .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PARTIDAS'), 3000))
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtros, recarga, pag.tabla.page, pag.tabla.pageSize]);
 
   const recargar = () => {
     setLoading(true);
-    cargar(searchTerm.trim());
+    setRecarga((n) => n + 1);
+  };
+
+  const buscar = (f: FiltrosSacramento) => {
+    setLoading(true);
+    setFiltros({ ...f });
+    pag.irAPrimera();
   };
 
   const cerrarForm = () => {
@@ -252,7 +260,7 @@ export const BautismosFeature: React.FC = () => {
         }
       />
 
-      <FeatureSearchFilters searchTerm={searchTerm} onSearchTermChange={setSearchTerm} placeholder="BUSCAR POR NOMBRE, CI O PADRES..." />
+      <SacramentoFiltros loading={loading} onBuscar={buscar} titularLabel="DATOS DEL BAUTIZADO:" />
 
       <FeatureTable
         title="Libro de Bautismos"
@@ -260,7 +268,7 @@ export const BautismosFeature: React.FC = () => {
         data={bautismos}
         loading={loading}
         emptyMessage="No se encontraron partidas de bautismo en su capilla."
-        defaultPageSize={20}
+        serverPagination={pag.tabla}
       />
 
       {formAbierto && (

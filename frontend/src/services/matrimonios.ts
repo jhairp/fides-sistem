@@ -32,6 +32,9 @@ const toUpperPayload = (d: MatrimonioPayload) => ({
 });
 
 export const matrimoniosService = {
+  /** Una página del listado (paginación y filtros de Búsqueda de Sacramentos en el backend). */
+  listarMatrimonios: async (params: Record<string, string | number>): Promise<{ count: number; results: PartidaMatrimonio[] }> =>
+    (await apiClient.get('/sacramentos/matrimonios/', { params })).data,
   /** Partidas de la capilla del usuario (búsqueda ?q= en nombres y CI de los contrayentes). */
   getMatrimonios: async (q?: string): Promise<PartidaMatrimonio[]> => {
     const res = await apiClient.get('/sacramentos/matrimonios/', { params: { page_size: 100, q: q || undefined } });

@@ -7,6 +7,7 @@ import { useActionAlert } from '../hooks/useActionAlert';
 import TopAlert from '../components/common/TopAlert';
 import { FeatureHeader } from '../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../components/common/FeatureTable';
+import { usePaginacionServidor } from '../hooks/usePaginacionServidor';
 import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
 import { btnIcono } from './partidas/utils';
 import { Eye } from 'lucide-react';
@@ -78,19 +79,22 @@ export const AuditoriaFeature: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [accion, setAccion] = useState('');
+  const pag = usePaginacionServidor(20, () => setLoading(true));
+  const { page, pageSize } = pag.tabla;
+  const { setTotalItems } = pag;
   const [detalle, setDetalle] = useState<AuditLog | null>(null);
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
   useEffect(() => {
     const t = setTimeout(() => {
       apiClient
-        .get('/sacramentos/auditorias/', { params: { page_size: 100, search: searchTerm.trim() || undefined, accion: accion || undefined } })
-        .then((r) => { setLogs(r.data.results || r.data); setTotal(r.data.count ?? 0); })
+        .get('/sacramentos/auditorias/', { params: { page, page_size: pageSize, search: searchTerm.trim() || undefined, accion: accion || undefined } })
+        .then((r) => { setLogs(r.data.results || r.data); setTotal(r.data.count ?? 0); setTotalItems(r.data.count ?? 0); })
         .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDO CARGAR LA AUDITORÍA'), 3000))
         .finally(() => setLoading(false));
     }, 350);
     return () => clearTimeout(t);
-  }, [searchTerm, accion, triggerAlert]);
+  }, [searchTerm, accion, page, pageSize, triggerAlert, setTotalItems]);
 
   const columns: TableColumn<AuditLog>[] = [
     {
@@ -145,17 +149,17 @@ export const AuditoriaFeature: React.FC = () => {
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
       <FeatureHeader
         title="REGISTRO DE AUDITORÍA"
-        description={`Historial inalterable de creación, modificación y anulación de partidas (${total.toLocaleString('es-BO')} registros). Se muestran los 100 más recientes.`}
+        description={`Historial inalterable de creación, modificación y anulación de partidas (${total.toLocaleString('es-BO')} registros).`}
         icon={ClipboardList}
       />
 
       <FeatureSearchFilters
         searchTerm={searchTerm}
-        onSearchTermChange={setSearchTerm}
+        onSearchTermChange={(v) => { setSearchTerm(v); pag.irAPrimera(); }}
         placeholder="BUSCAR POR USUARIO, FOLIO, PARTIDA O MOTIVO..."
         selectFilters={[{
           value: accion,
-          onChange: setAccion,
+          onChange: (v) => { setAccion(v); pag.irAPrimera(); },
           placeholder: 'TODAS LAS ACCIONES',
           options: Object.keys(accionColor).map((a) => ({ label: a, value: a })),
         }]}
@@ -167,7 +171,7 @@ export const AuditoriaFeature: React.FC = () => {
         data={logs}
         loading={loading}
         emptyMessage="No hay registros de auditoría en su jurisdicción."
-        defaultPageSize={20}
+        serverPagination={pag.tabla}
       />
       {detalle && <DetalleAuditoria log={detalle} onClose={() => setDetalle(null)} />}
     </div>
