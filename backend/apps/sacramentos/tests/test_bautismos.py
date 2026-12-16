@@ -80,6 +80,13 @@ class BautismoEscrituraTests(APITestCase):
         self.assertIsNone(audit.datos_anteriores)
         self.assertEqual(audit.datos_nuevos['numero_partida'], '5')
 
+    def test_bautizado_sin_ci_se_registra(self):
+        datos = self.payload()
+        del datos['bautizado']['ci']
+        self.client.force_authenticate(self.secretario)
+        r = self.client.post(URL, datos, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+
     def test_secretario_fuera_de_su_capilla_recibe_403(self):
         r = self.crear(libro=self.libro_b)
         self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
@@ -181,13 +188,13 @@ class BautismoEscrituraTests(APITestCase):
         self.assertEqual(audit.datos_anteriores['numero_folio'], '10')
         self.assertEqual(audit.datos_nuevos['numero_folio'], '11')
 
-    def test_bautizado_exige_ci_y_sexo(self):
+    def test_bautizado_exige_sexo_pero_no_ci(self):
         self.client.force_authenticate(self.secretario)
         datos = self.payload()
         datos['bautizado'] = {'nombres': 'SOLO', 'apellido_paterno': 'NOMBRE'}
         r = self.client.post(URL, datos, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('ci', r.data['bautizado'])
+        self.assertNotIn('ci', r.data['bautizado'])
         self.assertIn('sexo', r.data['bautizado'])
 
     def test_editar_sin_cambios_conserva_personas(self):

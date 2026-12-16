@@ -85,7 +85,7 @@ export const MatrimonioFormModal: React.FC<Props> = ({
         {texto('APELLIDO MATERNO', datos[quien].apellido_materno, (v) => setC(quien, 'apellido_materno', v))}
       </div>
       <div className="grid grid-cols-3 gap-3">
-        {texto('CI', datos[quien].ci, (v) => setC(quien, 'ci', v), true)}
+        {texto('CI', datos[quien].ci, (v) => setC(quien, 'ci', v))}
         <div>
           <label className={labelCls}>FECHA DE NACIMIENTO *</label>
           <input type="date" required value={datos[quien].fecha_nacimiento} onChange={(e) => setC(quien, 'fecha_nacimiento', e.target.value)} className={inputCls} />

@@ -81,7 +81,7 @@ class MatrimonioEscrituraTests(APITestCase):
     def test_validaciones_400(self):
         self.client.force_authenticate(self.secretario)
         datos = self.payload()
-        del datos['novia']['ci']
+        del datos['novia']['fecha_nacimiento']  # el CI es opcional; la fecha de nacimiento no
         self.assertEqual(self.client.post(URL, datos, format='json').status_code, status.HTTP_400_BAD_REQUEST)
         # libro de otro sacramento
         r = self.crear(libro=self.libro_bautismo)

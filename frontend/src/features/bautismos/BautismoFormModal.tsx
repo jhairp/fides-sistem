@@ -127,7 +127,7 @@ export const BautismoFormModal: React.FC<Props> = ({
               {campoB('apellido_materno', 'APELLIDO MATERNO')}
             </div>
             <div className="grid grid-cols-4 gap-3">
-              {campoB('ci', 'CI', true)}
+              {campoB('ci', 'CI')}
               <div>
                 <label className={labelCls}>SEXO *</label>
                 <select required value={datos.bautizado.sexo} onChange={(e) => setB('sexo', e.target.value)} className={inputCls}>

@@ -264,9 +264,9 @@ class PersonaNombreSerializer(serializers.Serializer):
 
 
 class BautizadoSerializer(PersonaNombreSerializer):
-    """El bautizado exige CI y sexo."""
+    """El bautizado exige apellido paterno y sexo; el CI es opcional."""
     apellido_paterno = _texto(100, requerido=True)
-    ci = _texto(20, requerido=True)
+    ci = _texto(20)
     sexo = serializers.ChoiceField(choices=['M', 'F'])
     fecha_nacimiento = serializers.DateField(required=False, allow_null=True)
     lugar_nacimiento = _texto(150)
@@ -304,9 +304,9 @@ class BautismoEscrituraSerializer(serializers.Serializer):
 
 
 class ContrayenteSerializer(PersonaNombreSerializer):
-    """Novio y novia: CI y fecha de nacimiento obligatorios."""
+    """Novio y novia: fecha de nacimiento obligatoria; el CI es opcional."""
     apellido_paterno = _texto(100, requerido=True)
-    ci = _texto(20, requerido=True)
+    ci = _texto(20)
     fecha_nacimiento = serializers.DateField()
     lugar_nacimiento = _texto(150)
 
