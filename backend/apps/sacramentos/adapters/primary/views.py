@@ -772,7 +772,8 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Búsqueda entre iglesias (solo lectura, todas las capillas). El personal parroquial
     encuentra partidas de cualquier capilla, pero de las que están fuera de su jurisdicción
-    solo recibe libro, página, partida, fechas de nacimiento y celebración, e iglesia.
+    solo recibe nombres del titular, libro, página, partida, fechas de nacimiento y
+    celebración, e iglesia.
     Las partidas de su jurisdicción se devuelven completas. El recorte lo hace el serializer
     con `capillas_jurisdiccion` del contexto (role-permissions.md §6).
     """

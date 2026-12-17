@@ -141,15 +141,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
     {
       header: 'Titular(es) / Feligrés',
       sort: [{ key: 'titular' }],
-      render: (s) => s.acceso_restringido ? (
-        <span
-          className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500"
-          title="Registro de otra iglesia: solo se muestran los datos para ubicar la partida"
-        >
-          <Lock className="w-3.5 h-3.5 flex-shrink-0" />
-          <span>Datos reservados · otra iglesia</span>
-        </span>
-      ) : (
+      render: (s) => (
         <div className="space-y-0.5">
           <p className="font-bold text-slate-900 dark:text-slate-100 uppercase text-xs flex items-center gap-1.5">
             <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
@@ -164,6 +156,15 @@ export const BusquedaSacramentosFeature: React.FC = () => {
             <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase pl-5 flex items-center gap-1">
               <span>💍 CÓNYUGE:</span>
               <span>{s.titular_secundario}</span>
+            </p>
+          )}
+          {s.acceso_restringido && (
+            <p
+              className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 pl-5 flex items-center gap-1"
+              title="Registro de otra iglesia: solo se muestran los datos para ubicar la partida"
+            >
+              <Lock className="w-3 h-3 flex-shrink-0" />
+              <span>Otra iglesia · datos limitados</span>
             </p>
           )}
         </div>
@@ -250,7 +251,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
 
       <FeatureHeader
         title="BÚSQUEDA GENERAL DE SACRAMENTOS"
-        description="Búsqueda en todas las iglesias por titular, padres, ubicación canónica (libro, folio, partida) y rangos de fechas. De los registros de otras iglesias solo se muestra libro, página, partida, fechas de nacimiento y celebración, e iglesia."
+        description="Búsqueda en todas las iglesias por titular, padres, ubicación canónica (libro, folio, partida) y rangos de fechas. De los registros de otras iglesias solo se muestra nombres, libro, página, partida, fechas de nacimiento y celebración, e iglesia."
         icon={BookOpenCheck}
       />
 
@@ -392,6 +393,18 @@ export const BusquedaSacramentosFeature: React.FC = () => {
               </div>
 
               {selectedSacramento.acceso_restringido ? (
+                <div className="space-y-3">
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
+                  <p className="font-bold text-slate-900 dark:text-slate-100 uppercase flex items-center gap-1.5">
+                    <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span>{selectedSacramento.titular_principal}</span>
+                  </p>
+                  {selectedSacramento.titular_secundario && (
+                    <p className="font-semibold text-rose-600 dark:text-rose-400 uppercase pl-5">
+                      CÓNYUGE: {selectedSacramento.titular_secundario}
+                    </p>
+                  )}
+                </div>
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-3 text-xs">
                   <Lock className="w-4 h-4 text-slate-500 flex-shrink-0 mt-0.5" />
                   <p className="font-semibold text-slate-600 dark:text-slate-300">
@@ -399,6 +412,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
                     para obtener el acta o un certificado, comuníquese con{' '}
                     <span className="font-bold uppercase">{getDisplayCapilla(selectedSacramento.capilla_nombre)}</span>.
                   </p>
+                </div>
                 </div>
               ) : (
               <>
