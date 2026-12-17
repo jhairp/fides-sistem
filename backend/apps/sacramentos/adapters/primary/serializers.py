@@ -62,18 +62,77 @@ class PartidaBaseSerializer(serializers.ModelSerializer):
         return str(obj.sacerdote_celebrante) if obj.sacerdote_celebrante else None
 
 
-class BusquedaSacramentoListSerializer(serializers.ModelSerializer):
+def _titular(obj):
+    if hasattr(obj, 'bautismo') and obj.bautismo and obj.bautismo.bautizado:
+        return obj.bautismo.bautizado
+    if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novio:
+        return obj.matrimonio.novio
+    return None
+
+
+def _fecha(valor):
+    return str(valor) if valor else None
+
+
+class BusquedaSacramentoRestringidoSerializer(serializers.ModelSerializer):
+    """
+    Búsqueda entre iglesias: lo único que ve un usuario sobre una partida de una capilla
+    fuera de su jurisdicción. Sirve para localizar el registro (libro, página, partida,
+    fechas e iglesia), no para leer el acta.
+    """
     partida_id = serializers.UUIDField(source='id', read_only=True)
     tipo_sacramento = serializers.SerializerMethodField()
     numero_libro = serializers.ReadOnlyField(source='libro.numero_libro')
     capilla_nombre = serializers.ReadOnlyField(source='libro.capilla.nombre')
+    titular_fecha_nacimiento = serializers.SerializerMethodField()
+    titular_secundario_fecha_nacimiento = serializers.SerializerMethodField()
+    acceso_restringido = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PartidaBaseModel
+        fields = [
+            'id',
+            'partida_id',
+            'tipo_sacramento',
+            'numero_libro',
+            'numero_folio',
+            'numero_partida',
+            'fecha_sacramento',
+            'titular_fecha_nacimiento',
+            'titular_secundario_fecha_nacimiento',
+            'capilla_nombre',
+            'acceso_restringido',
+        ]
+
+    def get_acceso_restringido(self, obj):
+        return True
+
+    def get_tipo_sacramento(self, obj):
+        if obj.libro:
+            return obj.libro.tipo_sacramento
+        return 'DESCONOCIDO'
+
+    def get_titular_fecha_nacimiento(self, obj):
+        titular = _titular(obj)
+        return _fecha(titular.fecha_nacimiento) if titular else None
+
+    def get_titular_secundario_fecha_nacimiento(self, obj):
+        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novia:
+            return _fecha(obj.matrimonio.novia.fecha_nacimiento)
+        return None
+
+
+class BusquedaSacramentoListSerializer(BusquedaSacramentoRestringidoSerializer):
+    """
+    Datos completos solo para partidas de la jurisdicción del usuario. La vista pasa en el
+    contexto `capillas_jurisdiccion` (None = sin restricción); si falta, se asume la vista
+    restringida para no filtrar datos por descuido.
+    """
     capilla_id = serializers.ReadOnlyField(source='libro.capilla.id')
     sacerdote_nombre = serializers.SerializerMethodField()
     titular_principal = serializers.SerializerMethodField()
     titular_ci = serializers.SerializerMethodField()
     titular_secundario = serializers.SerializerMethodField()
-    titular_fecha_nacimiento = serializers.SerializerMethodField()
-    titular_secundario_fecha_nacimiento = serializers.SerializerMethodField()
 
     class Meta:
         model = PartidaBaseModel
@@ -95,45 +154,37 @@ class BusquedaSacramentoListSerializer(serializers.ModelSerializer):
             'titular_secundario_fecha_nacimiento',
             'estado_partida',
             'observaciones',
+            'acceso_restringido',
         ]
 
-    def get_tipo_sacramento(self, obj):
-        if obj.libro:
-            return obj.libro.tipo_sacramento
-        return 'DESCONOCIDO'
+    def _en_jurisdiccion(self, obj):
+        if 'capillas_jurisdiccion' not in self.context:
+            return False
+        ids = self.context['capillas_jurisdiccion']
+        return ids is None or str(obj.libro.capilla_id) in ids
+
+    def to_representation(self, obj):
+        if not self._en_jurisdiccion(obj):
+            return BusquedaSacramentoRestringidoSerializer(obj, context=self.context).data
+        return super().to_representation(obj)
+
+    def get_acceso_restringido(self, obj):
+        return False
 
     def get_sacerdote_nombre(self, obj):
         return str(obj.sacerdote_celebrante) if obj.sacerdote_celebrante else None
 
     def get_titular_principal(self, obj):
-        if hasattr(obj, 'bautismo') and obj.bautismo and obj.bautismo.bautizado:
-            return str(obj.bautismo.bautizado)
-        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novio:
-            return str(obj.matrimonio.novio)
-        return 'SIN TITULAR REGISTRADO'
+        titular = _titular(obj)
+        return str(titular) if titular else 'SIN TITULAR REGISTRADO'
 
     def get_titular_ci(self, obj):
-        if hasattr(obj, 'bautismo') and obj.bautismo and obj.bautismo.bautizado:
-            return obj.bautismo.bautizado.ci
-        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novio:
-            return obj.matrimonio.novio.ci
-        return None
+        titular = _titular(obj)
+        return titular.ci if titular else None
 
     def get_titular_secundario(self, obj):
         if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novia:
             return str(obj.matrimonio.novia)
-        return None
-
-    def get_titular_fecha_nacimiento(self, obj):
-        if hasattr(obj, 'bautismo') and obj.bautismo and obj.bautismo.bautizado:
-            return str(obj.bautismo.bautizado.fecha_nacimiento) if obj.bautismo.bautizado.fecha_nacimiento else None
-        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novio:
-            return str(obj.matrimonio.novio.fecha_nacimiento) if obj.matrimonio.novio.fecha_nacimiento else None
-        return None
-
-    def get_titular_secundario_fecha_nacimiento(self, obj):
-        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novia:
-            return str(obj.matrimonio.novia.fecha_nacimiento) if obj.matrimonio.novia.fecha_nacimiento else None
         return None
 
 

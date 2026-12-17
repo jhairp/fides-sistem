@@ -361,7 +361,9 @@ export interface SacramentoSearchResult {
   capilla_nombre: string;
   capilla_id?: string;
   sacerdote_nombre?: string;
-  titular_principal: string;
+  /** true: partida de otra iglesia; el backend solo envía libro, folio, partida, fechas e iglesia. */
+  acceso_restringido?: boolean;
+  titular_principal?: string;
   titular_ci?: string;
   titular_secundario?: string;
   titular_fecha_nacimiento?: string | null;
@@ -380,7 +382,7 @@ export interface SacramentoSearchResult {
     reg_civil_partida?: string;
     reg_civil_fecha?: string;
   };
-  estado_partida: 'ACTIVA' | 'RECTIFICADA' | 'ANULADA' | string;
+  estado_partida?: 'ACTIVA' | 'RECTIFICADA' | 'ANULADA' | string;
   observaciones?: string;
 }
 
