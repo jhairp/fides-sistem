@@ -769,8 +769,21 @@ def filtrar_partidas(qs, params):
 
 
 class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [IsAuthenticated]
+    """
+    Búsqueda entre iglesias (solo lectura, todas las capillas). El personal parroquial
+    encuentra partidas de cualquier capilla, pero de las que están fuera de su jurisdicción
+    solo recibe libro, página, partida, fechas de nacimiento y celebración, e iglesia.
+    Las partidas de su jurisdicción se devuelven completas. El recorte lo hace el serializer
+    con `capillas_jurisdiccion` del contexto (role-permissions.md §6).
+    """
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = CanManageSacramentosPermission.ESCRITURA_ROLES  # FELIGRES no accede
     pagination_class = SacramentoPagination
+
+    def get_serializer_context(self):
+        contexto = super().get_serializer_context()
+        contexto['capillas_jurisdiccion'] = capillas_en_jurisdiccion(self.request.user)
+        return contexto
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -809,9 +822,8 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
 
         qs = qs.order_by('-fecha_sacramento', '-numero_folio', '-numero_partida')
 
-        ids = capillas_en_jurisdiccion(self.request.user)
-        if ids is not None:
-            qs = qs.filter(libro__capilla_id__in=ids)
+        # Sin filtro de jurisdicción: la búsqueda abarca todas las capillas y el
+        # serializer recorta los campos de las partidas ajenas.
         qs = filtrar_partidas(qs, self.request.query_params)
         return ordenar(qs, self.request.query_params.get('orden', ''),
                        campos_orden('', ('bautismo__bautizado', 'matrimonio__novio')))
