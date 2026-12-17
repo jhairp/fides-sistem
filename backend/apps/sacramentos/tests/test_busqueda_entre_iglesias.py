@@ -16,7 +16,7 @@ User = get_user_model()
 
 CAMPOS_RESTRINGIDOS = {
     'id', 'partida_id', 'tipo_sacramento', 'numero_libro', 'numero_folio', 'numero_partida',
-    'fecha_sacramento', 'titular_fecha_nacimiento', 'titular_secundario_fecha_nacimiento',
+    'fecha_sacramento', 'titular_principal', 'titular_secundario', 'titular_fecha_nacimiento', 'titular_secundario_fecha_nacimiento',
     'capilla_nombre', 'acceso_restringido',
 }
 
@@ -92,8 +92,9 @@ class BusquedaEntreIglesiasTests(APITestCase):
             (ajena['numero_libro'], ajena['numero_folio'], ajena['numero_partida'], ajena['capilla_nombre'],
              ajena['fecha_sacramento'], ajena['titular_fecha_nacimiento']),
             ('7', '12', '3', 'CAPILLA AJENA', '2001-02-03', '2000-05-06'))
-        self.assertNotIn('AJENO', str(ajena))
+        self.assertIn('AJENO', ajena['titular_principal'])
         self.assertNotIn('222', str(ajena))
+        self.assertNotIn('NOTA PRIVADA', str(ajena))
 
     def test_partida_propia_se_ve_completa(self):
         self.client.force_authenticate(self.secretario)
@@ -113,7 +114,10 @@ class BusquedaEntreIglesiasTests(APITestCase):
         self.assertEqual(set(r.data), CAMPOS_RESTRINGIDOS)
         self.assertEqual((r.data['titular_fecha_nacimiento'], r.data['titular_secundario_fecha_nacimiento']),
                          ('1990-01-01', '1992-02-02'))
-        self.assertNotIn('NOVI', str(r.data))
+        self.assertEqual((r.data['titular_principal'], r.data['titular_secundario']),
+                         ('NOVIO CASADO', 'NOVIA CASADA'))
+        self.assertNotIn('333', str(r.data))
+        self.assertNotIn('444', str(r.data))
 
         r = self.client.get(f'{URL}{self.partida_propia.id}/')
         self.assertEqual(r.data['detalles_adicionales']['padre'], 'PADRE BUSCADO')

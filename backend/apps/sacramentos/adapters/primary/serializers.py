@@ -77,13 +77,15 @@ def _fecha(valor):
 class BusquedaSacramentoRestringidoSerializer(serializers.ModelSerializer):
     """
     Búsqueda entre iglesias: lo único que ve un usuario sobre una partida de una capilla
-    fuera de su jurisdicción. Sirve para localizar el registro (libro, página, partida,
-    fechas e iglesia), no para leer el acta.
+    fuera de su jurisdicción. Sirve para localizar el registro (nombres, libro, página,
+    partida, fechas e iglesia), no para leer el acta.
     """
     partida_id = serializers.UUIDField(source='id', read_only=True)
     tipo_sacramento = serializers.SerializerMethodField()
     numero_libro = serializers.ReadOnlyField(source='libro.numero_libro')
     capilla_nombre = serializers.ReadOnlyField(source='libro.capilla.nombre')
+    titular_principal = serializers.SerializerMethodField()
+    titular_secundario = serializers.SerializerMethodField()
     titular_fecha_nacimiento = serializers.SerializerMethodField()
     titular_secundario_fecha_nacimiento = serializers.SerializerMethodField()
     acceso_restringido = serializers.SerializerMethodField()
@@ -98,6 +100,8 @@ class BusquedaSacramentoRestringidoSerializer(serializers.ModelSerializer):
             'numero_folio',
             'numero_partida',
             'fecha_sacramento',
+            'titular_principal',
+            'titular_secundario',
             'titular_fecha_nacimiento',
             'titular_secundario_fecha_nacimiento',
             'capilla_nombre',
@@ -106,6 +110,15 @@ class BusquedaSacramentoRestringidoSerializer(serializers.ModelSerializer):
 
     def get_acceso_restringido(self, obj):
         return True
+
+    def get_titular_principal(self, obj):
+        titular = _titular(obj)
+        return str(titular) if titular else 'SIN TITULAR REGISTRADO'
+
+    def get_titular_secundario(self, obj):
+        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novia:
+            return str(obj.matrimonio.novia)
+        return None
 
     def get_tipo_sacramento(self, obj):
         if obj.libro:
@@ -130,9 +143,7 @@ class BusquedaSacramentoListSerializer(BusquedaSacramentoRestringidoSerializer):
     """
     capilla_id = serializers.ReadOnlyField(source='libro.capilla.id')
     sacerdote_nombre = serializers.SerializerMethodField()
-    titular_principal = serializers.SerializerMethodField()
     titular_ci = serializers.SerializerMethodField()
-    titular_secundario = serializers.SerializerMethodField()
 
     class Meta:
         model = PartidaBaseModel
@@ -174,18 +185,9 @@ class BusquedaSacramentoListSerializer(BusquedaSacramentoRestringidoSerializer):
     def get_sacerdote_nombre(self, obj):
         return str(obj.sacerdote_celebrante) if obj.sacerdote_celebrante else None
 
-    def get_titular_principal(self, obj):
-        titular = _titular(obj)
-        return str(titular) if titular else 'SIN TITULAR REGISTRADO'
-
     def get_titular_ci(self, obj):
         titular = _titular(obj)
         return titular.ci if titular else None
-
-    def get_titular_secundario(self, obj):
-        if hasattr(obj, 'matrimonio') and obj.matrimonio and obj.matrimonio.novia:
-            return str(obj.matrimonio.novia)
-        return None
 
 
 class BusquedaSacramentoDetalleSerializer(BusquedaSacramentoListSerializer):

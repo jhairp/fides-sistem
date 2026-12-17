@@ -361,9 +361,9 @@ export interface SacramentoSearchResult {
   capilla_nombre: string;
   capilla_id?: string;
   sacerdote_nombre?: string;
-  /** true: partida de otra iglesia; el backend solo envía libro, folio, partida, fechas e iglesia. */
+  /** true: partida de otra iglesia; el backend solo envía nombres, libro, folio, partida, fechas e iglesia. */
   acceso_restringido?: boolean;
-  titular_principal?: string;
+  titular_principal: string;
   titular_ci?: string;
   titular_secundario?: string;
   titular_fecha_nacimiento?: string | null;
