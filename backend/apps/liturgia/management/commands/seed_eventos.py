@@ -15,17 +15,17 @@ from django.utils import timezone
 
 from apps.liturgia.domain.evento import EventoError
 from apps.liturgia.factories import get_programar_evento
-from apps.liturgia.models import EventoLiturgicoModel
+from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel
 from apps.sacramentos.models import CapillaModel, PersonaModel
 
 MARCA = 'EVENTO DE EJEMPLO'
 
-# (día de la semana 0=lunes, hora, minuto, tipo, título, intención, solicitante, duración)
+# (día de la semana 0=lunes, hora, minuto, código de tipo, título, intención, solicitante, duración)
 PLANTILLA = [
     (6, 8, 0, 'MISA', 'MISA DOMINICAL', 'POR LA COMUNIDAD PARROQUIAL', 'PARROQUIA', 60),
-    (6, 10, 0, 'BAUTISMO_COLECTIVO', 'BAUTIZOS COMUNITARIOS', 'NIÑOS DE LA CATEQUESIS PREBAUTISMAL', 'CATEQUESIS', 90),
+    (6, 10, 0, 'BAUTISMO', 'BAUTIZOS COMUNITARIOS', 'NIÑOS DE LA CATEQUESIS PREBAUTISMAL', 'CATEQUESIS', 90),
     (6, 19, 0, 'MISA', 'MISA VESPERTINA', 'POR LAS FAMILIAS DE LA PARROQUIA', 'PARROQUIA', 60),
-    (0, 19, 0, 'MISA_DIFUNTOS', 'MISA DE DIFUNTOS', 'POR EL ETERNO DESCANSO DE LOS FIELES DIFUNTOS', 'FAMILIAS DOLIENTES', 45),
+    (0, 19, 0, 'MISA_DIFUNTO', 'MISA DE DIFUNTOS', 'POR EL ETERNO DESCANSO DE LOS FIELES DIFUNTOS', 'FAMILIAS DOLIENTES', 45),
     (2, 18, 30, 'MISA_SALUD', 'MISA DE SANACIÓN', 'POR LA SALUD DE LOS ENFERMOS DE LA COMUNIDAD', 'PASTORAL DE LA SALUD', 60),
     (4, 19, 0, 'ACCION_GRACIAS', 'ACCIÓN DE GRACIAS', 'POR LOS FAVORES RECIBIDOS', 'GRUPO DE ORACIÓN', 45),
     (5, 11, 0, 'MATRIMONIO', 'CELEBRACIÓN MATRIMONIAL', 'POR LOS NUEVOS ESPOSOS', 'PASTORAL FAMILIAR', 90),
@@ -60,6 +60,9 @@ class Command(BaseCommand):
         hoy = timezone.localdate()
         inicio_mes = hoy.replace(day=1)
         dias = [inicio_mes + timedelta(days=i) for i in range(62)]
+        # Tipo ofrecido (activo) por cada capilla, por código
+        ofertas = {(str(f.capilla_id), f.tipo_evento.codigo): str(f.id) for f in TipoEventoCapillaModel.objects
+                   .select_related('tipo_evento').filter(capilla__in=capillas, estado='ACTIVO', tipo_evento__estado='ACTIVO')}
         caso = get_programar_evento()
         ahora = timezone.now()
         creados = 0
@@ -71,9 +74,13 @@ class Command(BaseCommand):
                 capilla = capillas[n % len(capillas)]
                 sacerdote = sacerdotes[n % len(sacerdotes)] if sacerdotes else None
                 n += 1
+                oferta = ofertas.get((str(capilla.id), tipo))
+                if not oferta:
+                    self.stdout.write(f'Omitido {titulo} {dia}: {capilla.nombre} no ofrece {tipo}.')
+                    continue
                 inicio = timezone.make_aware(datetime(dia.year, dia.month, dia.day, h, m))
                 datos = {
-                    'capilla_id': str(capilla.id), 'tipo': tipo, 'titulo': titulo, 'intencion': intencion,
+                    'capilla_id': str(capilla.id), 'tipo_evento_capilla_id': oferta, 'titulo': titulo, 'intencion': intencion,
                     'solicitante': solicitante, 'inicio': inicio, 'duracion_minutos': dur,
                     'sacerdote_id': str(sacerdote.id) if sacerdote else None, 'observaciones': MARCA,
                 }

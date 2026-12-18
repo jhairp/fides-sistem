@@ -4,6 +4,7 @@ from typing import Optional
 
 from apps.liturgia.domain.evento import (
     ChoqueHorarioError, Evento, EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError,
+    validar_tipo_ofrecido,
 )
 from apps.liturgia.ports.evento_repository_port import EventoRepositoryPort
 
@@ -24,10 +25,16 @@ class _BaseEventoUseCase:
             raise EventoNoEncontradoError("Evento no encontrado.")
         return actual
 
-    def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None) -> str:
+    def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None, tipo_anterior=None) -> str:
         self._verificar_jurisdiccion(datos['capilla_id'], capillas_usuario)
+        tipo_id = datos.get('tipo_evento_capilla_id')
+        oferta = self.repo.oferta_tipo(tipo_id) if tipo_id else None
+        # Un tipo dado de baja ya no se puede elegir, pero los eventos que ya lo usan se pueden editar
+        validar_tipo_ofrecido(oferta, datos['capilla_id'], exigir_activo=str(tipo_id) != str(tipo_anterior))
+        datos = {**datos, 'titulo': datos.get('titulo') or oferta['nombre'],
+                 'duracion_minutos': datos.get('duracion_minutos') or oferta['duracion_minutos']}
         evento = Evento(
-            capilla_id=str(datos['capilla_id']), tipo=datos['tipo'], titulo=datos.get('titulo') or '',
+            capilla_id=str(datos['capilla_id']), tipo_evento_capilla_id=str(tipo_id), titulo=datos['titulo'],
             inicio=datos['inicio'], duracion_minutos=int(datos['duracion_minutos']),
             estado=datos.get('estado') or 'PROGRAMADO', sacerdote_id=datos.get('sacerdote_id'),
         )
@@ -51,7 +58,8 @@ class EditarEventoUseCase(_BaseEventoUseCase):
             raise EventoError("Un evento cancelado no se puede editar.")
         if cambios.get('estado') == 'CANCELADO':
             raise EventoError("Para cancelar use la opción Cancelar evento.")
-        return self._guardar({**actual, **cambios}, usuario, capillas_usuario, evento_id)
+        return self._guardar({**actual, **cambios}, usuario, capillas_usuario, evento_id,
+                             tipo_anterior=actual['tipo_evento_capilla_id'])
 
 
 class CancelarEventoUseCase(_BaseEventoUseCase):

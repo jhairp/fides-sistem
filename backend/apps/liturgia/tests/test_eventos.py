@@ -7,7 +7,8 @@ from django.contrib.auth.models import Group
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.liturgia.models import EventoLiturgicoModel
+from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel
+from apps.liturgia.tests.utils import catalogo, oferta
 from apps.sacramentos.models import CapillaModel, ParroquiaModel, PersonaModel
 
 URL = '/api/liturgia/eventos/'
@@ -34,13 +35,15 @@ class EventoTests(APITestCase):
         parroquia = ParroquiaModel.objects.create(nombre='P', diocesis='D')
         cls.capilla = CapillaModel.objects.create(nombre='C1', parroquia=parroquia)
         cls.otra = CapillaModel.objects.create(nombre='C2', parroquia=parroquia)
+        catalogo()
         cls.secretario = usuario('secretario', 'SECRETARIO', cls.capilla)
         cls.parroco = usuario('parroco', 'PARROCO', cls.capilla)
         cls.feligres = usuario('feligres', 'FELIGRES')
         cls.padre = PersonaModel.objects.create(nombres='JUAN', apellido_paterno='CURA', tipo_persona='SACERDOTE')
 
     def payload(self, **extra):
-        return {'capilla': str(self.capilla.id), 'tipo': 'MISA_DIFUNTOS', 'titulo': 'misa de difuntos',
+        capilla = extra.get('capilla', str(self.capilla.id))
+        return {'capilla': capilla, 'tipo_evento_capilla': oferta(capilla, 'MISA_DIFUNTO'), 'titulo': 'misa de difuntos',
                 'intencion': 'por el alma de x', 'fecha_hora_inicio': manana(8).isoformat(),
                 'duracion_minutos': 60, 'sacerdote': str(self.padre.id), **extra}
 
@@ -78,7 +81,7 @@ class EventoTests(APITestCase):
         eid = self.crear().data['id']
         r = self.client.patch(f'{URL}{eid}/', {'estado': 'CELEBRADO'}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(self.client.post(URL, {'tipo': 'MISA'}, format='json').status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.client.post(URL, {'titulo': 'MISA'}, format='json').status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_delete_cancela_solo_gobierno_y_libera_horario(self):
         self.client.force_authenticate(self.secretario)
@@ -102,6 +105,40 @@ class EventoTests(APITestCase):
         self.assertNotIn('intencion', r.data[0])
         self.assertNotIn('solicitante', r.data[0])
 
+    def test_expone_tipo_y_precio_y_usa_valores_del_tipo(self):
+        self.client.force_authenticate(self.secretario)
+        p = self.payload(titulo='')
+        del p['duracion_minutos']
+        r = self.client.post(URL, p, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual((r.data['tipo_codigo'], r.data['tipo_nombre'], r.data['precio']),
+                         ('MISA_DIFUNTO', 'MISA DE DIFUNTO', '120.00'))
+        self.assertEqual(r.data['titulo'], 'MISA DE DIFUNTO')
+        self.assertEqual(r.data['duracion_minutos'], 60)
+
+    def test_tipo_no_ofrecido_en_la_capilla_400(self):
+        self.client.force_authenticate(usuario('admin', 'ADMINISTRADOR'))
+        # oferta de otra capilla
+        r = self.crear(tipo_evento_capilla=oferta(self.otra, 'MISA_DIFUNTO'))
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('no se ofrece', r.data['detail'])
+        # oferta dada de baja en la capilla: no se puede elegir...
+        eid = self.crear().data['id']
+        TipoEventoCapillaModel.objects.filter(pk=oferta(self.capilla, 'MISA_DIFUNTO')).update(estado='INACTIVO')
+        r = self.crear(fecha_hora_inicio=manana(15).isoformat())
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('no está activo', r.data['detail'])
+        # ...pero el evento que ya la usa se puede seguir editando
+        self.assertEqual(self.client.patch(f'{URL}{eid}/', {'titulo': 'otro'}, format='json').status_code,
+                         status.HTTP_200_OK)
+
+    def test_filtro_por_codigo_de_tipo(self):
+        self.client.force_authenticate(self.secretario)
+        self.crear()
+        desde = manana(0).date().isoformat()
+        self.assertEqual(len(self.client.get(URL, {'desde': desde, 'tipo': 'misa_difunto'}).data), 1)
+        self.assertEqual(len(self.client.get(URL, {'desde': desde, 'tipo': 'MISA'}).data), 0)
+
     def test_lista_por_jurisdiccion(self):
         self.client.force_authenticate(self.secretario)
         self.crear()
@@ -115,7 +152,8 @@ class SeedEventosTests(APITestCase):
         from django.core.management import call_command
         from io import StringIO
         parroquia = ParroquiaModel.objects.create(nombre='P', diocesis='D')
-        CapillaModel.objects.create(nombre='C1', parroquia=parroquia)
+        catalogo()
+        oferta(CapillaModel.objects.create(nombre='C1', parroquia=parroquia), 'MISA')
         User.objects.create_superuser('root', password='x-no-usada')
         call_command('seed_eventos', stdout=StringIO())
         total = EventoLiturgicoModel.objects.count()
