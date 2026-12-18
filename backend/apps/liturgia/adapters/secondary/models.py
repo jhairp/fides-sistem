@@ -66,6 +66,8 @@ class EventoLiturgicoModel(BaseModel):
     estado = models.CharField(max_length=20, default='PROGRAMADO', choices=[(e, e.title()) for e in ESTADOS])
     observaciones = models.TextField(blank=True, default='')
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.RESTRICT, related_name='eventos_registrados')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'eventos_liturgicos'
@@ -73,6 +75,9 @@ class EventoLiturgicoModel(BaseModel):
         verbose_name_plural = 'Eventos Litúrgicos'
         ordering = ['fecha_hora_inicio']
         indexes = [models.Index(fields=['capilla', 'fecha_hora_inicio'], name='idx_eventos_capilla_inicio')]
+        constraints = [
+            models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_evento_legacy'),
+        ]
 
 
 _DIAS = [(0, 'Lunes'), (1, 'Martes'), (2, 'Miércoles'), (3, 'Jueves'), (4, 'Viernes'), (5, 'Sábado'), (6, 'Domingo')]
@@ -158,6 +163,8 @@ class ReservaEventoModel(BaseModel):
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name='reservas_registradas')
     observaciones = models.TextField(blank=True, default='')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'reservas_evento'
@@ -168,6 +175,7 @@ class ReservaEventoModel(BaseModel):
         constraints = [
             models.CheckConstraint(condition=models.Q(cantidad__gte=1), name='ck_reserva_cantidad'),
             models.CheckConstraint(condition=models.Q(monto_total__gte=0), name='ck_reserva_monto'),
+            models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_reserva_legacy'),
         ]
 
 
@@ -184,10 +192,15 @@ class PagoReservaModel(BaseModel):
     motivo_anulacion = models.CharField(max_length=200, blank=True, default='')
     anulado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='pagos_anulados')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'pagos_reserva'
         verbose_name = 'Pago de Reserva'
         verbose_name_plural = 'Pagos de Reserva'
         ordering = ['fecha', 'created_at']
-        constraints = [models.CheckConstraint(condition=models.Q(monto__gt=0), name='ck_pago_monto_positivo')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(monto__gt=0), name='ck_pago_monto_positivo'),
+            models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_pago_legacy'),
+        ]

@@ -48,6 +48,8 @@ class MovimientoContableModel(BaseModel):
     motivo_anulacion = models.CharField(max_length=200, blank=True, default='')
     anulado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='movimientos_anulados')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'movimientos_contables'
@@ -58,6 +60,7 @@ class MovimientoContableModel(BaseModel):
             models.CheckConstraint(condition=models.Q(monto__gt=0), name='ck_movimiento_monto_positivo'),
             # Un solo ingreso válido por reserva (los anulados quedan como historial)
             models.UniqueConstraint(fields=['reserva'], condition=models.Q(estado='VALIDO'), name='uq_ingreso_valido_por_reserva'),
+            models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_movimiento_legacy'),
         ]
         indexes = [models.Index(fields=['capilla', 'fecha'], name='idx_movimientos_capilla_fecha')]
 
