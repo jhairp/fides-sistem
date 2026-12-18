@@ -24,6 +24,7 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
     pais: capilla?.pais || 'BOLIVIA',
     direccion: capilla?.direccion || '',
     telefono: capilla?.telefono || '',
+    whatsapp: capilla?.whatsapp || '',
     capacidad_personas: capilla?.capacidad_personas ?? 200,
     coordenadas_gps: capilla?.coordenadas_gps || capilla?.coordenadas || '',
   });
@@ -44,6 +45,7 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
       provincia: d.provincia.trim() || null,
       pais: d.pais.trim() || 'BOLIVIA',
       telefono: d.telefono.trim() || null,
+      whatsapp: d.whatsapp.trim() || null,
       coordenadas_gps: d.coordenadas_gps.trim() || null,
       capacidad_personas: Number(d.capacidad_personas) || 0,
     });
@@ -78,10 +80,14 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
           {texto('pais', 'PAÍS')}
         </div>
         {texto('direccion', 'DIRECCIÓN')}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>TELÉFONO</label>
             <input value={d.telefono} onChange={(e) => set('telefono', e.target.value)} className={inputCls} />
+          </div>
+          <div>
+            <label className={labelCls}>WHATSAPP (CON CÓDIGO DE PAÍS)</label>
+            <input value={d.whatsapp} onChange={(e) => set('whatsapp', e.target.value)} placeholder="59171234567" inputMode="tel" className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>CAPACIDAD (PERSONAS)</label>
