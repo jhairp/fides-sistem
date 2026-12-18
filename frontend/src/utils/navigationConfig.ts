@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Calendar,
   ClipboardList,
-  Tags
+  Tags,
+  Landmark
 } from 'lucide-react';
 
 export type UserRole =
@@ -164,6 +165,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Horarios y Bloqueos',
         icon: Clock,
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
+      },
+      {
+        id: 'contabilidad',
+        path: '/contabilidad',
+        label: 'Contabilidad',
+        icon: Landmark,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SECRETARIO']
       }
     ]
   },

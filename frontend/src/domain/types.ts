@@ -292,7 +292,9 @@ export interface TipoEvento {
   duracion_minutos: number;
   admite_varias_intenciones: boolean;
   precio_base: string; // decimal en Bs
-  cuenta_contable_codigo: string;
+  cuenta_contable: string | null; // cuenta de ingreso; vacía = 1.1.14 Donación
+  cuenta_contable_codigo?: string | null;
+  cuenta_contable_nombre?: string | null;
   estado: EstadoTipoEvento;
 }
 
@@ -558,4 +560,87 @@ export interface PaginatedResponse<T> {
   next: string | null;
   previous: string | null;
   results: T[];
+}
+
+// ── Contabilidad ──
+export type TipoCuenta = 'INGRESO' | 'EGRESO';
+export type GrupoCuenta = 'INGRESOS_GENERALES' | 'EGRESOS_ADMINISTRATIVOS' | 'EGRESOS_OPERATIVOS';
+
+export interface CuentaContable {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: TipoCuenta;
+  grupo: GrupoCuenta;
+  estado: 'ACTIVA' | 'INACTIVA';
+}
+
+export interface MovimientoContable {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  cuenta: string;
+  cuenta_codigo: string;
+  cuenta_nombre: string;
+  tipo: TipoCuenta;
+  fecha: string;
+  monto: string;
+  detalle: string;
+  glosa: string;
+  nro_comprobante: string;
+  origen: 'RESERVA' | 'MANUAL' | 'IMPORTACION';
+  reserva: string | null;
+  registrado_por_username: string | null;
+  estado: 'VALIDO' | 'ANULADO';
+  motivo_anulacion: string;
+  anulado_por_username: string | null;
+  created_at: string;
+}
+
+export interface MovimientoPayload {
+  capilla: string;
+  cuenta: string;
+  fecha: string;
+  monto: string;
+  detalle: string;
+  glosa: string;
+  nro_comprobante: string;
+}
+
+export interface CierreMensual {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  anio: number;
+  mes: number;
+  total_ingresos: string;
+  total_egresos: string;
+  saldo_anterior: string;
+  saldo_final: string;
+  estado: 'CERRADO' | 'REABIERTO';
+  cerrado_por_username: string | null;
+  fecha: string;
+}
+
+export interface InformeMensual {
+  anio: number;
+  mes: number;
+  capilla: string | null;
+  saldo_anterior: string;
+  grupos: { grupo: GrupoCuenta; tipo: TipoCuenta; total: string; cuentas: { codigo: string; nombre: string; total: string }[] }[];
+  total_ingresos: string;
+  total_egresos: string;
+  saldo: string;
+  cierre: CierreMensual | null;
+}
+
+export interface InformeAnual {
+  anio: number;
+  meses: { mes: number; ingresos: string; egresos: string; saldo: string }[];
+}
+
+export interface InformePorTipo {
+  desde: string;
+  hasta: string;
+  tipos: { tipo: string; cantidad: number; total: string }[];
 }

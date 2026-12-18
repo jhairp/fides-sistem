@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Save, Tags } from 'lucide-react';
-import type { CategoriaTipoEvento, TipoEvento } from '../../../domain/types';
+import type { CategoriaTipoEvento, CuentaContable, TipoEvento } from '../../../domain/types';
+import { contabilidadService } from '../../../services/contabilidad';
+import { SelectBuscador } from '../../../components/common/SelectBuscador';
 import { inputCls, labelCls } from '../../partidas/utils';
 import { CATEGORIAS_TIPO as CATEGORIAS } from '../../eventos/calendario';
 
@@ -21,7 +23,10 @@ export const TipoEventoFormModal: React.FC<Props> = ({ tipo, guardando, error, o
     duracion_minutos: tipo?.duracion_minutos ?? 60,
     admite_varias_intenciones: tipo?.admite_varias_intenciones ?? false,
     precio_base: tipo?.precio_base ?? '0',
+    cuenta_contable: tipo?.cuenta_contable || '',
   });
+  const [cuentas, setCuentas] = useState<CuentaContable[]>([]);
+  useEffect(() => { contabilidadService.cuentas('INGRESO').then((c) => setCuentas(c.filter((x) => x.estado === 'ACTIVA'))).catch(() => setCuentas([])); }, []);
   const set = (k: keyof typeof d, v: string | number | boolean) => setD((x) => ({ ...x, [k]: v }));
 
   const enviar = (e: React.FormEvent) => {
@@ -31,6 +36,7 @@ export const TipoEventoFormModal: React.FC<Props> = ({ tipo, guardando, error, o
       nombre: d.nombre.trim(),
       duracion_minutos: Number(d.duracion_minutos) || 60,
       precio_base: String(d.precio_base || '0'),
+      cuenta_contable: d.cuenta_contable || null,
     };
     if (tipo) delete datos.codigo; // el código no cambia
     onSubmit(datos);
@@ -70,6 +76,11 @@ export const TipoEventoFormModal: React.FC<Props> = ({ tipo, guardando, error, o
             <label className={labelCls}>PRECIO BASE (BS)</label>
             <input type="number" min={0} step="0.01" value={d.precio_base} onChange={(e) => set('precio_base', e.target.value)} className={inputCls} />
           </div>
+        </div>
+        <div>
+          <label className={labelCls}>CUENTA DE INGRESO {tipo ? '' : '*'}</label>
+          <SelectBuscador value={d.cuenta_contable} onChange={(v) => set('cuenta_contable', v)} required={!tipo} className={inputCls}
+            placeholder="SIN CUENTA: VA A 1.1.14 DONACIÓN" opciones={cuentas.map((c) => ({ value: c.id, label: `${c.codigo} ${c.nombre}` }))} />
         </div>
         <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={d.es_comun} onChange={(e) => set('es_comun', e.target.checked)} className="w-4 h-4 accent-blue-600" />

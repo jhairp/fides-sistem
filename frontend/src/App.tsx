@@ -19,6 +19,7 @@ import { RolesFeature } from './features/RolesFeature';
 import { EventosFeature } from './features/eventos/EventosFeature';
 import { TiposEventoFeature } from './features/tiposEvento/TiposEventoFeature';
 import { HorariosFeature } from './features/horarios/HorariosFeature';
+import { ContabilidadFeature } from './features/contabilidad/ContabilidadFeature';
 import { AuditoriaFeature } from './features/AuditoriaFeature';
 import { AuthFeature } from './features/AuthFeature';
 import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
@@ -88,6 +89,7 @@ const MainLayout: React.FC = () => {
             <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
             <Route path="/tipos-evento" element={<ProtectedRoute path="/tipos-evento"><TiposEventoFeature /></ProtectedRoute>} />
             <Route path="/horarios" element={<ProtectedRoute path="/horarios"><HorariosFeature /></ProtectedRoute>} />
+            <Route path="/contabilidad" element={<ProtectedRoute path="/contabilidad"><ContabilidadFeature /></ProtectedRoute>} />
             
             {/* Sección Administración */}
             <Route path="/usuarios" element={<ProtectedRoute path="/usuarios"><UsuariosFeature /></ProtectedRoute>} />
