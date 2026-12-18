@@ -315,6 +315,62 @@ export interface TipoEventoCapilla {
 }
 export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
 
+export type ClaseHorario = 'ATENCION' | 'DESCANSO';
+export type MotivoBloqueo = 'FERIADO' | 'RETIRO' | 'MANTENIMIENTO' | 'OTRO';
+
+/** Franja semanal de atención o descanso (dia_semana 0 = lunes) */
+export interface HorarioAtencion {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  dia_semana: number;
+  hora_inicio: string; // HH:MM:SS
+  hora_fin: string;
+  clase: ClaseHorario;
+  estado: EstadoTipoEvento;
+}
+
+/** Misa fija de la grilla semanal */
+export interface HorarioMisa {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  dia_semana: number;
+  hora: string;
+  tipo_evento_capilla: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  precio_tipo: string;
+  precio_intencion: string | null;
+  admite_varias_intenciones: boolean;
+  vigente_desde: string;
+  vigente_hasta: string | null;
+  estado: EstadoTipoEvento;
+}
+
+/** Feriado, retiro o indisponibilidad (capilla null = toda la parroquia) */
+export interface BloqueoCalendario {
+  id: string;
+  capilla: string | null;
+  capilla_nombre: string | null;
+  inicio: string;
+  fin: string;
+  motivo: MotivoBloqueo;
+  descripcion: string;
+  registrado_por_username: string | null;
+  estado: 'ACTIVO' | 'ANULADO';
+}
+
+/** Evento que impide crear un bloqueo (respuesta 400 del backend) */
+export interface EventoQueImpide {
+  id: string;
+  titulo: string;
+  tipo: string;
+  capilla: string;
+  fecha: string;
+  hora: string;
+}
+
 export interface EventoLiturgico {
   id: string;
   capilla: string;

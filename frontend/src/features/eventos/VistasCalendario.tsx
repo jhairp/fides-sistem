@@ -1,15 +1,28 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Plus, User } from 'lucide-react';
-import type { EventoLiturgico } from '../../domain/types';
-import { DIAS, MESES, estiloTipo, diasDelMes, hora, lunes, mismoDia, porDia, sumarDias, ymd } from './calendario';
+import { Ban, Clock, MapPin, Plus, User } from 'lucide-react';
+import type { BloqueoCalendario, EventoLiturgico } from '../../domain/types';
+import { DIAS, MESES, bloqueosDelDia, estiloTipo, diasDelMes, hora, lunes, mismoDia, porDia, sumarDias, ymd } from './calendario';
 
 interface VistaProps {
   ref_: Date;
   eventos: EventoLiturgico[];
   onEvento: (e: EventoLiturgico) => void;
   onNuevo?: (dia: Date) => void;
+  bloqueos?: BloqueoCalendario[];
 }
+
+/** Franja gris de un bloqueo (feriado, retiro...) con su motivo */
+const Franja: React.FC<{ b: BloqueoCalendario; detalle?: boolean }> = ({ b, detalle }) => {
+  const texto = `${b.motivo}${b.descripcion ? ` · ${b.descripcion}` : ''}${b.capilla_nombre ? ` · ${b.capilla_nombre}` : ' · TODA LA PARROQUIA'}`;
+  return (
+    <div title={texto} onClick={(ev) => ev.stopPropagation()}
+      className="w-full flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-300/70 dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 text-[10px] font-black truncate cursor-default">
+      <Ban className="w-3 h-3 shrink-0" />
+      <span className="truncate">{detalle ? texto : `${b.motivo}${b.descripcion ? ` · ${b.descripcion}` : ''}`}</span>
+    </div>
+  );
+};
 
 const Chip: React.FC<{ e: EventoLiturgico; onClick: () => void; detalle?: boolean }> = ({ e, onClick, detalle }) => (
   <button
@@ -25,7 +38,7 @@ const Chip: React.FC<{ e: EventoLiturgico; onClick: () => void; detalle?: boolea
   </button>
 );
 
-export const VistaMes: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onNuevo }) => {
+export const VistaMes: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onNuevo, bloqueos = [] }) => {
   const mapa = porDia(eventos);
   const hoy = new Date();
   return (
@@ -53,6 +66,7 @@ export const VistaMes: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onNuev
                 </span>
                 {onNuevo && <Plus className="w-3.5 h-3.5 text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity" />}
               </div>
+              {bloqueosDelDia(bloqueos, dia).map((b) => <Franja key={b.id} b={b} />)}
               {lista.slice(0, 3).map((e) => <Chip key={e.id} e={e} onClick={() => onEvento(e)} />)}
               {lista.length > 3 && <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 px-1">+{lista.length - 3} MÁS</p>}
             </motion.div>
@@ -63,7 +77,7 @@ export const VistaMes: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onNuev
   );
 };
 
-export const VistaSemana: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onNuevo }) => {
+export const VistaSemana: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onNuevo, bloqueos = [] }) => {
   const mapa = porDia(eventos);
   const inicio = lunes(ref_);
   const hoy = new Date();
@@ -87,6 +101,7 @@ export const VistaSemana: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onN
                 </button>
               )}
             </div>
+            {bloqueosDelDia(bloqueos, dia).map((b) => <Franja key={b.id} b={b} detalle />)}
             {lista.length === 0 && <p className="text-[10px] text-slate-400 text-center pt-4">SIN EVENTOS</p>}
             {lista.map((e) => <Chip key={e.id} e={e} onClick={() => onEvento(e)} detalle />)}
           </motion.div>
@@ -96,8 +111,15 @@ export const VistaSemana: React.FC<VistaProps> = ({ ref_, eventos, onEvento, onN
   );
 };
 
-export const VistaAgenda: React.FC<VistaProps> = ({ eventos, onEvento }) => {
-  const dias = [...porDia(eventos).entries()];
+export const VistaAgenda: React.FC<VistaProps> = ({ ref_, eventos, onEvento, bloqueos = [] }) => {
+  // Días del mes con eventos o con bloqueos
+  const mapa = porDia(eventos);
+  const finMes = new Date(ref_.getFullYear(), ref_.getMonth() + 1, 0).getDate();
+  for (let n = 1; n <= finMes; n++) {
+    const d = new Date(ref_.getFullYear(), ref_.getMonth(), n);
+    if (bloqueosDelDia(bloqueos, d).length && !mapa.has(ymd(d))) mapa.set(ymd(d), []);
+  }
+  const dias = [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   if (!dias.length) return <p className="p-10 text-center text-xs font-bold text-slate-400 uppercase rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800">No hay eventos en este periodo.</p>;
   return (
     <div className="space-y-3">
@@ -112,6 +134,7 @@ export const VistaAgenda: React.FC<VistaProps> = ({ eventos, onEvento }) => {
               <p className="text-[10px] font-bold text-slate-500">{MESES[d.getMonth()].slice(0, 3)}</p>
             </div>
             <div className="flex-1 space-y-1.5">
+              {bloqueosDelDia(bloqueos, d).map((b) => <Franja key={b.id} b={b} detalle />)}
               {lista.map((e) => (
                 <button key={e.id} type="button" onClick={() => onEvento(e)}
                   className={`w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1 p-2 rounded-xl border cursor-pointer hover:shadow-md transition-all ${estiloTipo(e.tipo_codigo).chip} ${e.estado === 'CANCELADO' ? 'opacity-50 line-through' : ''}`}>

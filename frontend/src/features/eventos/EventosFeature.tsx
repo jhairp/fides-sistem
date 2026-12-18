@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { Capilla, EventoLiturgico, EventoPayload, Persona } from '../../domain/types';
-import { eventosService } from '../../services/eventos';
+import type { BloqueoCalendario, Capilla, EventoLiturgico, EventoPayload, Persona } from '../../domain/types';
+import { eventosService, horariosService } from '../../services/eventos';
 import { institucionService } from '../../services/institucion';
 import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
@@ -37,6 +37,7 @@ export const EventosFeature: React.FC = () => {
   const [vista, setVista] = useState<Vista>('mes');
   const [ref, setRef] = useState(() => new Date());
   const [eventos, setEventos] = useState<EventoLiturgico[]>([]);
+  const [bloqueos, setBloqueos] = useState<BloqueoCalendario[]>([]);
   const [capillas, setCapillas] = useState<Capilla[]>([]);
   const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [filtroCapilla, setFiltroCapilla] = useState('');
@@ -53,6 +54,8 @@ export const EventosFeature: React.FC = () => {
 
   const cargar = useCallback(() => {
     const [d, h] = clave.split('_');
+    // Los bloqueos son solo informativos: si fallan, el calendario se muestra igual
+    horariosService.bloqueos(d, h, filtroCapilla).then(setBloqueos).catch(() => setBloqueos([]));
     return eventosService.listar(d, h, filtroCapilla)
       .then(setEventos)
       .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LOS EVENTOS'), 3000))
@@ -103,7 +106,7 @@ export const EventosFeature: React.FC = () => {
       : ejecutar(() => eventosService.crear(p), 'creado', 'EVENTO PROGRAMADO');
 
   const nuevo = puedeEscribir && capillas.length ? (dia: Date) => { setError(''); setForm({ evento: null, dia }); } : undefined;
-  const props = { ref_: ref, eventos: visibles, onEvento: setDetalle, onNuevo: nuevo };
+  const props = { ref_: ref, eventos: visibles, onEvento: setDetalle, onNuevo: nuevo, bloqueos };
 
   return (
     <div className="space-y-4">

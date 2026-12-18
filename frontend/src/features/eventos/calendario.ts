@@ -1,4 +1,4 @@
-import type { CategoriaTipoEvento, EventoLiturgico } from '../../domain/types';
+import type { BloqueoCalendario, CategoriaTipoEvento, EventoLiturgico } from '../../domain/types';
 
 type Estilo = { chip: string; punto: string };
 // Clases completas escritas para que Tailwind las genere
@@ -55,4 +55,13 @@ export const porDia = (eventos: EventoLiturgico[]) => {
     m.set(k, [...(m.get(k) || []), e]);
   }
   return m;
+};
+
+export const DIAS_LARGOS = ['LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO', 'DOMINGO'];
+
+/** Bloqueos que tocan el día local d */
+export const bloqueosDelDia = (bloqueos: BloqueoCalendario[], d: Date) => {
+  const ini = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const fin = sumarDias(ini, 1);
+  return bloqueos.filter((b) => new Date(b.inicio) < fin && new Date(b.fin) > ini);
 };

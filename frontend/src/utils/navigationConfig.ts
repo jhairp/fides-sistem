@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard,
+  Clock,
   Contact,
   BookOpenCheck,
   BookOpen,
@@ -156,6 +157,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Tipos de Evento',
         icon: Tags,
         roles: ['SUPERADMIN', 'ADMINISTRADOR']
+      },
+      {
+        id: 'horarios',
+        path: '/horarios',
+        label: 'Horarios y Bloqueos',
+        icon: Clock,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
       }
     ]
   },
