@@ -26,6 +26,7 @@ export interface Capilla {
   parroquia?: string;
   parroquia_nombre?: string;
   telefono?: string;
+  whatsapp?: string | null;
   es_sede_principal?: boolean;
   ciudad?: string;
   municipio?: string;
@@ -278,19 +279,131 @@ export interface Rol {
   permiso_ids?: number[];
 }
 
-export type TipoEvento =
-  | 'MISA' | 'MISA_DIFUNTOS' | 'MISA_SALUD' | 'ACCION_GRACIAS' | 'BAUTISMO_COLECTIVO'
-  | 'PRIMERA_COMUNION' | 'CONFIRMACION' | 'MATRIMONIO' | 'OTRO';
+export type CategoriaTipoEvento = 'MISA' | 'SACRAMENTO' | 'BENDICION' | 'OTRO';
+export type EstadoTipoEvento = 'ACTIVO' | 'INACTIVO';
+
+/** Catálogo general de tipos de evento (solo SUPERADMIN/ADMINISTRADOR lo editan) */
+export interface TipoEvento {
+  id: string;
+  codigo: string;
+  nombre: string;
+  categoria: CategoriaTipoEvento;
+  es_comun: boolean;
+  duracion_minutos: number;
+  admite_varias_intenciones: boolean;
+  precio_base: string; // decimal en Bs
+  cuenta_contable: string | null; // cuenta de ingreso; vacía = 1.1.14 Donación
+  cuenta_contable_codigo?: string | null;
+  cuenta_contable_nombre?: string | null;
+  estado: EstadoTipoEvento;
+}
+
+/** Tipo de evento ofrecido por una capilla, con su precio */
+export interface TipoEventoCapilla {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  tipo_evento: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  categoria: CategoriaTipoEvento;
+  es_comun: boolean;
+  admite_varias_intenciones: boolean;
+  tipo_estado: EstadoTipoEvento;
+  precio: string; // decimal en Bs
+  duracion_minutos: number | null;
+  duracion_efectiva: number;
+  estado: EstadoTipoEvento;
+}
 export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
+
+export type ClaseHorario = 'ATENCION' | 'DESCANSO';
+export type MotivoBloqueo = 'CANCELACION' | 'FERIADO' | 'RETIRO' | 'MANTENIMIENTO' | 'OTRO';
+
+/** Franja semanal de atención o descanso (dia_semana 0 = lunes) */
+export interface HorarioAtencion {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  dia_semana: number;
+  hora_inicio: string; // HH:MM:SS
+  hora_fin: string;
+  clase: ClaseHorario;
+  estado: EstadoTipoEvento;
+}
+
+/** Misa fija de la grilla semanal */
+export interface HorarioMisa {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  dia_semana: number;
+  hora: string;
+  tipo_evento_capilla: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  precio_tipo: string;
+  precio_intencion: string | null;
+  admite_varias_intenciones: boolean;
+  vigente_desde: string;
+  vigente_hasta: string | null;
+  estado: EstadoTipoEvento;
+}
+
+/** Feriado, retiro o indisponibilidad (capilla null = toda la parroquia) */
+export interface BloqueoCalendario {
+  id: string;
+  capilla: string | null;
+  capilla_nombre: string | null;
+  inicio: string;
+  fin: string;
+  motivo: MotivoBloqueo;
+  descripcion: string;
+  registrado_por_username: string | null;
+  estado: 'ACTIVO' | 'ANULADO';
+}
+
+/** Respuesta de /liturgia/disponibilidad/ (fechas ISO con zona) */
+export interface Disponibilidad {
+  capilla: string;
+  capilla_nombre: string;
+  desde: string;
+  hasta: string;
+  configurado: boolean;
+  libres: { inicio: string; fin: string }[];
+  descansos: { inicio: string; fin: string }[];
+  misas: {
+    horario_misa: string;
+    inicio: string;
+    fin: string;
+    tipo_evento_capilla: string;
+    tipo_codigo: string;
+    tipo_nombre: string;
+    precio: string;
+    admite_varias_intenciones: boolean;
+  }[];
+  bloqueos: { id: string; inicio: string; fin: string; motivo: MotivoBloqueo; descripcion: string; toda_la_parroquia: boolean }[];
+}
+
+/** Evento que impide crear un bloqueo (respuesta 400 del backend) */
+export interface EventoQueImpide {
+  id: string;
+  titulo: string;
+  tipo: string;
+  capilla: string;
+  fecha: string;
+  hora: string;
+}
 
 export interface EventoLiturgico {
   id: string;
   capilla: string;
   capilla_nombre: string;
-  tipo: TipoEvento;
+  tipo_evento_capilla: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  precio: string;
   titulo: string;
-  intencion?: string;
-  solicitante?: string;
   fecha_hora_inicio: string;
   fecha_hora_fin: string;
   duracion_minutos: number;
@@ -299,29 +412,81 @@ export interface EventoLiturgico {
   estado: EstadoEvento;
   observaciones?: string;
   registrado_por_username?: string;
+  /** null = celebración sin reservas; las solicitudes sin pago no llegan al calendario */
+  estado_pago: EstadoReserva | null;
+  intenciones?: number; // solo personal
+  saldo?: string; // solo personal
+}
+
+export type EstadoReserva = 'SOLICITADA' | 'PAGO_PARCIAL' | 'PAGADA' | 'CANCELADA';
+export type MetodoPago = 'QR' | 'EFECTIVO';
+
+/** Intención o solicitud sobre un evento; el monto se congela al crearla */
+export interface Reserva {
+  id: string;
+  evento: string;
+  evento_titulo: string;
+  evento_inicio: string;
+  evento_estado: EstadoEvento;
+  capilla: string;
+  capilla_nombre: string;
+  tipo_evento_capilla: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  solicitante_nombre: string;
+  solicitante_telefono: string;
+  usuario: number | null;
+  persona: string | null;
+  intencion: string;
+  cantidad: number;
+  monto_total: string;
+  pagado: string;
+  saldo: string;
+  estado: EstadoReserva;
+  origen: 'PRESENCIAL' | 'WEB' | 'WHATSAPP';
+  observaciones: string;
+  registrado_por_username: string | null;
+  created_at: string;
+}
+
+export interface PagoReserva {
+  id: string;
+  reserva: string;
+  monto: string;
+  fecha: string;
+  metodo: MetodoPago;
+  nro_recibo: string;
+  registrado_por_username: string | null;
+  estado: 'VALIDO' | 'ANULADO';
+  motivo_anulacion: string;
+  anulado_por_username: string | null;
+  created_at: string;
+}
+
+export interface ReservaPayload {
+  evento: string;
+  solicitante_nombre: string;
+  solicitante_telefono: string;
+  intencion: string;
+  cantidad: number;
+  origen: 'PRESENCIAL' | 'WHATSAPP';
+}
+
+export interface PagoPayload {
+  monto: string;
+  metodo: MetodoPago;
+  nro_recibo: string;
 }
 
 export interface EventoPayload {
   capilla: string;
-  tipo: TipoEvento;
+  tipo_evento_capilla: string;
   titulo: string;
-  intencion: string;
-  solicitante: string;
   fecha_hora_inicio: string;
   duracion_minutos: number;
   sacerdote: string | null;
   estado?: 'PROGRAMADO' | 'CELEBRADO';
   observaciones: string;
-}
-
-export interface CertificateRequest {
-  id: string;
-  tipo_sacramento: 'BAUTISMO' | 'MATRIMONIO';
-  titular_nombre: string;
-  fecha_emision: string;
-  codigo_verificacion_qr: string;
-  firmado_por: string;
-  estado: 'EMITIDO' | 'ANULADO';
 }
 
 export interface AuditLog {
@@ -395,4 +560,87 @@ export interface PaginatedResponse<T> {
   next: string | null;
   previous: string | null;
   results: T[];
+}
+
+// ── Contabilidad ──
+export type TipoCuenta = 'INGRESO' | 'EGRESO';
+export type GrupoCuenta = 'INGRESOS_GENERALES' | 'EGRESOS_ADMINISTRATIVOS' | 'EGRESOS_OPERATIVOS';
+
+export interface CuentaContable {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: TipoCuenta;
+  grupo: GrupoCuenta;
+  estado: 'ACTIVA' | 'INACTIVA';
+}
+
+export interface MovimientoContable {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  cuenta: string;
+  cuenta_codigo: string;
+  cuenta_nombre: string;
+  tipo: TipoCuenta;
+  fecha: string;
+  monto: string;
+  detalle: string;
+  glosa: string;
+  nro_comprobante: string;
+  origen: 'RESERVA' | 'MANUAL' | 'IMPORTACION';
+  reserva: string | null;
+  registrado_por_username: string | null;
+  estado: 'VALIDO' | 'ANULADO';
+  motivo_anulacion: string;
+  anulado_por_username: string | null;
+  created_at: string;
+}
+
+export interface MovimientoPayload {
+  capilla: string;
+  cuenta: string;
+  fecha: string;
+  monto: string;
+  detalle: string;
+  glosa: string;
+  nro_comprobante: string;
+}
+
+export interface CierreMensual {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  anio: number;
+  mes: number;
+  total_ingresos: string;
+  total_egresos: string;
+  saldo_anterior: string;
+  saldo_final: string;
+  estado: 'CERRADO' | 'REABIERTO';
+  cerrado_por_username: string | null;
+  fecha: string;
+}
+
+export interface InformeMensual {
+  anio: number;
+  mes: number;
+  capilla: string | null;
+  saldo_anterior: string;
+  grupos: { grupo: GrupoCuenta; tipo: TipoCuenta; total: string; cuentas: { codigo: string; nombre: string; total: string }[] }[];
+  total_ingresos: string;
+  total_egresos: string;
+  saldo: string;
+  cierre: CierreMensual | null;
+}
+
+export interface InformeAnual {
+  anio: number;
+  meses: { mes: number; ingresos: string; egresos: string; saldo: string }[];
+}
+
+export interface InformePorTipo {
+  desde: string;
+  hasta: string;
+  tipos: { tipo: string; cantidad: number; total: string }[];
 }

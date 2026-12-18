@@ -17,7 +17,9 @@ import { OCRFeature } from './features/OCRFeature';
 import { UsuariosFeature } from './features/UsuariosFeature';
 import { RolesFeature } from './features/RolesFeature';
 import { EventosFeature } from './features/eventos/EventosFeature';
-import { ComprobantesFeature } from './features/ComprobantesFeature';
+import { TiposEventoFeature } from './features/tiposEvento/TiposEventoFeature';
+import { HorariosFeature } from './features/horarios/HorariosFeature';
+import { ContabilidadFeature } from './features/contabilidad/ContabilidadFeature';
 import { AuditoriaFeature } from './features/AuditoriaFeature';
 import { AuthFeature } from './features/AuthFeature';
 import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
@@ -85,7 +87,9 @@ const MainLayout: React.FC = () => {
             <Route path="/parroquias" element={<ProtectedRoute path="/parroquias"><ParroquiasFeature /></ProtectedRoute>} />
             <Route path="/libros" element={<ProtectedRoute path="/libros"><LibrosFeature /></ProtectedRoute>} />
             <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
-            <Route path="/comprobantes" element={<ProtectedRoute path="/comprobantes"><ComprobantesFeature /></ProtectedRoute>} />
+            <Route path="/tipos-evento" element={<ProtectedRoute path="/tipos-evento"><TiposEventoFeature /></ProtectedRoute>} />
+            <Route path="/horarios" element={<ProtectedRoute path="/horarios"><HorariosFeature /></ProtectedRoute>} />
+            <Route path="/contabilidad" element={<ProtectedRoute path="/contabilidad"><ContabilidadFeature /></ProtectedRoute>} />
             
             {/* Sección Administración */}
             <Route path="/usuarios" element={<ProtectedRoute path="/usuarios"><UsuariosFeature /></ProtectedRoute>} />

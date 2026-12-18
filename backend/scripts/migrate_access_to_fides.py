@@ -18,6 +18,7 @@ django.setup()
 from django.contrib.auth import get_user_model  # noqa: E402
 from django.db import connection, transaction  # noqa: E402
 
+from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos_comunes  # noqa: E402
 from apps.sacramentos.models import (  # noqa: E402
     CapillaModel,
     LibroSacramentalModel,
@@ -331,7 +332,7 @@ def migrate_external_chapels(stats):
             stats["capillas_externas_skipped"] += 1
             continue
         nombre = clean(row["parnombre"], max_length=150) or f"PARROQUIA EXTERNA {legacy_ref}"
-        CapillaModel.objects.create(
+        chapel = CapillaModel.objects.create(
             parroquia=parroquia,
             nombre=nombre,
             ciudad=clean(row["parlugar"], max_length=100) or "SIN CIUDAD",
@@ -342,6 +343,8 @@ def migrate_external_chapels(stats):
             legacy_source="access_tabparroquias",
             legacy_ref=legacy_ref,
         )
+        # Tipos de evento comunes: quedan registrados pero INACTIVOS (legacy_source) en parroquias externas
+        ofrecer_tipos_comunes(chapel)
         stats["capillas_externas_created"] += 1
 
 

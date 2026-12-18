@@ -140,3 +140,20 @@ class PermisosInstitucionTests(APITestCase):
         self.assertEqual(r.data['por_anio'], [{'anio': 2020, 'BAUTISMO': 1}])
         self.client.force_authenticate(self.parroco)
         self.assertEqual(self.client.get('/api/sacramentos/estadisticas/').data['totales']['bautismos'], 0)
+
+    def test_feligres_sin_dashboard_ni_capilla(self):
+        self.client.force_authenticate(usuario('fel', 'FELIGRES'))
+        self.assertEqual(self.client.get('/api/sacramentos/estadisticas/').status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.admin)
+        url = '/api/auth/users/'
+        base = {'email': '', 'password': 'Clave-Segura-123', 'nombres': 'ANA', 'apellido_paterno': 'LOPEZ', 'role': 'FELIGRES'}
+        r = self.client.post(url, {**base, 'username': 'fel2', 'capillas': [str(self.capilla.id)]}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('capillas', r.data)
+        r = self.client.post(url, {**base, 'username': 'fel3'}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        # un usuario que pasa a FELIGRES pierde sus capillas
+        sac = usuario('sac9', 'SACERDOTE', self.capilla)
+        r = self.client.patch(f'{url}{sac.id}/', {'role': 'FELIGRES'}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertEqual(sac.capillas.count(), 0)

@@ -81,9 +81,20 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`NotaMarginalModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`AuditoriaPartidaModel`** | *(Sin campo)* | - | Registro histórico inmutable | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`RolModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
+| **`TipoEventoModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (deja de ofrecerse; los eventos se conservan) |
+| **`TipoEventoCapillaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (la capilla deja de ofrecer el tipo) |
+| **`HorarioAtencionModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` |
+| **`HorarioMisaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` |
+| **`BloqueoCalendarioModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'ANULADO'` | **Masculino** | Anulación: `estado = 'ANULADO'` |
+| **`ReservaEventoModel`** | `estado` | `CharField(20)` | `'SOLICITADA'`, `'PAGO_PARCIAL'`, `'PAGADA'`, `'CANCELADA'` | **Femenino** | Cancelación: `estado = 'CANCELADA'` (solo sin pagos válidos; el estado se deriva de los pagos) |
+| **`CuentaContableModel`** | `estado` | `CharField(20)` | `'ACTIVA'`, `'INACTIVA'` | **Femenino** | Baja lógica: `estado = 'INACTIVA'` (plan de cuentas; código único) |
+| **`MovimientoContableModel`** | `estado` | `CharField(10)` | `'VALIDO'`, `'ANULADO'` | **Masculino** | Anulación con motivo (`DELETE` con `motivo`); los de origen `RESERVA` se anulan anulando el pago |
+| **`CierreMensualModel`** | `estado` | `CharField(10)` | `'CERRADO'`, `'REABIERTO'` | **Masculino** | Sin `DELETE`: reabrir es una acción (`POST /cierres/reabrir/`) |
+| **`PagoReservaModel`** | `estado` | `CharField(10)` | `'VALIDO'`, `'ANULADO'` | **Masculino** | Sin `DELETE`: anulación con motivo (`POST /pagos/{id}/anular/`) |
 
 > [!NOTE]
 > `PersonaModel.estado` se agregó en la migración `sacramentos.0004_personamodel_estado` (Fase 1.3).
+> `TipoEventoModel` (`tipos_evento`) y `TipoEventoCapillaModel` (`tipos_evento_capilla`, único por capilla + tipo, con el precio en Bs) se agregaron en `liturgia.0002`–`0004`; `EventoLiturgicoModel.tipo_evento_capilla` reemplaza al antiguo campo `tipo`.
 
 ---
 

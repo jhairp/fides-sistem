@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Save } from 'lucide-react';
+import { Plus, Save, X } from 'lucide-react';
 import type {
   BautismoPayload,
   BautizadoDatos,
@@ -89,7 +89,7 @@ export const BautismoFormModal: React.FC<Props> = ({
             <Plus className="w-4 h-4 text-blue-600" />
             {bautismo ? 'EDITAR PARTIDA DE BAUTISMO' : 'INSCRIPCIÓN DE PARTIDA DE BAUTISMO'}
           </h3>
-          <button onClick={onClose} className="text-slate-400 font-bold text-sm cursor-pointer">✕</button>
+          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Cerrar"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={enviar} className="space-y-4 text-xs uppercase font-bold">

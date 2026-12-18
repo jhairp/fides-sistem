@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard,
+  Clock,
   Contact,
   BookOpenCheck,
   BookOpen,
@@ -13,8 +14,9 @@ import {
   Users,
   ShieldCheck,
   Calendar,
-  QrCode,
-  ClipboardList
+  ClipboardList,
+  Tags,
+  Landmark
 } from 'lucide-react';
 
 export type UserRole =
@@ -73,7 +75,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/dashboard',
         label: 'Dashboard',
         icon: LayoutDashboard,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES']
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE']
       },
       {
         id: 'personas',
@@ -151,11 +153,25 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES']
       },
       {
-        id: 'comprobantes',
-        path: '/comprobantes',
-        label: 'Certificados QR',
-        icon: QrCode,
-        roles: CLERGY_AND_ADMIN
+        id: 'tipos-evento',
+        path: '/tipos-evento',
+        label: 'Tipos de Evento',
+        icon: Tags,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR']
+      },
+      {
+        id: 'horarios',
+        path: '/horarios',
+        label: 'Horarios y Bloqueos',
+        icon: Clock,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
+      },
+      {
+        id: 'contabilidad',
+        path: '/contabilidad',
+        label: 'Contabilidad',
+        icon: Landmark,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SECRETARIO']
       }
     ]
   },
@@ -206,6 +222,10 @@ export const getRouteRoles = (pathOrId: string): UserRole[] => {
 export const getDefaultPathForRole = (role?: string): string => {
   if (role === 'SECRETARIO') {
     return '/busqueda-sacramentos';
+  }
+  // El feligrés no tiene dashboard: entra directo al calendario
+  if (role === 'FELIGRES') {
+    return '/eventos';
   }
   return '/dashboard';
 };

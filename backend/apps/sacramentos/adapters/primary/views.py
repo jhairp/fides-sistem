@@ -110,16 +110,18 @@ class CapillaViewSet(viewsets.ModelViewSet):
         return super().paginate_queryset(queryset)
 
     def perform_create(self, serializer):
+        # Import diferido: liturgia depende de sacramentos (FK a capilla), no al revés en la carga
+        from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos_comunes
         user = self.request.user
         ids = capillas_en_jurisdiccion(user)
-        if ids is None:
-            serializer.save()
-            return
         # PARROCO: solo en la parroquia de sus capillas; la nueva capilla queda asignada a él
-        parroquia = serializer.validated_data.get('parroquia')
-        if not user.capillas.filter(parroquia=parroquia).exists():
+        if ids is not None and not user.capillas.filter(parroquia=serializer.validated_data.get('parroquia')).exists():
             raise PermissionDenied("Solo puede crear capillas en su parroquia.")
-        user.capillas.add(serializer.save())
+        with transaction.atomic():
+            capilla = serializer.save()
+            ofrecer_tipos_comunes(capilla)
+            if ids is not None:
+                user.capillas.add(capilla)
 
     def perform_update(self, serializer):
         exigir_roles_de_baja(self.request, self, serializer)
@@ -833,9 +835,10 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
 class EstadisticasViewSet(viewsets.ViewSet):
     """
     GET /estadisticas/: totales y partidas por año (últimos 12 años con registros) y por sacramento,
-    siempre dentro de la jurisdicción del usuario. Solo lectura, cualquier usuario autenticado.
+    siempre dentro de la jurisdicción del usuario. Solo lectura del personal parroquial (FELIGRES no tiene dashboard).
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_GOBIERNO | {'SACERDOTE', 'SECRETARIO'}
 
     def list(self, request):
         from django.db.models.functions import ExtractYear

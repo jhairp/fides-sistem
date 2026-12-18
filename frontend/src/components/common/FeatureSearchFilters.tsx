@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search, X } from 'lucide-react';
+import { SelectBuscador } from './SelectBuscador';
 
 export interface SelectFilterOption {
   label: string;
@@ -59,20 +60,13 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
 
         {selectFilters.map((filter, index) => (
           <div key={index} className="relative min-w-[150px]">
-            <select
+            <SelectBuscador
               value={filter.value}
-              onChange={(e) => filter.onChange(e.target.value)}
+              onChange={filter.onChange}
+              placeholder={filter.placeholder}
+              opciones={filter.options}
               className="w-full p-2 pr-8 rounded-xl bg-blue-50/50 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold uppercase cursor-pointer outline-none focus:ring-2 focus:ring-blue-600"
-            >
-              {filter.placeholder && (
-                <option value="">{filter.placeholder}</option>
-              )}
-              {filter.options.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         ))}
 

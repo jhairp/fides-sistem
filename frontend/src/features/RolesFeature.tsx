@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Plus, Edit3 } from 'lucide-react';
+import { ShieldCheck, Plus, Edit3, X } from 'lucide-react';
 import { apiService } from '../services/api';
 import type { Rol, Permiso } from '../domain/types';
 import { EditButton } from '../components/common/TableButtons';
@@ -180,7 +180,7 @@ export const RolesFeature: React.FC = () => {
                 {editingRol ? <Edit3 className="w-4 h-4 text-amber-500" /> : <Plus className="w-4 h-4 text-blue-600" />}
                 {editingRol ? 'EDITAR ROL Y PERMISOS' : 'NUEVO ROL Y PERMISOS'}
               </h3>
-              <button onClick={closeModal} className="text-slate-400 font-bold text-sm cursor-pointer">✕</button>
+              <button onClick={closeModal} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Cerrar"><X className="w-5 h-5" /></button>
             </div>
             
             <div className="overflow-y-auto p-5">

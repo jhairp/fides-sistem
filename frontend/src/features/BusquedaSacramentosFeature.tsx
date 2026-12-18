@@ -154,7 +154,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
           )}
           {s.titular_secundario && (
             <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase pl-5 flex items-center gap-1">
-              <span>💍 CÓNYUGE:</span>
+              <Heart className="w-3 h-3" /><span>CÓNYUGE:</span>
               <span>{s.titular_secundario}</span>
             </p>
           )}

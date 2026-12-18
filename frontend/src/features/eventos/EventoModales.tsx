@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Ban, CalendarPlus, CheckCircle2, Clock, Edit3, MapPin, Save, User, X } from 'lucide-react';
-import type { Capilla, EventoLiturgico, EventoPayload, Persona, TipoEvento } from '../../domain/types';
+import type { Capilla, EventoLiturgico, EventoPayload, MetodoPago, Persona, TipoEventoCapilla } from '../../domain/types';
+import { ReservasPanel } from './components/ReservasPanel';
+import { tiposEventoService } from '../../services/eventos';
 import { inputCls, labelCls } from '../partidas/utils';
-import { TIPOS_EVENTO, hora, ymd } from './calendario';
+import { CAJA_MODAL, bs, estiloTipo, hora, ymd } from './calendario';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
-const Fondo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Fondo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">{children}</div>
 );
-const caja = 'relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 text-xs uppercase font-bold';
+const caja = CAJA_MODAL;
 
 interface FormProps {
   evento: EventoLiturgico | null; // null = nuevo
@@ -17,16 +20,25 @@ interface FormProps {
   guardando: boolean;
   error: string;
   onClose: () => void;
-  onSubmit: (p: EventoPayload) => void;
+  onSubmit: (p: EventoPayload, inicial?: ReservaInicial) => void;
+}
+
+/** Al crear un evento se puede registrar la primera reserva y su pago (si no, el evento queda sin reservas). */
+export interface ReservaInicial {
+  solicitante_nombre: string;
+  solicitante_telefono: string;
+  intencion: string;
+  cantidad: number;
+  monto: string;
+  metodo: MetodoPago | '';
+  nro_recibo: string;
 }
 
 export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sacerdotes, guardando, error, onClose, onSubmit }) => {
   const [d, setD] = useState({
     capilla: evento?.capilla || capillas[0]?.id || '',
-    tipo: (evento?.tipo || 'MISA') as TipoEvento,
-    titulo: evento?.titulo || 'MISA',
-    intencion: evento?.intencion || '',
-    solicitante: evento?.solicitante || '',
+    tipo_evento_capilla: evento?.tipo_evento_capilla || '',
+    titulo: evento?.titulo || '',
     fecha: evento ? ymd(new Date(evento.fecha_hora_inicio)) : ymd(dia),
     hora: evento ? hora(evento.fecha_hora_inicio) : '08:00',
     duracion_minutos: evento?.duracion_minutos || 60,
@@ -34,16 +46,44 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
     observaciones: evento?.observaciones || '',
   });
   const set = (k: keyof typeof d, v: string | number) => setD((x) => ({ ...x, [k]: v }));
-  const cambiarTipo = (t: TipoEvento) =>
-    setD((x) => ({ ...x, tipo: t, titulo: !x.titulo || Object.values(TIPOS_EVENTO).some((v) => v.label === x.titulo) || x.titulo === 'MISA' ? TIPOS_EVENTO[t].label : x.titulo }));
+  const [ini, setIni] = useState<ReservaInicial>({ solicitante_nombre: '', solicitante_telefono: '', intencion: '', cantidad: 1, monto: '', metodo: '', nro_recibo: '' });
+  const setI = (k: keyof ReservaInicial, v: string | number) => setIni((x) => ({ ...x, [k]: v }));
+
+  // Tipos que ofrece la capilla elegida (con su precio); el evento editado conserva su tipo aunque se haya dado de baja
+  const [ofertas, setOfertas] = useState<TipoEventoCapilla[]>([]);
+  const [cargandoTipos, setCargandoTipos] = useState(true);
+  useEffect(() => {
+    if (!d.capilla) return;
+    let vigente = true;
+    tiposEventoService.ofertas(d.capilla)
+      .then((o) => { if (vigente) setOfertas(o); })
+      .catch(() => { if (vigente) setOfertas([]); })
+      .finally(() => { if (vigente) setCargandoTipos(false); });
+    return () => { vigente = false; };
+  }, [d.capilla]);
+  const disponibles = ofertas.filter((o) => (o.estado === 'ACTIVO' && o.tipo_estado === 'ACTIVO') || o.id === evento?.tipo_evento_capilla);
+  const elegido = ofertas.find((o) => o.id === d.tipo_evento_capilla);
+
+  const cambiarCapilla = (capilla: string) => {
+    setCargandoTipos(true);
+    setD((x) => ({ ...x, capilla, tipo_evento_capilla: '' }));
+  };
+  const cambiarTipo = (o: TipoEventoCapilla) =>
+    setD((x) => ({
+      ...x,
+      tipo_evento_capilla: o.id,
+      // El título sigue al tipo mientras no se haya escrito uno propio
+      titulo: !x.titulo || ofertas.some((v) => v.tipo_nombre === x.titulo) ? o.tipo_nombre : x.titulo,
+      duracion_minutos: evento ? x.duracion_minutos : o.duracion_efectiva,
+    }));
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit({
-      capilla: d.capilla, tipo: d.tipo, titulo: d.titulo, intencion: d.intencion, solicitante: d.solicitante,
+      capilla: d.capilla, tipo_evento_capilla: d.tipo_evento_capilla, titulo: d.titulo,
       fecha_hora_inicio: new Date(`${d.fecha}T${d.hora}:00`).toISOString(),
       duracion_minutos: Number(d.duracion_minutos), sacerdote: d.sacerdote || null, observaciones: d.observaciones,
-    });
+    }, !evento && ini.solicitante_nombre.trim() ? ini : undefined);
   };
 
   return (
@@ -53,24 +93,36 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
           <CalendarPlus className="w-4 h-4 text-blue-600" /> {evento ? 'EDITAR EVENTO' : 'NUEVO EVENTO'}
         </h3>
         {error && <p className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 normal-case">{error}</p>}
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(TIPOS_EVENTO) as TipoEvento[]).map((t) => (
-            <button key={t} type="button" onClick={() => cambiarTipo(t)}
-              className={`px-2 py-1 rounded-lg border text-[10px] font-black cursor-pointer transition-all ${TIPOS_EVENTO[t].chip} ${d.tipo === t ? 'ring-2 ring-blue-500 scale-105' : 'opacity-60 hover:opacity-100'}`}>
-              {TIPOS_EVENTO[t].label}
-            </button>
-          ))}
+        <div>
+          <label className={labelCls}>TIPO DE EVENTO *</label>
+          {cargandoTipos ? (
+            <p className="text-slate-400">CARGANDO TIPOS DE LA CAPILLA...</p>
+          ) : disponibles.length === 0 ? (
+            <p className="text-rose-600">ESTA CAPILLA NO TIENE TIPOS DE EVENTO HABILITADOS. PIDA AL ADMINISTRADOR QUE LOS CONFIGURE.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {disponibles.map((o) => (
+                <button key={o.id} type="button" onClick={() => cambiarTipo(o)}
+                  className={`px-2 py-1 rounded-lg border text-[10px] font-black cursor-pointer transition-all ${estiloTipo(o.tipo_codigo).chip} ${d.tipo_evento_capilla === o.id ? 'ring-2 ring-blue-500 scale-105' : 'opacity-60 hover:opacity-100'}`}>
+                  {o.tipo_nombre} · {bs(o.precio)}
+                </button>
+              ))}
+            </div>
+          )}
+          {elegido && (
+            <p className="mt-1 text-[10px] text-slate-500">
+              PRECIO: {bs(elegido.precio)}{elegido.admite_varias_intenciones ? ' · ADMITE VARIAS INTENCIONES EN EL MISMO HORARIO' : ''}
+            </p>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>TÍTULO *</label>
-            <input required value={d.titulo} onChange={(e) => set('titulo', e.target.value.toUpperCase())} className={inputCls} />
+            <input required value={d.titulo} onChange={(e) => set('titulo', e.target.value.toUpperCase())} placeholder="SE USA EL NOMBRE DEL TIPO" className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>CAPILLA *</label>
-            <select required value={d.capilla} onChange={(e) => set('capilla', e.target.value)} className={inputCls}>
-              {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+            <SelectBuscador required value={d.capilla} onChange={cambiarCapilla} className={inputCls} opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
           </div>
         </div>
         <div className="grid grid-cols-4 gap-3">
@@ -88,27 +140,60 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
           </div>
           <div>
             <label className={labelCls}>SACERDOTE</label>
-            <select value={d.sacerdote} onChange={(e) => set('sacerdote', e.target.value)} className={inputCls}>
-              <option value="">— SIN ASIGNAR —</option>
-              {sacerdotes.map((s) => <option key={s.id} value={s.id}>{s.nombre_completo || `${s.nombres} ${s.apellido_paterno}`}</option>)}
-            </select>
+            <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder="— SIN ASIGNAR —" opciones={sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || `${s.nombres} ${s.apellido_paterno}` }))} />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>INTENCIÓN</label>
-            <textarea rows={2} value={d.intencion} onChange={(e) => set('intencion', e.target.value.toUpperCase())} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>SOLICITANTE</label>
-            <input value={d.solicitante} onChange={(e) => set('solicitante', e.target.value.toUpperCase())} className={inputCls} />
-            <label className={`${labelCls} mt-2`}>OBSERVACIONES</label>
-            <input value={d.observaciones} onChange={(e) => set('observaciones', e.target.value.toUpperCase())} className={inputCls} />
-          </div>
+        <div>
+          <label className={labelCls}>OBSERVACIONES</label>
+          <input value={d.observaciones} onChange={(e) => set('observaciones', e.target.value.toUpperCase())} className={inputCls} />
         </div>
+        {!evento && (
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <p className="text-slate-500">PRIMERA RESERVA (OPCIONAL) · SIN PAGO QUEDA EN SOLICITUDES PENDIENTES Y NO APARTA EL HORARIO</p>
+            <div className="grid grid-cols-4 gap-3">
+              <div className="col-span-2">
+                <label className={labelCls}>SOLICITANTE</label>
+                <input value={ini.solicitante_nombre} onChange={(e) => setI('solicitante_nombre', e.target.value.toUpperCase())} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>TELÉFONO</label>
+                <input maxLength={20} value={ini.solicitante_telefono} onChange={(e) => setI('solicitante_telefono', e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>CANTIDAD</label>
+                <input type="number" min={1} max={50} value={ini.cantidad} onChange={(e) => setI('cantidad', Number(e.target.value))} className={inputCls} />
+              </div>
+              <div className="col-span-4">
+                <label className={labelCls}>INTENCIÓN</label>
+                <input value={ini.intencion} onChange={(e) => setI('intencion', e.target.value.toUpperCase())} className={inputCls} />
+              </div>
+              {ini.solicitante_nombre.trim() && (
+                <>
+                  <div>
+                    <label className={labelCls}>PAGO INICIAL (BS)</label>
+                    <input type="number" min="0" step="0.01" value={ini.monto} placeholder={elegido ? bs(Number(elegido.precio) * (ini.cantidad || 1)) : ''}
+                      onChange={(e) => setI('monto', e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>MÉTODO {Number(ini.monto) > 0 ? '*' : ''}</label>
+                    <select required={Number(ini.monto) > 0} value={ini.metodo} onChange={(e) => setI('metodo', e.target.value)} className={inputCls}>
+                      <option value="">SELECCIONE</option>
+                      <option value="EFECTIVO">EFECTIVO</option>
+                      <option value="QR">QR</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className={labelCls}>N° RECIBO</label>
+                    <input maxLength={50} value={ini.nro_recibo} onChange={(e) => setI('nro_recibo', e.target.value.toUpperCase())} className={inputCls} />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-          <button type="submit" disabled={guardando} className="px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md flex items-center gap-2 cursor-pointer">
+          <button type="submit" disabled={guardando || !d.tipo_evento_capilla} className="px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md flex items-center gap-2 cursor-pointer">
             <Save className="w-4 h-4" /> {guardando ? 'GUARDANDO...' : 'GUARDAR'}
           </button>
         </div>
@@ -121,6 +206,8 @@ interface DetalleProps {
   evento: EventoLiturgico;
   puedeEditar: boolean;
   puedeCancelar: boolean;
+  /** Cambió una reserva o un pago: recargar el calendario */
+  onReservas?: (mensaje: string) => void;
   ocupado: boolean;
   onClose: () => void;
   onEditar: () => void;
@@ -128,7 +215,7 @@ interface DetalleProps {
   onCancelar: (motivo: string) => void;
 }
 
-export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEditar, puedeCancelar, ocupado, onClose, onEditar, onCelebrado, onCancelar }) => {
+export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEditar, puedeCancelar, onReservas, ocupado, onClose, onEditar, onCelebrado, onCancelar }) => {
   const [motivo, setMotivo] = useState<string | null>(null);
   const programado = e.estado === 'PROGRAMADO';
   const yaPaso = new Date(e.fecha_hora_inicio) <= new Date();
@@ -139,7 +226,7 @@ export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEdi
       <div className={caja}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <span className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-black ${TIPOS_EVENTO[e.tipo].chip}`}>{TIPOS_EVENTO[e.tipo].label}</span>
+            <span className={`inline-block px-2 py-0.5 rounded-md border text-[10px] font-black ${estiloTipo(e.tipo_codigo).chip}`}>{e.tipo_nombre}</span>
             <h3 className="text-base text-slate-900 dark:text-slate-100 mt-1">{e.titulo}</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-5 h-5" /></button>
@@ -151,11 +238,15 @@ export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEdi
           <p className={e.estado === 'CANCELADO' ? 'text-rose-600' : e.estado === 'CELEBRADO' ? 'text-emerald-600' : 'text-blue-600'}>{e.estado}</p>
         </div>
         <div className="space-y-1">
-          {fila('INTENCIÓN', e.intencion)}
-          {fila('SOLICITANTE', e.solicitante)}
+          {fila('PRECIO', bs(e.precio))}
+          {e.saldo !== undefined && Number(e.saldo) > 0 && fila('SALDO PENDIENTE', bs(e.saldo))}
           {fila('OBSERVACIONES', e.observaciones)}
           {fila('REGISTRADO POR', e.registrado_por_username)}
         </div>
+        {e.intenciones !== undefined && (
+          <ReservasPanel eventoId={e.id} programado={programado} puedeEditar={puedeEditar} puedeAnular={puedeCancelar}
+            onCambio={(m) => onReservas?.(m)} />
+        )}
         {motivo !== null && (
           <div className="flex gap-2">
             <input autoFocus value={motivo} onChange={(ev) => setMotivo(ev.target.value.toUpperCase())} placeholder="MOTIVO DE LA CANCELACIÓN" className={inputCls} />

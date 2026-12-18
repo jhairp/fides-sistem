@@ -1,3 +1,7 @@
-from .adapters.secondary.models import EventoLiturgicoModel
+from .adapters.secondary.models import (
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
+    ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
+)
 
-__all__ = ['EventoLiturgicoModel']
+__all__ = ['BloqueoCalendarioModel', 'EventoLiturgicoModel', 'HorarioAtencionModel', 'HorarioMisaModel', 'PagoReservaModel',
+           'ReservaEventoModel', 'TipoEventoCapillaModel', 'TipoEventoModel']

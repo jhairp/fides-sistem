@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LibroSacramental, Persona, PersonaNombre, SacerdoteRef } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio } from './utils';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 /** Sacerdote de la lista o nuevo (solo nombre): evita duplicarlo en cada partida. */
 export const SacerdoteSelect: React.FC<{
@@ -14,20 +15,16 @@ export const SacerdoteSelect: React.FC<{
   return (
     <div>
       <label className={labelCls}>{label}</label>
-      <select
+      <SelectBuscador
         value={actual}
-        onChange={(e) => {
-          const v = e.target.value;
-          onChange(v === '' ? null : v === '__nuevo' ? { nueva: nombreVacio() } : { id: v });
-        }}
+        onChange={(v) => onChange(v === '' ? null : v === '__nuevo' ? { nueva: nombreVacio() } : { id: v })}
         className={inputCls}
-      >
-        <option value="">— SIN REGISTRAR —</option>
-        {sacerdotes.map((s) => (
-          <option key={s.id} value={s.id}>{s.nombre_completo}</option>
-        ))}
-        <option value="__nuevo">+ REGISTRAR NUEVO SACERDOTE</option>
-      </select>
+        placeholder="— SIN REGISTRAR —"
+        opciones={[
+          ...sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || '' })),
+          { value: '__nuevo', label: '+ REGISTRAR NUEVO SACERDOTE' },
+        ]}
+      />
       {nuevo && (
         <input
           required
@@ -53,12 +50,10 @@ export const LibroSelect: React.FC<{
   <div>
     <label className={labelCls}>{label} *</label>
     <div className="flex gap-2">
-      <select required value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
-        <option value="">SELECCIONE UN LIBRO</option>
-        {libros.map((l) => (
-          <option key={l.id} value={l.id}>LIBRO {l.numero_libro}</option>
-        ))}
-      </select>
+      <div className="flex-1">
+        <SelectBuscador required value={value} onChange={onChange} className={inputCls} placeholder="SELECCIONE UN LIBRO"
+          opciones={libros.map((l) => ({ value: l.id, label: `LIBRO ${l.numero_libro}` }))} />
+      </div>
       <button
         type="button"
         onClick={onNuevoLibro}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Users, Plus, User, Search, Edit3, Link2, UserPlus } from 'lucide-react';
+import { Users, Plus, User, Search, Edit3, Link2, UserPlus, X } from 'lucide-react';
 import type { UserAccount, Capilla, Persona } from '../domain/types';
 import { useActionAlert } from '../hooks/useActionAlert';
 import { useAuth } from '../hooks/useAuth';
@@ -10,6 +10,7 @@ import { FeatureTable } from '../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
 import { StatusToggleButton, EditButton } from '../components/common/TableButtons';
 import { apiService } from '../services/api';
+import { SelectBuscador, SelectBuscadorMultiple } from '../components/common/SelectBuscador';
 
 const ROLES = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'];
 
@@ -220,7 +221,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
             {isEditing ? <Edit3 className="w-4 h-4 text-amber-500" /> : <Plus className="w-4 h-4 text-blue-600" />}
             {isEditing ? 'Editar Usuario del Sistema' : 'Registrar Nuevo Usuario del Sistema'}
           </h3>
-          <button onClick={() => { resetForm(); onClose(); }} className="text-slate-400 font-bold text-sm cursor-pointer">✕</button>
+          <button onClick={() => { resetForm(); onClose(); }} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Cerrar"><X className="w-5 h-5" /></button>
         </div>
 
         {/* Error */}
@@ -394,35 +395,21 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
               {role === 'SECRETARIO' && (
                 <div>
                   <label className={labelClass}>Capilla Asignada</label>
-                  <select
+                  <SelectBuscador
                     value={selectedCapillas[0] || ''}
-                    onChange={(e) => setSelectedCapillas(e.target.value ? [e.target.value] : [])}
+                    onChange={(v) => setSelectedCapillas(v ? [v] : [])}
                     className={`${inputClass} font-bold`}
-                  >
-                    <option value="">— Sin asignar —</option>
-                    {capillas.map((c) => (
-                      <option key={c.id} value={c.id}>{c.nombre}</option>
-                    ))}
-                  </select>
+                    placeholder="— SIN ASIGNAR —"
+                    opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))}
+                  />
                 </div>
               )}
             </div>
             {role !== 'FELIGRES' && role !== 'SECRETARIO' && (
               <div className="mt-3">
                 <label className={labelClass}>Capillas Asignadas (puede marcar varias)</label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                  {capillas.map((c) => (
-                    <label key={c.id} className="flex items-center gap-2 text-[11px] font-bold uppercase cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 accent-blue-600"
-                        checked={selectedCapillas.includes(c.id)}
-                        onChange={(e) => setSelectedCapillas(e.target.checked ? [...selectedCapillas, c.id] : selectedCapillas.filter((x) => x !== c.id))}
-                      />
-                      {c.nombre}
-                    </label>
-                  ))}
-                </div>
+                <SelectBuscadorMultiple values={selectedCapillas} onChange={setSelectedCapillas} className={inputClass}
+                  placeholder="SIN CAPILLAS ASIGNADAS" opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
               </div>
             )}
           </div>

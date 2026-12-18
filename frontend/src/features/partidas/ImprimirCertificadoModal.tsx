@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { Persona } from '../../domain/types';
 import { inputCls } from './utils';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 interface Props {
   descripcion: string;
@@ -26,10 +27,8 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ descripcion, sacerdo
         <p className="text-slate-500">{descripcion}</p>
         <div>
           <label className="text-[10px] text-slate-400 block mb-1">PRESBÍTERO QUE FIRMA *</label>
-          <select required value={presbitero} onChange={(e) => setPresbitero(e.target.value)} className={inputCls}>
-            <option value="">SELECCIONE</option>
-            {sacerdotes.map((s) => <option key={s.id} value={s.id}>{s.nombre_completo}</option>)}
-          </select>
+          <SelectBuscador required value={presbitero} onChange={setPresbitero} className={inputCls} placeholder="SELECCIONE"
+            opciones={sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || '' }))} />
         </div>
         <p className="text-[10px] text-slate-400 normal-case">Use la hoja membretada; el PDF solo imprime el cuerpo del certificado.</p>
         <div className="pt-2 flex justify-end gap-2">
