@@ -20,6 +20,12 @@ class ParroquiaSerializer(serializers.ModelSerializer):
 
 class CapillaSerializer(serializers.ModelSerializer):
     parroquia_nombre = serializers.ReadOnlyField(source='parroquia.nombre')
+    # Qué le falta para aparecer en el calendario público de feligreses ([] = visible)
+    faltantes_calendario = serializers.SerializerMethodField()
+
+    def get_faltantes_calendario(self, obj):
+        from apps.liturgia.adapters.secondary.repositories import faltantes_de
+        return faltantes_de(obj)
 
     class Meta:
         model = CapillaModel

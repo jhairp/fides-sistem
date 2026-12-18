@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from apps.liturgia.domain.publico import ROLES_CLERO, faltantes_calendario
 from apps.liturgia.domain.reservas import ESTADOS_CON_PAGO
 from apps.liturgia.ports.evento_repository_port import EventoRepositoryPort
 from apps.liturgia.ports.reserva_ports import NotificadorContablePort, ReservaRepositoryPort
@@ -249,3 +250,23 @@ class NotificadorContableNulo(NotificadorContablePort):
 
     def reserva_deja_de_estar_pagada(self, reserva_id):
         pass
+
+
+def _clero(capilla) -> int:
+    return capilla.usuarios_asignados.filter(is_active=True, groups__name__in=ROLES_CLERO).distinct().count()
+
+
+def faltantes_de(capilla) -> list:
+    """Qué le falta a la capilla para aparecer en el calendario público ([] = se publica)."""
+    if capilla.legacy_source:
+        return faltantes_calendario({'legacy_source': capilla.legacy_source})
+    datos = {c: getattr(capilla, c) for c in ('estado', 'legacy_source', 'whatsapp', 'telefono', 'direccion', 'coordenadas_gps')}
+    return faltantes_calendario({**datos, 'clero': _clero(capilla)})
+
+
+def capillas_publicas():
+    """Capillas completas (criterio único: domain/publico.py). Pocas: las propias y activas."""
+    from apps.sacramentos.models import CapillaModel
+    candidatas = (CapillaModel.objects.filter(estado='ACTIVA').filter(Q(legacy_source__isnull=True) | Q(legacy_source=''))
+                  .order_by('nombre'))
+    return [c for c in candidatas if not faltantes_de(c)]

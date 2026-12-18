@@ -44,23 +44,24 @@ const btnGuardar = 'px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-
 /** Crear (desde la selección del calendario) o editar una franja, una misa fija o un bloqueo. */
 export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, esAdmin, franjas, ofertas, eventos, onClose, onGuardado }) => {
   const nuevo = modo.tipo === 'nuevo';
-  const ini = nuevo ? modo.inicio : null;
-  const fin = nuevo ? modo.fin : null;
+  // Al editar no hay selección: los formularios de las otras clases parten de ahora (antes fallaba con null)
+  const ini = nuevo ? modo.inicio : new Date();
+  const fin = nuevo ? modo.fin : new Date(ini.getTime() + 3600000);
   const [clase, setClase] = useState<Clase>(nuevo ? modo.clases[0] : modo.tipo);
   const fila = nuevo ? null : modo.fila;
 
   const f0 = modo.tipo === 'franja' ? modo.fila : null;
   const [franja, setFranja] = useState({
-    dia_semana: f0 ? f0.dia_semana : diaDe(ini!),
-    hora_inicio: f0 ? corto(f0.hora_inicio) : hhmm(ini!),
-    hora_fin: f0 ? corto(f0.hora_fin) : (fin && hhmm(fin) === '00:00' ? '23:59' : hhmm(fin!)),
+    dia_semana: f0 ? f0.dia_semana : diaDe(ini),
+    hora_inicio: f0 ? corto(f0.hora_inicio) : hhmm(ini),
+    hora_fin: f0 ? corto(f0.hora_fin) : (hhmm(fin) === '00:00' ? '23:59' : hhmm(fin)),
     clase: (f0 ? f0.clase : 'ATENCION') as ClaseHorario,
   });
 
   const m0 = modo.tipo === 'misa' ? modo.fila : null;
   const [misa, setMisa] = useState({
-    dia_semana: m0 ? m0.dia_semana : diaDe(ini || new Date()),
-    hora: m0 ? corto(m0.hora) : hhmm(ini || new Date()),
+    dia_semana: m0 ? m0.dia_semana : diaDe(ini),
+    hora: m0 ? corto(m0.hora) : hhmm(ini),
     tipo_evento_capilla: m0?.tipo_evento_capilla || '',
     precio_intencion: m0?.precio_intencion || '',
     vigente_desde: m0?.vigente_desde || ymd(new Date()),
@@ -70,8 +71,8 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
   const b0 = modo.tipo === 'bloqueo' ? modo.fila : null;
   const [bloqueo, setBloqueo] = useState({
     parroquia: b0 ? b0.capilla === null : false,
-    inicio: b0 ? local(new Date(b0.inicio)) : local(ini!),
-    fin: b0 ? local(new Date(b0.fin)) : local(finDeDia(fin!)),
+    inicio: b0 ? local(new Date(b0.inicio)) : local(ini),
+    fin: b0 ? local(new Date(b0.fin)) : local(finDeDia(fin)),
     motivo: (b0?.motivo || 'CANCELACION') as MotivoBloqueo,
     descripcion: b0?.descripcion || (nuevo && modo.descripcion) || '',
   });
@@ -144,7 +145,7 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
             <h3 className="text-base text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <CalendarClock className="w-5 h-5 text-blue-600" /> {nuevo ? 'NUEVO' : 'EDITAR'} {titulo}
             </h3>
-            <p className="text-slate-400 mt-0.5">{capillaNombre}{ini && fin ? ` · ${DIAS_LARGOS[diaDe(ini)]} ${hhmm(ini)}–${hhmm(fin)}` : ''}</p>
+            <p className="text-slate-400 mt-0.5">{capillaNombre}{nuevo ? ` · ${DIAS_LARGOS[diaDe(ini)]} ${hhmm(ini)}–${hhmm(fin)}` : ''}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-5 h-5" /></button>
         </div>

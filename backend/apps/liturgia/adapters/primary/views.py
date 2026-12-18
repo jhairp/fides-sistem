@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from apps.authentication.permissions import (
     ROLES_GOBIERNO, RolRequeridoPermission, capillas_en_jurisdiccion, exigir_roles_de_baja,
 )
-from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos
+from apps.liturgia.adapters.secondary.repositories import capillas_publicas, ofrecer_tipos
 from apps.liturgia.domain.evento import EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError
 from apps.liturgia.domain.horarios import BloqueoConEventosError
 from apps.liturgia.factories import (
@@ -434,7 +434,11 @@ class ReservaViewSet(viewsets.ModelViewSet):
         s.is_valid(raise_exception=True)
         datos = s.a_datos()
         if feligres:
-            datos.update(origen='WEB', usuario_id=user.id, persona_id=None)
+            # Solo en capillas publicadas en el calendario; por la web o enviada por WhatsApp
+            capilla_id = datos['capilla_id'] or (str(s.validated_data['evento'].capilla_id) if s.validated_data.get('evento') else None)
+            if capilla_id not in {str(c.id) for c in capillas_publicas()}:
+                return Response({'detail': 'La capilla no recibe reservas en línea.'}, status=status.HTTP_400_BAD_REQUEST)
+            datos.update(origen='WHATSAPP' if datos['origen'] == 'WHATSAPP' else 'WEB', usuario_id=user.id, persona_id=None)
         try:
             with transaction.atomic():
                 reserva_id = self.crear_factory().ejecutar(datos, user, capillas_en_jurisdiccion(user), feligres)

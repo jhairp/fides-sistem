@@ -48,7 +48,9 @@ class ReservasApiTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
         p = ParroquiaModel.objects.create(nombre='P', diocesis='D')
-        cls.capilla = CapillaModel.objects.create(nombre='C1', parroquia=p)
+        # Completa (WhatsApp, teléfono, dirección y párroco): publicada para reservas de feligreses
+        cls.capilla = CapillaModel.objects.create(nombre='C1', parroquia=p, whatsapp='59171234567', telefono='2222222',
+                                                  direccion='AV. X')
         cls.otra = CapillaModel.objects.create(nombre='C2', parroquia=p)
         catalogo()
         cls.secretario = usuario('secretario', 'SECRETARIO', cls.capilla)

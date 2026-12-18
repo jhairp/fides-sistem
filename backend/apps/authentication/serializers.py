@@ -315,3 +315,47 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
 
             instance.save()
             return instance
+
+
+class RegistroFeligresSerializer(serializers.Serializer):
+    """Registro público: crea la persona (FIEL) y su cuenta con rol FELIGRES, sin capilla."""
+    username = serializers.CharField(max_length=150)
+    password = serializers.CharField(write_only=True, min_length=8)
+    email = serializers.EmailField(required=False, allow_blank=True, default='')
+    nombres = serializers.CharField(max_length=100)
+    apellido_paterno = serializers.CharField(max_length=100)
+    apellido_materno = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
+    telefono = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
+
+    def validate_username(self, valor):
+        valor = valor.strip()
+        if User.objects.filter(username__iexact=valor).exists():
+            raise serializers.ValidationError("Este nombre de usuario ya está registrado.")
+        return valor
+
+    def validate_email(self, valor):
+        valor = (valor or '').strip()
+        if valor and User.objects.filter(email__iexact=valor).exists():
+            raise serializers.ValidationError("Este correo electrónico ya está registrado.")
+        return valor
+
+    def validate(self, attrs):
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(attrs['password'], User(username=attrs['username'], email=attrs.get('email', '')))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': list(exc.messages)})
+        return attrs
+
+    def create(self, v):
+        with transaction.atomic():
+            persona = PersonaModel.objects.create(
+                nombres=v['nombres'].strip().upper(), apellido_paterno=v['apellido_paterno'].strip().upper(),
+                apellido_materno=v['apellido_materno'].strip().upper() or None, telefono=v['telefono'].strip() or None,
+                tipo_persona='FIEL')
+            user = User(username=v['username'], email=v['email'], persona=persona, foto_url='/media/fotos_perfil/default.jpg')
+            user.set_password(v['password'])
+            user.save()
+            user.groups.add(Group.objects.get_or_create(name='FELIGRES')[0])
+            return user
