@@ -20,6 +20,16 @@ export const contabilidadService = {
     (await apiClient.get(`${BASE}/informes/anual/`, conCapilla(capilla, { anio }))).data,
   porTipo: async (capilla: string, desde: string, hasta: string): Promise<InformePorTipo> =>
     (await apiClient.get(`${BASE}/informes/por-tipo/`, conCapilla(capilla, { desde, hasta }))).data,
+  /** Libro diario en .xlsx (formato del Santuario): una hoja por mes del año, o solo `mes`. */
+  exportarExcel: async (capilla: string, anio: number, mes?: number): Promise<void> => {
+    const res = await apiClient.get(`${BASE}/informes/excel/`, { params: { capilla, anio, mes }, responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `LIBRO DIARIO ${anio}${mes ? `-${String(mes).padStart(2, '0')}` : ''}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
   cerrar: async (capilla: string, anio: number, mes: number): Promise<CierreMensual> =>
     (await apiClient.post(`${BASE}/cierres/cerrar/`, { capilla, anio, mes })).data,
   reabrir: async (capilla: string, anio: number, mes: number): Promise<CierreMensual> =>
