@@ -52,3 +52,5 @@ CREDENCIALES_DEV.txt
 
 # Respaldos temporales del agente
 .agents_backup/
+# Datos reales de la parroquia (nunca al repositorio)
+datos_privados/

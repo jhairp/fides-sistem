@@ -38,7 +38,9 @@ Los registros eclesiásticos de bautismos, matrimonios, filiación y notas margi
 - **Protección de ViewSets:**
   - Todo ViewSet sacramental, de personas, capillas y roles debe exigir explícitamente `permission_classes = [IsAuthenticated]`.
   - **PROHIBIDO** el uso de `IsAuthenticatedOrReadOnly` en datos de negocio (evita la exposición pública no autenticada de actas de la Iglesia).
-  - **PROHIBIDO** el uso de `AllowAny`, con la **única excepción** de los endpoints de autenticación JWT (`/api/auth/token/` y `/api/auth/token/refresh/`).
+  - **PROHIBIDO** el uso de `AllowAny`, con la **única excepción** de los endpoints de autenticación JWT (`/api/auth/token/` y `/api/auth/token/refresh/`), y las dos excepciones públicas de la vista del feligrés (decisión 2026-12-18):
+    - `/api/liturgia/publico/capillas/` y `/api/liturgia/publico/capillas/{id}/semana/`: **solo lectura** (`GET`), limitados por throttle, únicamente capillas completas. Devuelven misas fijas, bloqueos (inicio, fin, motivo), espacios libres y eventos (hora, tipo, estado de pago), **nunca** intenciones, solicitantes, teléfonos ni montos.
+    - `/api/auth/registro/`: alta de cuentas `FELIGRES` (sin capilla), con throttle de 10 por hora y validación de contraseña de Django.
 - **Autorización por Rol:** Las acciones de mutación (crear, editar, baja lógica) deben estar custodiadas por clases de permiso que verifiquen el rol del usuario solicitante (`request.user`).
 
 ---

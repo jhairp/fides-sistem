@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .adapters.primary.publico import CalendarioPublicoViewSet
 from .adapters.primary.views import (
     BloqueoCalendarioViewSet, DisponibilidadViewSet, EventoLiturgicoViewSet, HorarioAtencionViewSet, HorarioMisaViewSet,
     PagoReservaViewSet, ReservaViewSet, TipoEventoCapillaViewSet, TipoEventoViewSet,
@@ -16,5 +17,6 @@ router.register(r'bloqueos', BloqueoCalendarioViewSet, basename='bloqueos')
 router.register(r'disponibilidad', DisponibilidadViewSet, basename='disponibilidad')
 router.register(r'reservas', ReservaViewSet, basename='reservas')
 router.register(r'pagos', PagoReservaViewSet, basename='pagos')
+router.register(r'publico/capillas', CalendarioPublicoViewSet, basename='publico-capillas')
 
 urlpatterns = [path('', include(router.urls))]

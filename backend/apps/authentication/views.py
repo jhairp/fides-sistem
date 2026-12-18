@@ -1,9 +1,11 @@
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework.views import APIView
 from apps.authentication.models import User
-from .serializers import UserSerializer, UserCreateUpdateSerializer
+from .serializers import RegistroFeligresSerializer, UserSerializer, UserCreateUpdateSerializer
 from .permissions import CanManageUsersPermission
 
 
@@ -111,3 +113,23 @@ class UserViewSet(viewsets.ModelViewSet):
             "status": "success",
             "message": "Contraseña actualizada exitosamente."
         })
+
+
+class RegistroThrottle(AnonRateThrottle):
+    rate = '10/hour'
+
+
+class RegistroFeligresView(APIView):
+    """
+    POST /api/auth/registro/: registro público de feligreses (rol FELIGRES, sin capilla), para reservar desde el
+    calendario público. Excepción documentada a la regla de AllowAny (security-and-data.md), limitada por IP.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [RegistroThrottle]
+
+    def post(self, request):
+        s = RegistroFeligresSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        user = s.save()
+        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
