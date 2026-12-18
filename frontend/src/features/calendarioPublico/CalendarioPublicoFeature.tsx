@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { CapillaPublica, SemanaPublica } from '../../domain/types';
@@ -10,10 +10,22 @@ import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
-import { lunes as lunesDe, sumarDias, ymd } from '../eventos/calendario';
+import { MESES, diasDelMes, lunes as lunesDe, sumarDias, ymd } from '../eventos/calendario';
 import { inputCls } from '../partidas/utils';
-import { SemanaPublicaGrid } from './components/SemanaPublicaGrid';
+import { VistaAgendaPublica, VistaMesPublica, VistaSemanaPublica } from './components/VistasPublicas';
 import { ReservaPublicaModal, type EspacioElegido, type SolicitudPublica } from './modals/ReservaPublicaModal';
+
+type Vista = 'mes' | 'semana' | 'agenda';
+const DIAS_AGENDA = 14;
+
+/** Días que pide cada vista (el endpoint público acepta hasta 42: el mes en 6 semanas) */
+const rango = (vista: Vista, ref: Date): [Date, Date] => {
+  if (vista === 'mes') { const d = diasDelMes(ref); return [d[0], d[d.length - 1]]; }
+  if (vista === 'semana') return [lunesDe(ref), sumarDias(lunesDe(ref), 6)];
+  const hoy = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  return [hoy, sumarDias(hoy, DIAS_AGENDA - 1)];
+};
+const corta = (d: Date) => `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
 
 /**
  * Calendario de misas y espacios libres por capilla. Se ve sin iniciar sesión; para reservar se exige cuenta de
@@ -25,7 +37,8 @@ export const CalendarioPublicoFeature: React.FC = () => {
   const esFeligres = user?.role === 'FELIGRES';
   const [capillas, setCapillas] = useState<CapillaPublica[]>([]);
   const [capillaId, setCapillaId] = useState('');
-  const [lunes, setLunes] = useState(() => lunesDe(new Date()));
+  const [vista, setVista] = useState<Vista>('semana');
+  const [ref, setRef] = useState(() => new Date());
   const [semana, setSemana] = useState<SemanaPublica | null>(null);
   const [cargando, setCargando] = useState(true);
   const [espacio, setEspacio] = useState<EspacioElegido | null>(null);
@@ -43,7 +56,8 @@ export const CalendarioPublicoFeature: React.FC = () => {
         if (pendiente && c.some((x) => x.id === pendiente.capilla)) {
           const inicio = new Date(pendiente.inicio);
           setCapillaId(pendiente.capilla);
-          setLunes(lunesDe(inicio));
+          setRef(inicio);
+          setVista('semana');
           setEspacio({ inicio, tipo_evento_capilla: pendiente.tipo_evento_capilla, evento: pendiente.evento });
         } else if (c.length === 1) setCapillaId(c[0].id);
       })
@@ -51,12 +65,21 @@ export const CalendarioPublicoFeature: React.FC = () => {
       .finally(() => setCargando(false));
   }, [isAuthenticated]);
 
+  const [desde, hasta] = useMemo(() => rango(vista, ref), [vista, ref]);
+  const desdeStr = ymd(desde);
+  const hastaStr = ymd(hasta);
   const cargarSemana = useCallback(() => {
     if (!capillaId) return; // sin capilla la grilla no se muestra
-    publicoService.semana(capillaId, ymd(lunes), ymd(sumarDias(lunes, 6)))
+    publicoService.semana(capillaId, desdeStr, hastaStr)
       .then(setSemana)
-      .catch((err) => { setSemana(null); triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDO CARGAR LA SEMANA'), 3000); });
-  }, [capillaId, lunes, triggerAlert]);
+      .catch((err) => { setSemana(null); triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDO CARGAR EL CALENDARIO'), 3000); });
+  }, [capillaId, desdeStr, hastaStr, triggerAlert]);
+
+  const mover = (n: number) => setRef((r) => (
+    vista === 'mes' ? new Date(r.getFullYear(), r.getMonth() + n, 1) : sumarDias(r, (vista === 'semana' ? 7 : DIAS_AGENDA) * n)));
+  const titulo = vista === 'mes' ? `${MESES[ref.getMonth()]} ${ref.getFullYear()}` : `${corta(desde)} - ${corta(hasta)} ${hasta.getFullYear()}`;
+  // Los datos pueden ser de la vista anterior mientras llega la nueva
+  const vigente = semana && semana.desde === desdeStr ? semana : null;
   useEffect(() => { cargarSemana(); }, [cargarSemana]);
 
   const elegir = (e: EspacioElegido) => {
@@ -106,11 +129,16 @@ export const CalendarioPublicoFeature: React.FC = () => {
           <SelectBuscador value={capillaId} onChange={setCapillaId} className={`w-full ${inputCls}`} placeholder="ELIJA UNA CAPILLA"
             opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
         </div>
-        <div className="flex items-center gap-1 sm:ml-auto text-[11px] font-black uppercase">
-          <button className={navBtn} onClick={() => setLunes(sumarDias(lunes, -7))} title="SEMANA ANTERIOR"><ChevronLeft className="w-4 h-4" /></button>
-          <button className="px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" onClick={() => setLunes(lunesDe(new Date()))}>HOY</button>
-          <span className="px-2 text-slate-500">{lunes.toLocaleDateString('es-BO')} - {sumarDias(lunes, 6).toLocaleDateString('es-BO')}</span>
-          <button className={navBtn} onClick={() => setLunes(sumarDias(lunes, 7))} title="SEMANA SIGUIENTE"><ChevronRight className="w-4 h-4" /></button>
+        <div className="flex items-center gap-1 text-[11px] font-black uppercase">
+          <button className={navBtn} onClick={() => mover(-1)} title="ANTERIOR"><ChevronLeft className="w-4 h-4" /></button>
+          <button className="px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" onClick={() => setRef(new Date())}>HOY</button>
+          <button className={navBtn} onClick={() => mover(1)} title="SIGUIENTE"><ChevronRight className="w-4 h-4" /></button>
+          <span className="px-2 text-slate-700 dark:text-slate-200">{titulo}</span>
+        </div>
+        <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 sm:ml-auto">
+          {(['mes', 'semana', 'agenda'] as Vista[]).map((v) => (
+            <button key={v} onClick={() => setVista(v)} className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase cursor-pointer transition-all ${vista === v ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow' : 'text-slate-500'}`}>{v}</button>
+          ))}
         </div>
       </div>
 
@@ -130,7 +158,10 @@ export const CalendarioPublicoFeature: React.FC = () => {
       {cargando ? <p className="text-xs text-slate-400 px-2">CARGANDO CAPILLAS...</p>
         : !capillas.length ? <p className="text-xs text-slate-400 px-2">TODAVÍA NO HAY CAPILLAS CON RESERVAS EN LÍNEA.</p>
           : !capillaId ? <p className="text-xs text-slate-400 px-2">ELIJA UNA CAPILLA PARA VER SUS HORARIOS.</p>
-            : semana && <SemanaPublicaGrid semana={semana} lunes={lunes} onElegir={elegir} />}
+            : vigente && (
+              vista === 'mes' ? <VistaMesPublica datos={vigente} mes={ref} onDia={(d) => { setRef(d); setVista('semana'); }} />
+                : vista === 'semana' ? <VistaSemanaPublica datos={vigente} desde={desde} onElegir={elegir} />
+                  : <VistaAgendaPublica datos={vigente} desde={desde} dias={DIAS_AGENDA} onElegir={elegir} />)}
 
       {espacio && capilla && (
         <ReservaPublicaModal capilla={capilla} espacio={espacio} enviando={enviando} error={error}

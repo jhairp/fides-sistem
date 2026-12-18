@@ -4,7 +4,8 @@ registrarse y se registra al reservar). Excepción documentada a la regla de All
 solo capillas completas; nunca intenciones, solicitantes, montos ni títulos escritos por el personal.
 
 GET /api/liturgia/publico/capillas/                         capillas publicadas con sus tipos de evento y precios
-GET /api/liturgia/publico/capillas/{id}/semana/?desde=&hasta= (máx. 31 días) libres, misas fijas, bloqueos y
+GET /api/liturgia/publico/capillas/{id}/semana/?desde=&hasta= (máx. 42 días: un mes en
+                                                             grilla de 6 semanas) libres, misas fijas, bloqueos y
                                                              celebraciones que ocupan su horario (con su estado de pago)
 """
 from datetime import datetime, time, timedelta
@@ -22,7 +23,7 @@ from apps.liturgia.domain.reservas import estado_pago_evento
 from apps.liturgia.factories import get_consultar_disponibilidad
 from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel
 
-MAX_DIAS = 31
+MAX_DIAS = 42  # vistas de mes (6 semanas), semana y agenda
 
 
 class PublicoThrottle(AnonRateThrottle):

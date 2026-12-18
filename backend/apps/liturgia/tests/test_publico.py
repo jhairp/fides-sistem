@@ -1,5 +1,5 @@
 """Calendario público (sin sesión), registro de feligreses y reservas web/WhatsApp. Base temporal de tests."""
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from unittest import TestCase as UnitTestCase
 
 from django.core.cache import cache
@@ -67,6 +67,18 @@ class CalendarioPublicoTests(APITestCase):
         self.assertEqual(semana.status_code, status.HTTP_200_OK)
         self.assertTrue(semana.data['libres'])
         self.assertEqual(self.client.get(f'{PUBLICO}{self.sin_clero.id}/semana/').status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_rango_de_un_mes_hasta_42_dias(self):
+        desde = self.dia - timedelta(days=10)
+        r = self.client.get(f'{PUBLICO}{self.completa.id}/semana/', {'desde': desde.isoformat(), 'hasta': (desde + timedelta(days=41)).isoformat()})
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        self.assertEqual(r.data['hasta'], (desde + timedelta(days=41)).isoformat())
+        self.assertTrue(r.data['libres'])
+        # Más de 42 días se recorta; hasta antes de desde es 400
+        r = self.client.get(f'{PUBLICO}{self.completa.id}/semana/', {'desde': desde.isoformat(), 'hasta': (desde + timedelta(days=90)).isoformat()})
+        self.assertEqual(r.data['hasta'], (desde + timedelta(days=41)).isoformat())
+        r = self.client.get(f'{PUBLICO}{self.completa.id}/semana/', {'desde': desde.isoformat(), 'hasta': (desde - timedelta(days=1)).isoformat()})
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         # Solo lectura; escribir sigue exigiendo sesión
         self.assertEqual(self.client.post(PUBLICO, {}).status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertEqual(self.solicitud().status_code, status.HTTP_401_UNAUTHORIZED)
