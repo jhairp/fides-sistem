@@ -14,12 +14,13 @@ import { corto, hhmm, validarBloqueo, validarFranja, validarMisa } from '../hora
 import type { Pieza } from '../horarios';
 
 export type ModoModal =
-  | { tipo: 'nuevo'; inicio: Date; fin: Date; conflictos: Pieza[] }
+  /** clases: qué se puede crear (calendario = solo cancelaciones; horario permanente = franja o misa) */
+  | { tipo: 'nuevo'; inicio: Date; fin: Date; conflictos: Pieza[]; clases: Clase[]; descripcion?: string }
   | { tipo: 'franja'; fila: HorarioAtencion }
   | { tipo: 'misa'; fila: HorarioMisa }
   | { tipo: 'bloqueo'; fila: BloqueoCalendario };
 
-type Clase = 'franja' | 'misa' | 'bloqueo';
+export type Clase = 'franja' | 'misa' | 'bloqueo';
 
 interface Props {
   modo: ModoModal;
@@ -33,7 +34,8 @@ interface Props {
   onGuardado: (tipo: ActionOverlayType, mensaje: string) => void;
 }
 
-const MOTIVOS: MotivoBloqueo[] = ['FERIADO', 'RETIRO', 'MANTENIMIENTO', 'OTRO'];
+const MOTIVOS: MotivoBloqueo[] = ['CANCELACION', 'FERIADO', 'RETIRO', 'MANTENIMIENTO', 'OTRO'];
+const finDeDia = (d: Date) => (hhmm(d) === '00:00' ? new Date(d.getTime() - 60000) : d);
 const diaDe = (d: Date) => (d.getDay() + 6) % 7;
 const local = (d: Date) => `${ymd(d)}T${hhmm(d)}`;
 const btnSecundario = 'px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
@@ -44,7 +46,7 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
   const nuevo = modo.tipo === 'nuevo';
   const ini = nuevo ? modo.inicio : null;
   const fin = nuevo ? modo.fin : null;
-  const [clase, setClase] = useState<Clase>(nuevo ? 'franja' : modo.tipo);
+  const [clase, setClase] = useState<Clase>(nuevo ? modo.clases[0] : modo.tipo);
   const fila = nuevo ? null : modo.fila;
 
   const f0 = modo.tipo === 'franja' ? modo.fila : null;
@@ -69,10 +71,14 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
   const [bloqueo, setBloqueo] = useState({
     parroquia: b0 ? b0.capilla === null : false,
     inicio: b0 ? local(new Date(b0.inicio)) : local(ini!),
-    fin: b0 ? local(new Date(b0.fin)) : local(fin!),
-    motivo: (b0?.motivo || 'RETIRO') as MotivoBloqueo,
-    descripcion: b0?.descripcion || '',
+    fin: b0 ? local(new Date(b0.fin)) : local(finDeDia(fin!)),
+    motivo: (b0?.motivo || 'CANCELACION') as MotivoBloqueo,
+    descripcion: b0?.descripcion || (nuevo && modo.descripcion) || '',
   });
+  // Día completo: de 00:00 del primer día a 23:59 del último
+  const [diaCompleto, setDiaCompleto] = useState(() => bloqueo.inicio.endsWith('T00:00') && bloqueo.fin.endsWith('T23:59'));
+  const fechaDe = (v: string) => v.slice(0, 10);
+  const setDias = (desde: string, hasta: string) => setBloqueo({ ...bloqueo, inicio: `${desde}T00:00`, fin: `${hasta < desde ? desde : hasta}T23:59` });
 
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
@@ -128,7 +134,7 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
 
   // Párroco y rector no editan bloqueos de toda la parroquia (el backend lo impide igual)
   const soloLectura = !!b0 && b0.capilla === null && !esAdmin;
-  const titulo = { franja: 'HORARIO DE ATENCIÓN', misa: 'MISA FIJA', bloqueo: 'BLOQUEO' }[clase];
+  const titulo = { franja: 'HORARIO DE ATENCIÓN', misa: 'MISA FIJA', bloqueo: 'CANCELACIÓN O BLOQUEO' }[clase];
 
   return (
     <Fondo>
@@ -143,9 +149,9 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
           <button type="button" onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-5 h-5" /></button>
         </div>
 
-        {nuevo && (
+        {nuevo && modo.clases.length > 1 && (
           <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5">
-            {([['franja', 'ATENCIÓN / DESCANSO', Clock], ['misa', 'MISA FIJA', Church], ['bloqueo', 'BLOQUEO', Ban]] as const).map(([c, t, Icono]) => (
+            {([['franja', 'ATENCIÓN / DESCANSO', Clock], ['misa', 'MISA FIJA', Church], ['bloqueo', 'BLOQUEO', Ban]] as const).filter(([c]) => modo.clases.includes(c)).map(([c, t, Icono]) => (
               <button key={c} type="button" onClick={() => setClase(c)}
                 className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer transition-all ${clase === c ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow' : 'text-slate-500'}`}>
                 <Icono className="w-3.5 h-3.5" /> {t}
@@ -235,14 +241,34 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
                 {MOTIVOS.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
-            <div>
-              <label className={labelCls}>DESDE *</label>
-              <input type="datetime-local" required disabled={soloLectura} className={inputCls} value={bloqueo.inicio} onChange={(e) => setBloqueo({ ...bloqueo, inicio: e.target.value })} />
-            </div>
-            <div>
-              <label className={labelCls}>HASTA *</label>
-              <input type="datetime-local" required disabled={soloLectura} className={inputCls} value={bloqueo.fin} onChange={(e) => setBloqueo({ ...bloqueo, fin: e.target.value })} />
-            </div>
+            <label className="col-span-2 flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+              <input type="checkbox" disabled={soloLectura} checked={diaCompleto} className="w-4 h-4 accent-blue-600"
+                onChange={(e) => { setDiaCompleto(e.target.checked); if (e.target.checked) setDias(fechaDe(bloqueo.inicio), fechaDe(bloqueo.fin)); }} />
+              DÍA COMPLETO (00:00 A 23:59)
+            </label>
+            {diaCompleto ? (
+              <>
+                <div>
+                  <label className={labelCls}>FECHA *</label>
+                  <input type="date" required disabled={soloLectura} className={inputCls} value={fechaDe(bloqueo.inicio)} onChange={(e) => setDias(e.target.value, fechaDe(bloqueo.fin))} />
+                </div>
+                <div>
+                  <label className={labelCls}>HASTA LA FECHA</label>
+                  <input type="date" required disabled={soloLectura} className={inputCls} value={fechaDe(bloqueo.fin)} onChange={(e) => setDias(fechaDe(bloqueo.inicio), e.target.value)} />
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className={labelCls}>DESDE *</label>
+                  <input type="datetime-local" required disabled={soloLectura} className={inputCls} value={bloqueo.inicio} onChange={(e) => setBloqueo({ ...bloqueo, inicio: e.target.value })} />
+                </div>
+                <div>
+                  <label className={labelCls}>HASTA *</label>
+                  <input type="datetime-local" required disabled={soloLectura} className={inputCls} value={bloqueo.fin} onChange={(e) => setBloqueo({ ...bloqueo, fin: e.target.value })} />
+                </div>
+              </>
+            )}
             <div className="col-span-2">
               <label className={labelCls}>DESCRIPCIÓN</label>
               <input maxLength={200} disabled={soloLectura} className={inputCls} value={bloqueo.descripcion} onChange={(e) => setBloqueo({ ...bloqueo, descripcion: e.target.value.toUpperCase() })} />

@@ -17,10 +17,11 @@ import { ESTILO_CELDA, LEYENDA, piezasSemana, rangoHoras } from './horarios';
 import type { Pieza } from './horarios';
 import { SemanaHorarios } from './components/SemanaHorarios';
 import { PanelBloqueos } from './components/PanelBloqueos';
+import { PanelPermanente } from './components/PanelPermanente';
 import { HorarioModal } from './modals/HorarioModal';
-import type { ModoModal } from './modals/HorarioModal';
+import type { Clase, ModoModal } from './modals/HorarioModal';
 
-type Vista = 'semana' | 'bloqueos';
+type Vista = 'semana' | 'permanente' | 'bloqueos';
 const ROLES_ADMIN = ['SUPERADMIN', 'ADMINISTRADOR'];
 
 interface Semana {
@@ -95,8 +96,8 @@ export const HorariosFeature: React.FC = () => {
 
   const abrirPieza = (p: Pieza) => {
     if (p.clase === 'evento' && p.evento) setDetalle(p.evento);
-    const misa = p.clase === 'misa' && semana.misas.find((m) => m.id === p.id);
-    if (misa) setModal({ tipo: 'misa', fila: misa });
+    // Misa fija de un día concreto: se cancela solo ese día; la grilla se edita en "Horario permanente"
+    if (p.clase === 'misa') cancelar(p.inicio, p.fin, `MISA ${p.etiqueta} CANCELADA`);
     const bloqueo = p.clase === 'bloqueo' && semana.bloqueos.find((b) => b.id === p.id);
     if (bloqueo) setModal({ tipo: 'bloqueo', fila: bloqueo });
   };
@@ -104,10 +105,16 @@ export const HorariosFeature: React.FC = () => {
   const capillaNombre = capillas.find((c) => c.id === capilla)?.nombre || '';
   const domingo = sumarDias(lunes, 6);
   const titulo = `${lunes.getDate()} ${lunes.getMonth() !== domingo.getMonth() ? MESES[lunes.getMonth()].slice(0, 3) : ''} – ${domingo.getDate()} ${MESES[domingo.getMonth()]} ${domingo.getFullYear()}`;
-  const nuevoAhora = () => {
+  const nuevo = (clases: Clase[]) => {
     const d = new Date();
     d.setMinutes(d.getMinutes() < 30 ? 0 : 30, 0, 0);
-    setModal({ tipo: 'nuevo', inicio: d, fin: new Date(d.getTime() + 3600000), conflictos: [] });
+    setModal({ tipo: 'nuevo', inicio: d, fin: new Date(d.getTime() + 3600000), conflictos: [], clases });
+  };
+  const cancelar = (inicio: Date, fin: Date, descripcion: string) =>
+    setModal({ tipo: 'nuevo', inicio, fin, conflictos: [], clases: ['bloqueo'], descripcion });
+  const cancelarFranja = (f: HorarioAtencion, dia: Date) => {
+    const en = (h: string) => { const [hh, mm] = h.split(':').map(Number); const x = new Date(dia); x.setHours(hh, mm, 0, 0); return x; };
+    cancelar(en(f.hora_inicio), en(f.hora_fin), f.clase === 'ATENCION' ? 'ATENCIÓN CANCELADA' : 'DESCANSO CANCELADO');
   };
 
   return (
@@ -118,10 +125,10 @@ export const HorariosFeature: React.FC = () => {
       <FeatureHeader
         title="HORARIOS Y BLOQUEOS"
         icon={Clock}
-        description="Atención, descansos, misas fijas y días bloqueados de cada capilla. Arrastre sobre el calendario para crear."
+        description="Horario permanente de cada capilla y, aparte, las cancelaciones de días u horarios concretos. Arrastre sobre el calendario para cancelar o bloquear."
         action={capilla ? (
-          <button onClick={nuevoAhora} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer">
-            <Plus className="w-4 h-4" /> NUEVO
+          <button onClick={() => nuevo(vista === 'permanente' ? ['franja', 'misa'] : ['bloqueo'])} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer">
+            <Plus className="w-4 h-4" /> {vista === 'permanente' ? 'NUEVO HORARIO' : 'NUEVA CANCELACIÓN'}
           </button>
         ) : undefined}
       />
@@ -138,7 +145,7 @@ export const HorariosFeature: React.FC = () => {
           </>
         )}
         <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 ml-auto">
-          {([['semana', 'SEMANA'], ['bloqueos', 'LISTA DE BLOQUEOS']] as [Vista, string][]).map(([v, t]) => (
+          {([['semana', 'CALENDARIO'], ['permanente', 'HORARIO PERMANENTE'], ['bloqueos', 'CANCELACIONES Y BLOQUEOS']] as [Vista, string][]).map(([v, t]) => (
             <button key={v} onClick={() => setVista(v)} className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase cursor-pointer transition-all ${vista === v ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow' : 'text-slate-500'}`}>{t}</button>
           ))}
         </div>
@@ -180,9 +187,12 @@ export const HorariosFeature: React.FC = () => {
           franjas={semana.franjas}
           puedeEditar
           onPieza={abrirPieza}
-          onFranja={(f) => setModal({ tipo: 'franja', fila: f })}
-          onSeleccion={(inicio, fin, conflictos) => setModal({ tipo: 'nuevo', inicio, fin, conflictos })}
+          onFranja={cancelarFranja}
+          onSeleccion={(inicio, fin, conflictos) => setModal({ tipo: 'nuevo', inicio, fin, conflictos, clases: ['bloqueo'] })}
         />
+      ) : vista === 'permanente' ? (
+        <PanelPermanente franjas={semana.franjas} misas={semana.misas} onNuevo={(c) => nuevo([c])}
+          onFranja={(f) => setModal({ tipo: 'franja', fila: f })} onMisa={(m) => setModal({ tipo: 'misa', fila: m })} />
       ) : (
         <PanelBloqueos key={`${capilla}-${version}`} capilla={capilla} onEditar={(b) => setModal({ tipo: 'bloqueo', fila: b })} />
       )}

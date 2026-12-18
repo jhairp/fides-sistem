@@ -8,7 +8,7 @@ from typing import Iterable, Optional
 from apps.liturgia.domain.evento import EventoError
 
 CLASES_HORARIO = ('ATENCION', 'DESCANSO')
-MOTIVOS_BLOQUEO = ('FERIADO', 'RETIRO', 'MANTENIMIENTO', 'OTRO')
+MOTIVOS_BLOQUEO = ('CANCELACION', 'FERIADO', 'RETIRO', 'MANTENIMIENTO', 'OTRO')
 ESTADOS_BLOQUEO = ('ACTIVO', 'ANULADO')
 
 Intervalo = tuple[datetime, datetime]

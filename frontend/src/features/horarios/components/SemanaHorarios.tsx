@@ -11,7 +11,8 @@ interface Props {
   franjas: HorarioAtencion[];
   puedeEditar: boolean;
   onPieza: (p: Pieza) => void;
-  onFranja: (f: HorarioAtencion) => void;
+  /** Clic en la franja de un día concreto: cancelar solo ese día (la grilla permanente se edita aparte) */
+  onFranja: (f: HorarioAtencion, dia: Date) => void;
   onSeleccion: (inicio: Date, fin: Date, conflictos: Pieza[]) => void;
 }
 
@@ -70,7 +71,7 @@ export const SemanaHorarios: React.FC<Props> = ({ lunes, horas, piezas, franjas,
                 </p>
                 <div className="flex flex-wrap gap-1 justify-center">
                   {delDia.map((f) => (
-                    <button key={f.id} type="button" onClick={() => onFranja(f)} title={puedeEditar ? 'Editar o dar de baja' : undefined}
+                    <button key={f.id} type="button" onClick={() => onFranja(f, d)} title={puedeEditar ? 'Cancelar solo este día' : undefined}
                       className={`px-1.5 py-0.5 rounded-md border text-[9px] font-black font-mono cursor-pointer ${f.estado === 'INACTIVO' ? 'opacity-40 line-through' : ''} ${f.clase === 'ATENCION' ? 'border-emerald-300 text-emerald-700 dark:text-emerald-300' : 'border-amber-300 text-amber-700 dark:text-amber-300'}`}>
                       {f.clase === 'ATENCION' ? 'A' : 'D'} {corto(f.hora_inicio)}–{corto(f.hora_fin)}
                     </button>

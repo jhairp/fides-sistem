@@ -157,6 +157,25 @@ class HorariosApiTests(APITestCase):
         r = self.client.delete(f"{url}{r.data['id']}/")
         self.assertEqual(r.data['estado'], 'ANULADO')
 
+    def test_cancelar_un_dia_no_toca_el_horario_permanente(self):
+        self.client.force_authenticate(self.admin)
+        hid = self.horario().data['id']
+        r = self.client.post('/api/liturgia/bloqueos/', {
+            'capilla': str(self.capilla.id), 'motivo': 'CANCELACION', 'descripcion': 'ATENCION CANCELADA',
+            'inicio': en(self.dia, 0).isoformat(), 'fin': en(self.dia, 23, 59).isoformat()}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual(self.evento(9).status_code, status.HTTP_400_BAD_REQUEST)  # ese día no hay atención
+        self.assertEqual(HorarioAtencionModel.objects.get(pk=hid).estado, 'ACTIVO')  # la grilla sigue igual
+        dia, otro = self.dia, self.dia + timedelta(days=7)
+        while BloqueoCalendarioModel.objects.filter(estado='ACTIVO', inicio__date__lte=otro, fin__date__gte=otro).exists():
+            otro += timedelta(days=7)  # otra semana sin feriados
+        self.dia = otro
+        try:
+            r = self.evento(9)
+            self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)  # la semana siguiente rige
+        finally:
+            self.dia = dia
+
     def test_parroco_bloquea_solo_sus_capillas(self):
         self.client.force_authenticate(self.parroco)
         url = '/api/liturgia/bloqueos/'

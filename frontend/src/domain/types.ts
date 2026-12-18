@@ -316,7 +316,7 @@ export interface TipoEventoCapilla {
 export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
 
 export type ClaseHorario = 'ATENCION' | 'DESCANSO';
-export type MotivoBloqueo = 'FERIADO' | 'RETIRO' | 'MANTENIMIENTO' | 'OTRO';
+export type MotivoBloqueo = 'CANCELACION' | 'FERIADO' | 'RETIRO' | 'MANTENIMIENTO' | 'OTRO';
 
 /** Franja semanal de atención o descanso (dia_semana 0 = lunes) */
 export interface HorarioAtencion {
