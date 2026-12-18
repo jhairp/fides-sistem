@@ -116,7 +116,8 @@ class HorariosApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         hid = self.horario().data['id']
         self.assertEqual(self.horario('11:00', '13:00').status_code, status.HTTP_400_BAD_REQUEST)  # solapa
-        self.assertEqual(self.horario('11:00', '13:00', 'DESCANSO').status_code, status.HTTP_201_CREATED)  # otra clase
+        self.assertEqual(self.horario('11:00', '13:00', 'DESCANSO').status_code, status.HTTP_400_BAD_REQUEST)  # sale de atención
+        self.assertEqual(self.horario('11:00', '12:00', 'DESCANSO').status_code, status.HTTP_201_CREATED)  # otra clase
         self.assertEqual(self.horario('15:00', '14:00').status_code, status.HTTP_400_BAD_REQUEST)
         r = self.client.delete(f'/api/liturgia/horarios-atencion/{hid}/')
         self.assertEqual((r.status_code, r.data['estado']), (status.HTTP_200_OK, 'INACTIVO'))
@@ -176,6 +177,13 @@ class HorariosApiTests(APITestCase):
         self.assertEqual(self.client.post(url, base, format='json').status_code, status.HTTP_400_BAD_REQUEST)
         r = self.client.post(url, {**base, 'tipo_evento_capilla': oferta(self.otra, 'MISA')}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        # Con atención configurada: dentro de la atención y fuera de los descansos
+        self.horario('09:00', '12:00')
+        self.horario('10:00', '11:00', 'DESCANSO')
+        misa = {**base, 'tipo_evento_capilla': oferta(self.capilla, 'MISA'), 'precio_intencion': None}
+        for hora, codigo in (('07:00', 400), ('10:00', 400), ('11:30', 400), ('09:00', 201)):
+            r = self.client.post(url, {**misa, 'hora': hora}, format='json')
+            self.assertEqual(r.status_code, codigo, (hora, r.data))
 
     def test_disponibilidad(self):
         self.client.force_authenticate(self.admin)

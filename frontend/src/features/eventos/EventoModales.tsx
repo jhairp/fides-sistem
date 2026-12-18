@@ -3,13 +3,13 @@ import { Ban, CalendarPlus, CheckCircle2, Clock, Edit3, MapPin, Save, User, X } 
 import type { Capilla, EventoLiturgico, EventoPayload, Persona, TipoEventoCapilla } from '../../domain/types';
 import { tiposEventoService } from '../../services/eventos';
 import { inputCls, labelCls } from '../partidas/utils';
-import { bs, estiloTipo, hora, ymd } from './calendario';
+import { CAJA_MODAL, bs, estiloTipo, hora, ymd } from './calendario';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
 
-const Fondo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Fondo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">{children}</div>
 );
-const caja = 'relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 text-xs uppercase font-bold';
+const caja = CAJA_MODAL;
 
 interface FormProps {
   evento: EventoLiturgico | null; // null = nuevo

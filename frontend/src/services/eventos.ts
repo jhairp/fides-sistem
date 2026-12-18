@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type {
-  BloqueoCalendario, EventoLiturgico, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
+  BloqueoCalendario, Disponibilidad, EventoLiturgico, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
 } from '../domain/types';
 
 const BASE = '/liturgia/eventos/';
@@ -45,18 +45,25 @@ const BLOQUEOS = '/liturgia/bloqueos/';
 // Horarios, grilla de misas y bloqueos (escritura: administración y párroco/rector en sus capillas, lo valida el backend)
 export const horariosService = {
   atencion: async (capilla: string): Promise<HorarioAtencion[]> => (await apiClient.get(ATENCION, { params: { capilla } })).data,
-  crearAtencion: async (h: Partial<HorarioAtencion>): Promise<HorarioAtencion> => (await apiClient.post(ATENCION, h)).data,
+  guardarAtencion: async (h: Partial<HorarioAtencion>, id?: string): Promise<HorarioAtencion> =>
+    (id ? await apiClient.patch(`${ATENCION}${id}/`, h) : await apiClient.post(ATENCION, h)).data,
   cambiarEstadoAtencion: async (h: HorarioAtencion) =>
     h.estado === 'INACTIVO' ? apiClient.patch(`${ATENCION}${h.id}/`, { estado: 'ACTIVO' }) : apiClient.delete(`${ATENCION}${h.id}/`),
 
   misas: async (capilla: string): Promise<HorarioMisa[]> => (await apiClient.get(MISAS, { params: { capilla } })).data,
-  crearMisa: async (m: Partial<HorarioMisa>): Promise<HorarioMisa> => (await apiClient.post(MISAS, m)).data,
+  guardarMisa: async (m: Partial<HorarioMisa>, id?: string): Promise<HorarioMisa> =>
+    (id ? await apiClient.patch(`${MISAS}${id}/`, m) : await apiClient.post(MISAS, m)).data,
   cambiarEstadoMisa: async (m: HorarioMisa) =>
     m.estado === 'INACTIVO' ? apiClient.patch(`${MISAS}${m.id}/`, { estado: 'ACTIVO' }) : apiClient.delete(`${MISAS}${m.id}/`),
 
   // Rango en fechas locales YYYY-MM-DD; con capilla incluye los de toda la parroquia
   bloqueos: async (desde: string, hasta: string, capilla?: string, estado = 'ACTIVO'): Promise<BloqueoCalendario[]> =>
     (await apiClient.get(BLOQUEOS, { params: { desde, hasta, capilla: capilla || undefined, estado: estado || undefined } })).data,
-  crearBloqueo: async (b: Partial<BloqueoCalendario>): Promise<BloqueoCalendario> => (await apiClient.post(BLOQUEOS, b)).data,
+  guardarBloqueo: async (b: Partial<BloqueoCalendario>, id?: string): Promise<BloqueoCalendario> =>
+    (id ? await apiClient.patch(`${BLOQUEOS}${id}/`, b) : await apiClient.post(BLOQUEOS, b)).data,
   anularBloqueo: async (id: string) => apiClient.delete(`${BLOQUEOS}${id}/`),
+
+  // Libres, misas fijas, descansos y bloqueos de una capilla (desde/hasta YYYY-MM-DD, máx. 31 días)
+  disponibilidad: async (capilla: string, desde: string, hasta: string): Promise<Disponibilidad> =>
+    (await apiClient.get('/liturgia/disponibilidad/', { params: { capilla, desde, hasta } })).data,
 };

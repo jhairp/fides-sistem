@@ -26,6 +26,9 @@ export const CATEGORIAS_TIPO: { value: CategoriaTipoEvento; label: string }[] = 
   { value: 'OTRO', label: 'OTRO' },
 ];
 
+/** Contenedor de los modales del calendario (eventos y horarios) */
+export const CAJA_MODAL = 'relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 text-xs uppercase font-bold';
+
 export const bs = (monto?: string | number | null) => `Bs ${Number(monto || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const DIAS = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];

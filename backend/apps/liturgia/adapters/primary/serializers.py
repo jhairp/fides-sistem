@@ -134,6 +134,11 @@ def _valor(attrs, instance, campo):
     return attrs[campo] if campo in attrs else getattr(instance, campo, None)
 
 
+def _dentro_de_atencion(capilla, dia, inicio, fin):
+    return HorarioAtencionModel.objects.filter(capilla=capilla, dia_semana=dia, clase='ATENCION', estado='ACTIVO',
+                                               hora_inicio__lte=inicio, hora_fin__gte=fin).exists()
+
+
 class HorarioAtencionSerializer(serializers.ModelSerializer):
     capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
 
@@ -155,6 +160,8 @@ class HorarioAtencionSerializer(serializers.ModelSerializer):
                 otros = otros.exclude(pk=self.instance.pk)
             if any(se_solapan(v['hora_inicio'], v['hora_fin'], o.hora_inicio, o.hora_fin) for o in otros):
                 raise serializers.ValidationError({'hora_inicio': ['Se solapa con otra franja de la misma clase ese día.']})
+            if v['clase'] == 'DESCANSO' and not _dentro_de_atencion(v['capilla'], v['dia_semana'], v['hora_inicio'], v['hora_fin']):
+                raise serializers.ValidationError({'hora_inicio': ['El descanso debe estar dentro de un horario de atención de ese día.']})
         return attrs
 
 
@@ -190,7 +197,25 @@ class HorarioMisaSerializer(serializers.ModelSerializer):
                 dup = dup.exclude(pk=self.instance.pk)
             if dup.exists():
                 raise serializers.ValidationError({'hora': ['Esa misa ya está en la grilla ese día y hora.']})
+            self._validar_en_atencion(v)
         return attrs
+
+    @staticmethod
+    def _validar_en_atencion(v):
+        """Con horario de atención configurado, la misa cae dentro de la atención y fuera de los descansos."""
+        from datetime import datetime, timedelta
+        if not HorarioAtencionModel.objects.filter(capilla=v['capilla'], clase='ATENCION', estado='ACTIVO').exists():
+            return
+        fin_dt = datetime.combine(datetime.min, v['hora']) + timedelta(minutes=v['tipo_evento_capilla'].duracion_efectiva)
+        if fin_dt.date() != datetime.min.date():
+            raise serializers.ValidationError({'hora': ['La misa no puede pasar de la medianoche.']})
+        fin = fin_dt.time()
+        if not _dentro_de_atencion(v['capilla'], v['dia_semana'], v['hora'], fin):
+            raise serializers.ValidationError({'hora': ['La misa debe estar dentro del horario de atención de ese día.']})
+        descansos = HorarioAtencionModel.objects.filter(capilla=v['capilla'], dia_semana=v['dia_semana'],
+                                                        clase='DESCANSO', estado='ACTIVO')
+        if any(se_solapan(v['hora'], fin, d.hora_inicio, d.hora_fin) for d in descansos):
+            raise serializers.ValidationError({'hora': ['La misa coincide con un descanso de la capilla.']})
 
 
 class BloqueoSerializer(serializers.ModelSerializer):

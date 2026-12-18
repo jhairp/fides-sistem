@@ -361,6 +361,28 @@ export interface BloqueoCalendario {
   estado: 'ACTIVO' | 'ANULADO';
 }
 
+/** Respuesta de /liturgia/disponibilidad/ (fechas ISO con zona) */
+export interface Disponibilidad {
+  capilla: string;
+  capilla_nombre: string;
+  desde: string;
+  hasta: string;
+  configurado: boolean;
+  libres: { inicio: string; fin: string }[];
+  descansos: { inicio: string; fin: string }[];
+  misas: {
+    horario_misa: string;
+    inicio: string;
+    fin: string;
+    tipo_evento_capilla: string;
+    tipo_codigo: string;
+    tipo_nombre: string;
+    precio: string;
+    admite_varias_intenciones: boolean;
+  }[];
+  bloqueos: { id: string; inicio: string; fin: string; motivo: MotivoBloqueo; descripcion: string; toda_la_parroquia: boolean }[];
+}
+
 /** Evento que impide crear un bloqueo (respuesta 400 del backend) */
 export interface EventoQueImpide {
   id: string;
