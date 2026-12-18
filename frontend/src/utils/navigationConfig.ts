@@ -13,7 +13,6 @@ import {
   Users,
   ShieldCheck,
   Calendar,
-  QrCode,
   ClipboardList,
   Tags
 } from 'lucide-react';
@@ -157,13 +156,6 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Tipos de Evento',
         icon: Tags,
         roles: ['SUPERADMIN', 'ADMINISTRADOR']
-      },
-      {
-        id: 'comprobantes',
-        path: '/comprobantes',
-        label: 'Certificados QR',
-        icon: QrCode,
-        roles: CLERGY_AND_ADMIN
       }
     ]
   },

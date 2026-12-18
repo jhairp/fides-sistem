@@ -349,16 +349,6 @@ export interface EventoPayload {
   observaciones: string;
 }
 
-export interface CertificateRequest {
-  id: string;
-  tipo_sacramento: 'BAUTISMO' | 'MATRIMONIO';
-  titular_nombre: string;
-  fecha_emision: string;
-  codigo_verificacion_qr: string;
-  firmado_por: string;
-  estado: 'EMITIDO' | 'ANULADO';
-}
-
 export interface AuditLog {
   id: string;
   usuario_username: string;
