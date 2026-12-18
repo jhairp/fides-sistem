@@ -154,6 +154,10 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
                         "capillas": f"La capilla {capilla.nombre} ya tiene un Rector asignado. Solo puede haber uno por capilla."
                     })
 
+        # El feligrés no tiene capilla asignada (role-permissions.md §6)
+        if role == 'FELIGRES' and capillas:
+            raise serializers.ValidationError({"capillas": "Un feligrés no tiene capilla asignada."})
+
         # El secretario trabaja en una sola capilla; párroco, rector y sacerdote pueden tener varias
         if role == 'SECRETARIO' and len(capillas) > 1:
             raise serializers.ValidationError({"capillas": "Un secretario solo puede tener una capilla asignada."})
@@ -290,6 +294,9 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
 
             if capillas is not None:
                 instance.capillas.set(capillas)
+            # Pasar a FELIGRES quita las capillas que tuviera
+            if role == 'FELIGRES':
+                instance.capillas.clear()
 
             if password:
                 instance.set_password(password)

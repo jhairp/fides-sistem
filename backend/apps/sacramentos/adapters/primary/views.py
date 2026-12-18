@@ -835,9 +835,10 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
 class EstadisticasViewSet(viewsets.ViewSet):
     """
     GET /estadisticas/: totales y partidas por año (últimos 12 años con registros) y por sacramento,
-    siempre dentro de la jurisdicción del usuario. Solo lectura, cualquier usuario autenticado.
+    siempre dentro de la jurisdicción del usuario. Solo lectura del personal parroquial (FELIGRES no tiene dashboard).
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_GOBIERNO | {'SACERDOTE', 'SECRETARIO'}
 
     def list(self, request):
         from django.db.models.functions import ExtractYear

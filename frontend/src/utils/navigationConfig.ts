@@ -73,7 +73,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/dashboard',
         label: 'Dashboard',
         icon: LayoutDashboard,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'FELIGRES']
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE']
       },
       {
         id: 'personas',
@@ -206,6 +206,10 @@ export const getRouteRoles = (pathOrId: string): UserRole[] => {
 export const getDefaultPathForRole = (role?: string): string => {
   if (role === 'SECRETARIO') {
     return '/busqueda-sacramentos';
+  }
+  // El feligrés no tiene dashboard: entra directo al calendario
+  if (role === 'FELIGRES') {
+    return '/eventos';
   }
   return '/dashboard';
 };
