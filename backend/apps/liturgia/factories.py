@@ -1,6 +1,5 @@
-from apps.liturgia.adapters.secondary.repositories import (
-    DjangoEventoRepository, DjangoReservaRepository, NotificadorContableNulo,
-)
+from apps.contabilidad.factories import get_notificador_contable
+from apps.liturgia.adapters.secondary.repositories import DjangoEventoRepository, DjangoReservaRepository
 from apps.liturgia.application.reservas import (
     AnularPagoUseCase, CancelarReservaUseCase, CrearReservaUseCase, RegistrarPagoUseCase,
 )
@@ -35,11 +34,11 @@ def get_crear_reserva():
 
 
 def get_registrar_pago():
-    return RegistrarPagoUseCase(DjangoReservaRepository(), NotificadorContableNulo())
+    return RegistrarPagoUseCase(DjangoReservaRepository(), get_notificador_contable())
 
 
 def get_anular_pago():
-    return AnularPagoUseCase(DjangoReservaRepository(), NotificadorContableNulo())
+    return AnularPagoUseCase(DjangoReservaRepository(), get_notificador_contable())
 
 
 def get_cancelar_reserva():

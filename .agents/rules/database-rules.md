@@ -87,6 +87,9 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`HorarioMisaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` |
 | **`BloqueoCalendarioModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'ANULADO'` | **Masculino** | Anulación: `estado = 'ANULADO'` |
 | **`ReservaEventoModel`** | `estado` | `CharField(20)` | `'SOLICITADA'`, `'PAGO_PARCIAL'`, `'PAGADA'`, `'CANCELADA'` | **Femenino** | Cancelación: `estado = 'CANCELADA'` (solo sin pagos válidos; el estado se deriva de los pagos) |
+| **`CuentaContableModel`** | `estado` | `CharField(20)` | `'ACTIVA'`, `'INACTIVA'` | **Femenino** | Baja lógica: `estado = 'INACTIVA'` (plan de cuentas; código único) |
+| **`MovimientoContableModel`** | `estado` | `CharField(10)` | `'VALIDO'`, `'ANULADO'` | **Masculino** | Anulación con motivo (`DELETE` con `motivo`); los de origen `RESERVA` se anulan anulando el pago |
+| **`CierreMensualModel`** | `estado` | `CharField(10)` | `'CERRADO'`, `'REABIERTO'` | **Masculino** | Sin `DELETE`: reabrir es una acción (`POST /cierres/reabrir/`) |
 | **`PagoReservaModel`** | `estado` | `CharField(10)` | `'VALIDO'`, `'ANULADO'` | **Masculino** | Sin `DELETE`: anulación con motivo (`POST /pagos/{id}/anular/`) |
 
 > [!NOTE]

@@ -19,8 +19,8 @@ class TipoEventoModel(BaseModel):
     admite_varias_intenciones = models.BooleanField(default=False, help_text='Varias intenciones en el mismo horario (sin cupo máximo)')
     precio_base = models.DecimalField(max_digits=10, decimal_places=2, default=0,
                                       help_text='Precio en Bs con que se ofrece al habilitarlo en una capilla')
-    # La FK a cuentas contables llega con el módulo de contabilidad
-    cuenta_contable_codigo = models.CharField(max_length=20, blank=True, default='')
+    cuenta_contable = models.ForeignKey('contabilidad.CuentaContableModel', on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='tipos_evento', help_text='Cuenta de ingreso; vacía = 1.1.14 Donación')
     estado = models.CharField(max_length=20, choices=_ESTADOS_TIPO, default='ACTIVO')
 
     class Meta:

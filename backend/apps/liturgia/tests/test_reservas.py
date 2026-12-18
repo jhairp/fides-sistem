@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.liturgia.adapters.secondary.repositories import NotificadorContableNulo
+from apps.contabilidad.adapters.secondary.repositories import NotificadorContableDjango
 from apps.liturgia.domain.reservas import (
     ReservaError, estado_pago_evento, estado_por_pagos, monto_total, validar_anulacion, validar_pago,
 )
@@ -81,7 +81,7 @@ class ReservasApiTests(APITestCase):
         rid = r.data['id']
         self.assertEqual((r.data['estado'], r.data['monto_total'], r.data['origen']), ('SOLICITADA', '240.00', 'PRESENCIAL'))
         self.assertEqual(self.calendario(), [])  # una solicitud sin pago no aparece ni aparta
-        with patch.object(NotificadorContableNulo, 'reserva_pagada') as pagada:
+        with patch.object(NotificadorContableDjango, 'reserva_pagada') as pagada:
             self.assertEqual(self.pagar(rid, '100', metodo='').status_code, status.HTTP_400_BAD_REQUEST)
             self.assertEqual(self.pagar(rid, '100', metodo='TARJETA').status_code, status.HTTP_400_BAD_REQUEST)
             r = self.pagar(rid, '100')
@@ -97,7 +97,7 @@ class ReservasApiTests(APITestCase):
         self.assertEqual(self.client.post(f'/api/liturgia/pagos/{pago_id}/anular/', {'motivo': 'x'}).status_code, 403)
         self.client.force_authenticate(self.parroco)
         self.assertEqual(self.client.post(f'/api/liturgia/pagos/{pago_id}/anular/', {}).status_code, 400)
-        with patch.object(NotificadorContableNulo, 'reserva_deja_de_estar_pagada') as despagada:
+        with patch.object(NotificadorContableDjango, 'reserva_deja_de_estar_pagada') as despagada:
             r = self.client.post(f'/api/liturgia/pagos/{pago_id}/anular/', {'motivo': 'recibo errado'})
             self.assertEqual((r.data['pago']['estado'], r.data['reserva']['estado']), ('ANULADO', 'PAGO_PARCIAL'))
             despagada.assert_called_once_with(rid)

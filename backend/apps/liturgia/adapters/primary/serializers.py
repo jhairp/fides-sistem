@@ -23,10 +23,19 @@ def _no_negativo(valor):
 
 
 class TipoEventoSerializer(serializers.ModelSerializer):
+    cuenta_contable_codigo = serializers.CharField(source='cuenta_contable.codigo', read_only=True, default=None)
+    cuenta_contable_nombre = serializers.CharField(source='cuenta_contable.nombre', read_only=True, default=None)
+
     class Meta:
         model = TipoEventoModel
         fields = ['id', 'codigo', 'nombre', 'categoria', 'es_comun', 'duracion_minutos', 'admite_varias_intenciones',
-                  'precio_base', 'cuenta_contable_codigo', 'estado', 'created_at', 'updated_at']
+                  'precio_base', 'cuenta_contable', 'cuenta_contable_codigo', 'cuenta_contable_nombre', 'estado',
+                  'created_at', 'updated_at']
+
+    def validate_cuenta_contable(self, cuenta):
+        if cuenta and (cuenta.tipo != 'INGRESO' or cuenta.estado != 'ACTIVA'):
+            raise serializers.ValidationError('Elija una cuenta de ingreso activa.')
+        return cuenta
 
     def validate_codigo(self, valor):
         valor = _mayus(valor).replace(' ', '_')
