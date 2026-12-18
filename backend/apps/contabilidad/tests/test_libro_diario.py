@@ -126,3 +126,19 @@ class ComandoTests(TestCase):
         with tempfile.TemporaryDirectory() as carpeta:
             self.assertIn('ya importadas: 7', self.importar(self.libro(carpeta)))
         self.assertEqual(MovimientoContableModel.objects.filter(estado='VALIDO').count(), total)
+
+
+class LegacyDbDefaultTests(TestCase):
+    """Las columnas legacy_* tienen DEFAULT '' en la base: el código que no las conoce (otra rama, o la versión
+    anterior durante un despliegue) inserta sin ellas sin violar NOT NULL."""
+
+    def test_columnas_legacy_con_default_en_la_base(self):
+        from django.db import connection
+        with connection.cursor() as c:
+            c.execute("SELECT table_name, column_name, column_default FROM information_schema.columns "
+                      "WHERE column_name IN ('legacy_source', 'legacy_ref') AND table_name IN "
+                      "('eventos_liturgicos', 'reservas_evento', 'pagos_reserva', 'movimientos_contables')")
+            filas = c.fetchall()
+        self.assertEqual(len(filas), 8)
+        for tabla, columna, defecto in filas:
+            self.assertIsNotNone(defecto, f'{tabla}.{columna} sin DEFAULT')

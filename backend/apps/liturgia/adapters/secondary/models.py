@@ -66,8 +66,8 @@ class EventoLiturgicoModel(BaseModel):
     estado = models.CharField(max_length=20, default='PROGRAMADO', choices=[(e, e.title()) for e in ESTADOS])
     observaciones = models.TextField(blank=True, default='')
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.RESTRICT, related_name='eventos_registrados')
-    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
-    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', db_default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', db_default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'eventos_liturgicos'
@@ -163,8 +163,8 @@ class ReservaEventoModel(BaseModel):
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name='reservas_registradas')
     observaciones = models.TextField(blank=True, default='')
-    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
-    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', db_default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', db_default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'reservas_evento'
@@ -192,8 +192,8 @@ class PagoReservaModel(BaseModel):
     motivo_anulacion = models.CharField(max_length=200, blank=True, default='')
     anulado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='pagos_anulados')
-    legacy_source = models.CharField(max_length=40, blank=True, default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
-    legacy_ref = models.CharField(max_length=60, blank=True, default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
+    legacy_source = models.CharField(max_length=40, blank=True, default='', db_default='', help_text='Origen de una importación, ej. LIBRO_DIARIO_2026')
+    legacy_ref = models.CharField(max_length=60, blank=True, default='', db_default='', help_text='Referencia en el origen, ej. ENERO 2026!14')
 
     class Meta:
         db_table = 'pagos_reserva'
