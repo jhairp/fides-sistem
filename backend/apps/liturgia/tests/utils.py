@@ -7,11 +7,13 @@ from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos_comunes
 from apps.liturgia.models import TipoEventoCapillaModel
 
 migracion_catalogo = import_module('apps.liturgia.migrations.0003_catalogo_inicial_tipos_evento')
+migracion_bajas = import_module('apps.liturgia.migrations.0005_ofertas_externas_inactivas_y_baja_otro')
 
 
 def catalogo():
-    """Crea (idempotente) el catálogo inicial y su oferta en las capillas existentes, como la migración 0003."""
+    """Catálogo inicial y su oferta en las capillas existentes, como las migraciones 0003 y 0005 (idempotente)."""
     migracion_catalogo.crear_catalogo(apps, None)
+    migracion_bajas.aplicar(apps, None)
 
 
 def oferta(capilla, codigo):

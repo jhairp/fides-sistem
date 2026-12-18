@@ -53,10 +53,13 @@ class DjangoEventoRepository(EventoRepositoryPort):
 def ofrecer_tipos(tipos, capillas):
     """
     Crea la oferta (TipoEventoCapilla) de cada tipo en cada capilla con el precio base del tipo.
+    Las capillas importadas de Access (legacy_source: parroquias externas) la reciben INACTIVA.
     Las que ya existen no se tocan (conservan precio y estado).
     """
     TipoEventoCapillaModel.objects.bulk_create(
-        [TipoEventoCapillaModel(capilla=c, tipo_evento=t, precio=t.precio_base) for t in tipos for c in capillas],
+        [TipoEventoCapillaModel(capilla=c, tipo_evento=t, precio=t.precio_base,
+                                estado='INACTIVO' if c.legacy_source else 'ACTIVO')
+         for t in tipos for c in capillas],
         ignore_conflicts=True)
 
 

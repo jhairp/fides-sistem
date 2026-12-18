@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.core.management import call_command
 from django.contrib.auth.models import Group
 from apps.authentication.models import User
+from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos_comunes
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
@@ -84,6 +85,7 @@ class Command(BaseCommand):
             capilla.parroquia = parroquia
             capilla.estado = 'ACTIVA'
             capilla.save()
+            ofrecer_tipos_comunes(capilla)  # tipos de evento comunes (no toca los ya existentes)
             capillas_db[capilla.nombre] = capilla
 
         capilla_principal = capillas_db['SANTÍSIMA TRINIDAD']

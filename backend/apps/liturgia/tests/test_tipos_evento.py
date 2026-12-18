@@ -114,8 +114,8 @@ class TiposEventoTests(APITestCase):
         TipoEventoCapillaModel.objects.filter(pk=oferta(self.rita, 'MISA')).update(estado='INACTIVO')
         self.client.force_authenticate(self.feligres)
         datos = self.client.get(URL_OFERTAS, {'capilla': str(self.rita.id)}).data
-        self.assertEqual(len(datos), 9)
-        self.assertNotIn('MISA', {x['tipo_codigo'] for x in datos})
+        self.assertEqual(len(datos), 8)
+        self.assertFalse({'MISA', 'OTRO'} & {x['tipo_codigo'] for x in datos})
 
     def test_capilla_nueva_recibe_tipos_comunes(self):
         self.client.force_authenticate(self.admin)
@@ -125,11 +125,48 @@ class TiposEventoTests(APITestCase):
         self.assertEqual(r.data['whatsapp'], '59171234567')
         codigos = set(TipoEventoCapillaModel.objects.filter(capilla_id=r.data['id'])
                       .values_list('tipo_evento__codigo', flat=True))
-        self.assertEqual(len(codigos), 10)
-        self.assertNotIn('MISA_PRESTES_MAYORES', codigos)
+        self.assertEqual(len(codigos), 9)
+        self.assertFalse({'MISA_PRESTES_MAYORES', 'OTRO'} & codigos)
         r = self.client.post('/api/sacramentos/capillas/', {'nombre': 'OTRA', 'parroquia': str(self.parroquia.id),
                                                             'whatsapp': '123'}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class ExternasYOtroTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.parroquia = ParroquiaModel.objects.create(nombre='P', diocesis='D')
+        cls.real = CapillaModel.objects.create(nombre='SANTA RITA', parroquia=cls.parroquia)
+        cls.externa = CapillaModel.objects.create(nombre='EXTERNA', parroquia=cls.parroquia,
+                                                  legacy_source='access_tabparroquias', legacy_ref='9')
+        catalogo()
+
+    def test_externas_de_access_quedan_inactivas_y_las_reales_activas(self):
+        self.assertEqual(TipoEventoCapillaModel.objects.filter(capilla=self.externa).count(), 10)
+        self.assertFalse(TipoEventoCapillaModel.objects.filter(capilla=self.externa, estado='ACTIVO').exists())
+        self.assertEqual(TipoEventoCapillaModel.objects.filter(capilla=self.real, estado='ACTIVO').count(), 9)
+        # capilla importada después (script de Access) y tipo común nuevo: también inactivos en externas
+        from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos_comunes
+        otra = CapillaModel.objects.create(nombre='EXTERNA 2', parroquia=self.parroquia, legacy_source='access_tabparroquias')
+        ofrecer_tipos_comunes(otra)
+        self.assertEqual(set(TipoEventoCapillaModel.objects.filter(capilla=otra).values_list('estado', flat=True)), {'INACTIVO'})
+        self.client.force_authenticate(usuario('admin', 'ADMINISTRADOR'))
+        r = self.client.post(URL_TIPOS, {'codigo': 'NUEVO', 'nombre': 'NUEVO'}, format='json')
+        estados = dict(TipoEventoCapillaModel.objects.filter(tipo_evento_id=r.data['id']).values_list('capilla__nombre', 'estado'))
+        self.assertEqual((estados['SANTA RITA'], estados['EXTERNA']), ('ACTIVO', 'INACTIVO'))
+
+    def test_otro_dado_de_baja_sin_borrar_y_no_se_puede_elegir(self):
+        otro = TipoEventoModel.objects.get(codigo='OTRO')
+        self.assertEqual(otro.estado, 'INACTIVO')
+        self.assertFalse(otro.capillas.filter(estado='ACTIVO').exists())
+        self.client.force_authenticate(usuario('admin', 'ADMINISTRADOR'))
+        from django.utils import timezone
+        from datetime import timedelta
+        r = self.client.post('/api/liturgia/eventos/', {
+            'capilla': str(self.real.id), 'tipo_evento_capilla': oferta(self.real, 'OTRO'),
+            'fecha_hora_inicio': (timezone.now() + timedelta(days=1)).isoformat()}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('no está activo', r.data['detail'])
 
 
 class MigracionTiposExistentesTests(TransactionTestCase):
