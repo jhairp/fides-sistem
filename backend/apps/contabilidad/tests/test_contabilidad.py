@@ -2,9 +2,11 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from importlib import import_module
+from io import StringIO
 from unittest import TestCase as UnitTestCase
 
 from django.apps import apps
+from django.core.management import call_command
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -180,3 +182,19 @@ class ContabilidadApiTests(APITestCase):
         self.assertEqual(self.mov(cuenta=self.egreso).status_code, status.HTTP_400_BAD_REQUEST)
         r = self.client.post('/api/contabilidad/cuentas/', {'codigo': '1.1.1', 'nombre': 'x', 'tipo': 'INGRESO', 'grupo': 'INGRESOS_GENERALES'}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)  # código duplicado
+
+    def test_comando_ingresos_de_reservas_pagadas_sin_ingreso(self):
+        self.client.force_authenticate(self.secretario)
+        res = self.reserva()
+        self.assertEqual(self.pagar(res, res['monto_total']).status_code, status.HTTP_201_CREATED)
+        # Simula una reserva pagada antes de existir la contabilidad (sin ingreso válido)
+        MovimientoContableModel.objects.update(estado='ANULADO')
+        out = StringIO()
+        call_command('registrar_ingresos_reservas', '--simular', stdout=out)
+        self.assertIn('1', out.getvalue())
+        self.assertEqual(MovimientoContableModel.objects.filter(estado='VALIDO').count(), 0)
+        call_command('registrar_ingresos_reservas', stdout=StringIO())
+        m = MovimientoContableModel.objects.get(estado='VALIDO')
+        self.assertEqual((m.origen, m.cuenta.codigo, m.monto, str(m.reserva_id)), ('RESERVA', '1.1.1', Decimal(res['monto_total']), res['id']))
+        call_command('registrar_ingresos_reservas', stdout=StringIO())  # idempotente
+        self.assertEqual(MovimientoContableModel.objects.filter(estado='VALIDO').count(), 1)
