@@ -2,9 +2,11 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from importlib import import_module
+from io import StringIO
 from unittest import TestCase as UnitTestCase
 
 from django.apps import apps
+from django.core.management import call_command
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -180,3 +182,49 @@ class ContabilidadApiTests(APITestCase):
         self.assertEqual(self.mov(cuenta=self.egreso).status_code, status.HTTP_400_BAD_REQUEST)
         r = self.client.post('/api/contabilidad/cuentas/', {'codigo': '1.1.1', 'nombre': 'x', 'tipo': 'INGRESO', 'grupo': 'INGRESOS_GENERALES'}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)  # código duplicado
+
+    def test_comando_ingresos_de_reservas_pagadas_sin_ingreso(self):
+        self.client.force_authenticate(self.secretario)
+        res = self.reserva()
+        self.assertEqual(self.pagar(res, res['monto_total']).status_code, status.HTTP_201_CREATED)
+        # Simula una reserva pagada antes de existir la contabilidad (sin ingreso válido)
+        MovimientoContableModel.objects.update(estado='ANULADO')
+        out = StringIO()
+        call_command('registrar_ingresos_reservas', '--simular', stdout=out)
+        self.assertIn('1', out.getvalue())
+        self.assertEqual(MovimientoContableModel.objects.filter(estado='VALIDO').count(), 0)
+        call_command('registrar_ingresos_reservas', stdout=StringIO())
+        m = MovimientoContableModel.objects.get(estado='VALIDO')
+        self.assertEqual((m.origen, m.cuenta.codigo, m.monto, str(m.reserva_id)), ('RESERVA', '1.1.1', Decimal(res['monto_total']), res['id']))
+        call_command('registrar_ingresos_reservas', stdout=StringIO())  # idempotente
+        self.assertEqual(MovimientoContableModel.objects.filter(estado='VALIDO').count(), 1)
+
+    def test_exportar_excel_formato_libro_diario(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        anterior = mes_anterior()
+        self.client.force_authenticate(self.secretario)
+        self.assertEqual(self.client.get('/api/contabilidad/informes/excel/', {'anio': anterior.year}).status_code,
+                         status.HTTP_400_BAD_REQUEST)  # sin capilla
+        self.assertEqual(self.client.get('/api/contabilidad/informes/excel/', {'capilla': str(self.otra.id)}).status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.mov(monto='500', fecha=anterior)
+        self.mov(cuenta=self.egreso, monto='120.50', fecha=anterior)
+        r = self.client.get('/api/contabilidad/informes/excel/', {'capilla': str(self.capilla.id), 'anio': anterior.year})
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        wb = load_workbook(BytesIO(r.content))
+        self.assertEqual(wb.sheetnames[0], f'ENERO {anterior.year}')
+        self.assertEqual(len(wb.sheetnames), 12)
+        from apps.contabilidad.adapters.primary.excel import MESES
+        ws = wb[f'{MESES[anterior.month - 1]} {anterior.year}']
+        self.assertEqual(ws['A1'].value, f'LIBRO DIARIO "{MESES[anterior.month - 1]}" {anterior.year}')
+        self.assertEqual([ws[f'{c}3'].value for c in 'ABCDEF'], ['FECHA', 'DETALLE', 'GLOSA', 'N° REC/FAC', 'INGRESO', 'GASTOS'])
+        self.assertEqual((ws['E4'].value, ws['F5'].value), (500, 120.5))
+        self.assertIn('A1:F2', [str(m) for m in ws.merged_cells.ranges])
+        # Mismas posiciones que el libro del Santuario con el plan de cuentas inicial
+        self.assertEqual((ws['I6'].value, ws['J21'].value, ws['J22'].value, ws['J46'].value, ws['I50'].value),
+                         ('1.1.1', 'SALDO MES ANTERIOR', 'TOTAL INGRESOS', 'TOTAL EGRESOS', 'SALDO'))
+        self.assertEqual((ws['K10'].value, ws['K22'].value, ws['K45'].value, ws['K46'].value, ws['K49'].value, ws['K50'].value),
+                         (500, 500, 120.5, 120.5, -120.5, 379.5))
+        r = self.client.get('/api/contabilidad/informes/excel/', {'capilla': str(self.capilla.id), 'anio': anterior.year, 'mes': anterior.month})
+        self.assertEqual(len(load_workbook(BytesIO(r.content)).sheetnames), 1)

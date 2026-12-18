@@ -52,3 +52,5 @@ CREDENCIALES_DEV.txt
 
 # Respaldos temporales del agente
 .agents_backup/
+# Datos privados (libro diario real, reportes de importación): nunca versionar
+datos_privados/

@@ -7,6 +7,7 @@ SACERDOTE y FELIGRES sin acceso.
 from datetime import date
 
 from django.db import transaction
+from django.http import HttpResponse
 from django.db.models import Count, F, Q
 from django.db.models.functions import ExtractMonth
 from django.utils import timezone
@@ -18,10 +19,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.authentication.permissions import ROLES_GOBIERNO, RolRequeridoPermission, capillas_en_jurisdiccion
-from apps.contabilidad.adapters.secondary.repositories import movimientos_validos, saldo_antes, suma
+from apps.contabilidad.adapters.secondary.repositories import informe_mensual, movimientos_validos, saldo_antes, suma
 from apps.contabilidad.domain.contabilidad import (
-    ContabilidadError, MovimientoNoEncontradoError, cuentas_mensuales, orden_codigo, rango_mes,
+    ContabilidadError, MovimientoNoEncontradoError, orden_codigo,
 )
+from apps.contabilidad.adapters.primary.excel import MESES, libro_diario_xlsx
 from apps.contabilidad.factories import get_anular_movimiento, get_cerrar_mes, get_reabrir_mes, get_registrar_movimiento
 from apps.contabilidad.models import CierreMensualModel, CuentaContableModel, MovimientoContableModel
 from .serializers import (
@@ -196,6 +198,7 @@ class InformeViewSet(_Jurisdiccion, viewsets.ViewSet):
     /informes/mensual/?capilla=&anio=&mes=   cuentas mensuales (saldo mes anterior, ingresos y egresos por cuenta, saldo)
     /informes/anual/?capilla=&anio=          ingresos y egresos por mes
     /informes/por-tipo/?capilla=&desde=&hasta= ingresos de reservas por tipo de evento
+    /informes/excel/?capilla=&anio=[&mes=]   .xlsx con el formato del libro diario (una hoja por mes)
     Sin ?capilla=: todas las capillas de la jurisdicción.
     """
 
@@ -205,18 +208,12 @@ class InformeViewSet(_Jurisdiccion, viewsets.ViewSet):
 
     @action(detail=False)
     def mensual(self, request):
-        capilla, ids, qs = self._movimientos()
+        capilla, ids = self.capillas()
         anio, mes = self.anio_mes()
         try:
-            inicio, fin = rango_mes(anio, mes)
+            informe = informe_mensual(anio, mes, capilla, ids)
         except ContabilidadError as exc:
             return _error_http(exc)
-        totales = dict(qs.filter(fecha__range=(inicio, fin)).values_list('cuenta_id').annotate(t=suma(Q())).values_list('cuenta_id', 't'))
-        cuentas = sorted(CuentaContableModel.objects.filter(Q(estado='ACTIVA') | Q(pk__in=totales.keys())),
-                         key=lambda c: orden_codigo(c.codigo))
-        informe = cuentas_mensuales(
-            [{'id': c.id, 'codigo': c.codigo, 'nombre': c.nombre, 'tipo': c.tipo, 'grupo': c.grupo} for c in cuentas],
-            totales, saldo_antes(inicio, capilla, ids))
         cierre = CierreMensualModel.objects.filter(capilla_id=capilla, anio=anio, mes=mes).first() if capilla else None
         return Response({'anio': anio, 'mes': mes, 'capilla': capilla, **informe,
                          'cierre': CierreSerializer(cierre).data if cierre else None})
@@ -243,3 +240,20 @@ class InformeViewSet(_Jurisdiccion, viewsets.ViewSet):
                  .values(tipo=F('reserva__tipo_evento_capilla__tipo_evento__nombre'))
                  .annotate(cantidad=Count('id'), total=suma(Q())).order_by('-total'))
         return Response({'desde': desde, 'hasta': hasta, 'tipos': list(filas)})
+
+    @action(detail=False)
+    def excel(self, request):
+        capilla, _ = self.capillas()
+        if not capilla:
+            raise ValidationError({'capilla': ['Elija una capilla para exportar su libro diario.']})
+        p = request.query_params
+        try:
+            anio = int(p.get('anio') or timezone.localdate().year)
+            meses = [int(p['mes'])] if p.get('mes') else list(range(1, 13))
+            contenido = libro_diario_xlsx(capilla, anio, meses)
+        except (ValueError, ContabilidadError):
+            raise ValidationError({'anio': ['Año o mes no válido.']})
+        nombre = f"LIBRO DIARIO {anio}{' ' + MESES[meses[0] - 1] if len(meses) == 1 else ''}.xlsx"
+        r = HttpResponse(contenido, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        r['Content-Disposition'] = f'attachment; filename="{nombre}"'
+        return r

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Landmark, Plus } from 'lucide-react';
+import { Download, FileSpreadsheet, Landmark, Plus } from 'lucide-react';
 import type { Capilla, CuentaContable, MovimientoContable, MovimientoPayload } from '../../domain/types';
 import { contabilidadService } from '../../services/contabilidad';
 import { institucionService } from '../../services/institucion';
@@ -115,6 +115,19 @@ export const ContabilidadFeature: React.FC = () => {
 
   const porRango = vista === 'diario' || vista === 'tipo';
   const porMes = vista === 'mensual';
+
+  const [exportando, setExportando] = useState(false);
+  const exportarExcel = async () => {
+    setExportando(true);
+    try {
+      // Libro diario: el año de "desde"; cuentas mensuales: solo ese mes; si no, el año completo
+      await contabilidadService.exportarExcel(capilla, porRango ? Number(desde.slice(0, 4)) : anio, porMes ? mes : undefined);
+    } catch (err) {
+      triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDO EXPORTAR EL EXCEL'), 3000);
+    } finally {
+      setExportando(false);
+    }
+  };
   const anios = Array.from({ length: 6 }, (_, i) => hoy.getFullYear() - i);
 
   return (
@@ -162,6 +175,11 @@ export const ContabilidadFeature: React.FC = () => {
               <Download className="w-4 h-4" /> CSV
             </button>
           )}
+          <button onClick={exportarExcel} disabled={!capilla || exportando}
+            title={capilla ? 'LIBRO DIARIO EN EXCEL (UNA HOJA POR MES)' : 'ELIJA UNA CAPILLA PARA EXPORTAR'}
+            className="px-3 py-1.5 rounded-xl text-[11px] font-black text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer">
+            <FileSpreadsheet className="w-4 h-4" /> {exportando ? 'EXPORTANDO...' : 'EXPORTAR EXCEL'}
+          </button>
           <div className="min-w-56">
             <SelectBuscador value={capilla} onChange={setCapilla} className={`w-full ${inputCls}`} placeholder="TODAS LAS CAPILLAS"
               opciones={[...(capillas.length > 1 ? [{ value: '', label: 'TODAS LAS CAPILLAS' }] : []), ...capillas.map((c) => ({ value: c.id, label: c.nombre }))]} />

@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from apps.contabilidad.adapters.secondary.models import CierreMensualModel, CuentaContableModel, MovimientoContableModel
 from apps.contabilidad.application.use_cases import IngresoDeReservaUseCase
-from apps.contabilidad.domain.contabilidad import ContabilidadError
+from apps.contabilidad.domain.contabilidad import ContabilidadError, cuentas_mensuales, orden_codigo, rango_mes
 from apps.contabilidad.ports.repositorio import ContabilidadRepositoryPort
 from apps.liturgia.domain.reservas import ReservaError
 from apps.liturgia.ports.reserva_ports import NotificadorContablePort
@@ -100,6 +100,18 @@ def saldo_antes(fecha: date, capilla_id=None, capillas=None) -> Decimal:
     t = movimientos_validos(capilla_id, capillas).filter(fecha__lt=fecha).aggregate(
         i=suma(Q(tipo='INGRESO')), e=suma(Q(tipo='EGRESO')))
     return t['i'] - t['e']
+
+
+def informe_mensual(anio: int, mes: int, capilla_id=None, capillas=None) -> dict:
+    """Cuentas mensuales del libro (saldo mes anterior, totales por cuenta, saldo). Lanza ContabilidadError si el mes no es válido."""
+    inicio, fin = rango_mes(anio, mes)
+    qs = movimientos_validos(capilla_id, capillas).filter(fecha__range=(inicio, fin))
+    totales = dict(qs.values_list('cuenta_id').annotate(t=suma(Q())).values_list('cuenta_id', 't'))
+    cuentas = sorted(CuentaContableModel.objects.filter(Q(estado='ACTIVA') | Q(pk__in=totales.keys())),
+                     key=lambda c: orden_codigo(c.codigo))
+    return cuentas_mensuales(
+        [{'id': c.id, 'codigo': c.codigo, 'nombre': c.nombre, 'tipo': c.tipo, 'grupo': c.grupo} for c in cuentas],
+        totales, saldo_antes(inicio, capilla_id, capillas))
 
 
 class NotificadorContableDjango(NotificadorContablePort):
