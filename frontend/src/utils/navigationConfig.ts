@@ -14,7 +14,8 @@ import {
   ShieldCheck,
   Calendar,
   QrCode,
-  ClipboardList
+  ClipboardList,
+  Tags
 } from 'lucide-react';
 
 export type UserRole =
@@ -149,6 +150,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Eventos y Misas',
         icon: Calendar,
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES']
+      },
+      {
+        id: 'tipos-evento',
+        path: '/tipos-evento',
+        label: 'Tipos de Evento',
+        icon: Tags,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR']
       },
       {
         id: 'comprobantes',

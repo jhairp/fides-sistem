@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { Capilla, EventoLiturgico, EventoPayload, Persona, TipoEvento } from '../../domain/types';
+import type { Capilla, EventoLiturgico, EventoPayload, Persona } from '../../domain/types';
 import { eventosService } from '../../services/eventos';
 import { institucionService } from '../../services/institucion';
 import { partidasService } from '../../services/partidas';
@@ -11,7 +11,7 @@ import { useAuth } from '../../hooks/useAuth';
 import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
-import { MESES, TIPOS_EVENTO, diasDelMes, lunes, sumarDias, ymd } from './calendario';
+import { MESES, diasDelMes, estiloTipo, lunes, sumarDias, ymd } from './calendario';
 import { VistaAgenda, VistaMes, VistaSemana } from './VistasCalendario';
 import { EventoDetalleModal, EventoFormModal } from './EventoModales';
 
@@ -39,7 +39,7 @@ export const EventosFeature: React.FC = () => {
   const [capillas, setCapillas] = useState<Capilla[]>([]);
   const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [filtroCapilla, setFiltroCapilla] = useState('');
-  const [filtroTipo, setFiltroTipo] = useState<TipoEvento | ''>('');
+  const [filtroTipo, setFiltroTipo] = useState('');
   const [loading, setLoading] = useState(true);
   const [detalle, setDetalle] = useState<EventoLiturgico | null>(null);
   const [form, setForm] = useState<{ evento: EventoLiturgico | null; dia: Date } | null>(null);
@@ -65,7 +65,11 @@ export const EventosFeature: React.FC = () => {
     partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, [puedeEscribir]);
 
-  const visibles = useMemo(() => (filtroTipo ? eventos.filter((e) => e.tipo === filtroTipo) : eventos), [eventos, filtroTipo]);
+  const visibles = useMemo(() => (filtroTipo ? eventos.filter((e) => e.tipo_codigo === filtroTipo) : eventos), [eventos, filtroTipo]);
+  // Leyenda: los tipos presentes en el periodo (el catálogo es dinámico)
+  const tiposPresentes = useMemo(
+    () => [...new Map(eventos.map((e) => [e.tipo_codigo, e.tipo_nombre])).entries()].sort((a, b) => a[1].localeCompare(b[1])),
+    [eventos]);
   const proximos = useMemo(() => eventos.filter((e) => e.estado === 'PROGRAMADO' && new Date(e.fecha_hora_inicio) >= new Date()).length, [eventos]);
 
   const mover = (n: number) =>
@@ -137,10 +141,10 @@ export const EventosFeature: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        {(Object.keys(TIPOS_EVENTO) as TipoEvento[]).map((t) => (
+        {tiposPresentes.map(([t, nombre]) => (
           <button key={t} onClick={() => setFiltroTipo(filtroTipo === t ? '' : t)}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-black cursor-pointer transition-all border ${filtroTipo === t ? TIPOS_EVENTO[t].chip : 'border-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'} ${filtroTipo && filtroTipo !== t ? 'opacity-40' : ''}`}>
-            <span className={`w-2 h-2 rounded-full ${TIPOS_EVENTO[t].punto}`} /> {TIPOS_EVENTO[t].label}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-black cursor-pointer transition-all border ${filtroTipo === t ? estiloTipo(t).chip : 'border-transparent text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'} ${filtroTipo && filtroTipo !== t ? 'opacity-40' : ''}`}>
+            <span className={`w-2 h-2 rounded-full ${estiloTipo(t).punto}`} /> {nombre}
           </button>
         ))}
       </div>

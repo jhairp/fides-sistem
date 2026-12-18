@@ -9,7 +9,7 @@ import { apiClient } from '../../services/api';
 import { eventosService } from '../../services/eventos';
 import { useAuth } from '../../hooks/useAuth';
 import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
-import { TIPOS_EVENTO, hora, sumarDias, ymd } from '../eventos/calendario';
+import { estiloTipo, hora, sumarDias, ymd } from '../eventos/calendario';
 import { GraficoAnios, type FilaAnio } from './GraficoAnios';
 
 interface Estadisticas {
@@ -109,7 +109,7 @@ export const DashboardFeature: React.FC = () => {
           <div className="space-y-2">
             {eventos.map((e) => (
               <div key={e.id} className="flex items-center gap-2.5">
-                <span className={`w-1.5 self-stretch rounded-full ${TIPOS_EVENTO[e.tipo].punto}`} />
+                <span className={`w-1.5 self-stretch rounded-full ${estiloTipo(e.tipo_codigo).punto}`} />
                 <div className="min-w-0">
                   <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 uppercase truncate">{e.titulo}</p>
                   <p className="text-[10px] text-slate-500">

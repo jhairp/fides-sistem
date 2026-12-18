@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Clock, MapPin, Plus, User } from 'lucide-react';
 import type { EventoLiturgico } from '../../domain/types';
-import { DIAS, MESES, TIPOS_EVENTO, diasDelMes, hora, lunes, mismoDia, porDia, sumarDias, ymd } from './calendario';
+import { DIAS, MESES, estiloTipo, diasDelMes, hora, lunes, mismoDia, porDia, sumarDias, ymd } from './calendario';
 
 interface VistaProps {
   ref_: Date;
@@ -16,7 +16,7 @@ const Chip: React.FC<{ e: EventoLiturgico; onClick: () => void; detalle?: boolea
     type="button"
     onClick={(ev) => { ev.stopPropagation(); onClick(); }}
     title={`${hora(e.fecha_hora_inicio)} ${e.titulo} · ${e.capilla_nombre}`}
-    className={`w-full text-left px-1.5 py-0.5 rounded-md border text-[10px] font-bold truncate cursor-pointer hover:brightness-95 transition-all ${TIPOS_EVENTO[e.tipo].chip} ${e.estado === 'CANCELADO' ? 'line-through opacity-50' : ''}`}
+    className={`w-full text-left px-1.5 py-0.5 rounded-md border text-[10px] font-bold truncate cursor-pointer hover:brightness-95 transition-all ${estiloTipo(e.tipo_codigo).chip} ${e.estado === 'CANCELADO' ? 'line-through opacity-50' : ''}`}
   >
     <span className="font-mono">{hora(e.fecha_hora_inicio)}</span> {e.titulo}
     {detalle && (
@@ -114,7 +114,7 @@ export const VistaAgenda: React.FC<VistaProps> = ({ eventos, onEvento }) => {
             <div className="flex-1 space-y-1.5">
               {lista.map((e) => (
                 <button key={e.id} type="button" onClick={() => onEvento(e)}
-                  className={`w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1 p-2 rounded-xl border cursor-pointer hover:shadow-md transition-all ${TIPOS_EVENTO[e.tipo].chip} ${e.estado === 'CANCELADO' ? 'opacity-50 line-through' : ''}`}>
+                  className={`w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1 p-2 rounded-xl border cursor-pointer hover:shadow-md transition-all ${estiloTipo(e.tipo_codigo).chip} ${e.estado === 'CANCELADO' ? 'opacity-50 line-through' : ''}`}>
                   <span className="flex items-center gap-1 text-xs font-black font-mono"><Clock className="w-3.5 h-3.5" />{hora(e.fecha_hora_inicio)}–{hora(e.fecha_hora_fin)}</span>
                   <span className="text-xs font-black">{e.titulo}</span>
                   <span className="flex items-center gap-1 text-[10px] font-bold"><MapPin className="w-3 h-3" />{e.capilla_nombre}</span>

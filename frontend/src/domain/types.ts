@@ -26,6 +26,7 @@ export interface Capilla {
   parroquia?: string;
   parroquia_nombre?: string;
   telefono?: string;
+  whatsapp?: string | null;
   es_sede_principal?: boolean;
   ciudad?: string;
   municipio?: string;
@@ -278,16 +279,50 @@ export interface Rol {
   permiso_ids?: number[];
 }
 
-export type TipoEvento =
-  | 'MISA' | 'MISA_DIFUNTOS' | 'MISA_SALUD' | 'ACCION_GRACIAS' | 'BAUTISMO_COLECTIVO'
-  | 'PRIMERA_COMUNION' | 'CONFIRMACION' | 'MATRIMONIO' | 'OTRO';
+export type CategoriaTipoEvento = 'MISA' | 'SACRAMENTO' | 'BENDICION' | 'OTRO';
+export type EstadoTipoEvento = 'ACTIVO' | 'INACTIVO';
+
+/** Catálogo general de tipos de evento (solo SUPERADMIN/ADMINISTRADOR lo editan) */
+export interface TipoEvento {
+  id: string;
+  codigo: string;
+  nombre: string;
+  categoria: CategoriaTipoEvento;
+  es_comun: boolean;
+  duracion_minutos: number;
+  admite_varias_intenciones: boolean;
+  precio_base: string; // decimal en Bs
+  cuenta_contable_codigo: string;
+  estado: EstadoTipoEvento;
+}
+
+/** Tipo de evento ofrecido por una capilla, con su precio */
+export interface TipoEventoCapilla {
+  id: string;
+  capilla: string;
+  capilla_nombre: string;
+  tipo_evento: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  categoria: CategoriaTipoEvento;
+  es_comun: boolean;
+  admite_varias_intenciones: boolean;
+  tipo_estado: EstadoTipoEvento;
+  precio: string; // decimal en Bs
+  duracion_minutos: number | null;
+  duracion_efectiva: number;
+  estado: EstadoTipoEvento;
+}
 export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
 
 export interface EventoLiturgico {
   id: string;
   capilla: string;
   capilla_nombre: string;
-  tipo: TipoEvento;
+  tipo_evento_capilla: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  precio: string;
   titulo: string;
   intencion?: string;
   solicitante?: string;
@@ -303,7 +338,7 @@ export interface EventoLiturgico {
 
 export interface EventoPayload {
   capilla: string;
-  tipo: TipoEvento;
+  tipo_evento_capilla: string;
   titulo: string;
   intencion: string;
   solicitante: string;
