@@ -25,6 +25,13 @@ class CapillaSerializer(serializers.ModelSerializer):
         model = CapillaModel
         fields = '__all__'
 
+    def validate_whatsapp(self, valor):
+        # Formato internacional para enlaces wa.me: solo dígitos, con código de país (ej. 591XXXXXXXX)
+        valor = ''.join(ch for ch in (valor or '') if ch.isdigit())
+        if valor and not 10 <= len(valor) <= 15:
+            raise serializers.ValidationError('Use el formato internacional con código de país, ej. 59171234567.')
+        return valor or None
+
 
 class PersonaSerializer(serializers.ModelSerializer):
     nombre_completo = serializers.SerializerMethodField()

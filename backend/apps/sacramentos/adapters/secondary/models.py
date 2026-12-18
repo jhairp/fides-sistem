@@ -27,6 +27,8 @@ class CapillaModel(models.Model):
     parroquia = models.ForeignKey(ParroquiaModel, on_delete=models.RESTRICT, related_name='capillas')
     nombre = models.CharField(max_length=150)
     telefono = models.CharField(max_length=30, blank=True, null=True)
+    whatsapp = models.CharField(max_length=20, blank=True, null=True,
+                                help_text='Número internacional sin + ni espacios, ej. 591XXXXXXXX')
     es_sede_principal = models.BooleanField(default=False)
     ciudad = models.CharField(max_length=100, default='LA PAZ')
     municipio = models.CharField(max_length=100, default='NUESTRA SEÑORA DE LA PAZ')
