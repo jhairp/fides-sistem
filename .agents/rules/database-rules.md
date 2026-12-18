@@ -81,9 +81,12 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`NotaMarginalModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`AuditoriaPartidaModel`** | *(Sin campo)* | - | Registro histórico inmutable | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`RolModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
+| **`TipoEventoModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (deja de ofrecerse; los eventos se conservan) |
+| **`TipoEventoCapillaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (la capilla deja de ofrecer el tipo) |
 
 > [!NOTE]
 > `PersonaModel.estado` se agregó en la migración `sacramentos.0004_personamodel_estado` (Fase 1.3).
+> `TipoEventoModel` (`tipos_evento`) y `TipoEventoCapillaModel` (`tipos_evento_capilla`, único por capilla + tipo, con el precio en Bs) se agregaron en `liturgia.0002`–`0004`; `EventoLiturgicoModel.tipo_evento_capilla` reemplaza al antiguo campo `tipo`.
 
 ---
 
