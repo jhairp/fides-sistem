@@ -22,6 +22,9 @@ import { HorariosFeature } from './features/horarios/HorariosFeature';
 import { ContabilidadFeature } from './features/contabilidad/ContabilidadFeature';
 import { AuditoriaFeature } from './features/AuditoriaFeature';
 import { AuthFeature } from './features/AuthFeature';
+import { CalendarioPublicoFeature } from './features/calendarioPublico/CalendarioPublicoFeature';
+import { MisReservasFeature } from './features/calendarioPublico/MisReservasFeature';
+import { CalendarioPublicoLayout } from './features/calendarioPublico/CalendarioPublicoLayout';
 import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
 
 interface ProtectedRouteProps {
@@ -49,8 +52,14 @@ const MainLayout: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // Sin sesión: el calendario de misas es público; todo lo demás pide iniciar sesión
   if (!isAuthenticated) {
-    return <AuthFeature />;
+    return (
+      <Routes>
+        <Route path="/calendario" element={<CalendarioPublicoLayout><CalendarioPublicoFeature /></CalendarioPublicoLayout>} />
+        <Route path="*" element={<AuthFeature />} />
+      </Routes>
+    );
   }
 
   const userRole = (user?.role || 'FELIGRES') as UserRole;
@@ -89,6 +98,8 @@ const MainLayout: React.FC = () => {
             <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
             <Route path="/tipos-evento" element={<ProtectedRoute path="/tipos-evento"><TiposEventoFeature /></ProtectedRoute>} />
             <Route path="/horarios" element={<ProtectedRoute path="/horarios"><HorariosFeature /></ProtectedRoute>} />
+            <Route path="/calendario" element={<ProtectedRoute path="/calendario"><CalendarioPublicoFeature /></ProtectedRoute>} />
+            <Route path="/mis-reservas" element={<ProtectedRoute path="/mis-reservas"><MisReservasFeature /></ProtectedRoute>} />
             <Route path="/contabilidad" element={<ProtectedRoute path="/contabilidad"><ContabilidadFeature /></ProtectedRoute>} />
             
             {/* Sección Administración */}

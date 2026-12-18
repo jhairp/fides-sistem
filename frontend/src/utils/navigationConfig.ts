@@ -16,7 +16,9 @@ import {
   Calendar,
   ClipboardList,
   Tags,
-  Landmark
+  Landmark,
+  CalendarDays,
+  Ticket
 } from 'lucide-react';
 
 export type UserRole =
@@ -150,7 +152,21 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/eventos',
         label: 'Eventos y Misas',
         icon: Calendar,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES']
+        roles: ALL_STAFF
+      },
+      {
+        id: 'calendario',
+        path: '/calendario',
+        label: 'Horarios de Misas',
+        icon: CalendarDays,
+        roles: [...ALL_STAFF, 'FELIGRES']
+      },
+      {
+        id: 'mis-reservas',
+        path: '/mis-reservas',
+        label: 'Mis Reservas',
+        icon: Ticket,
+        roles: ['FELIGRES']
       },
       {
         id: 'tipos-evento',
@@ -225,7 +241,7 @@ export const getDefaultPathForRole = (role?: string): string => {
   }
   // El feligrés no tiene dashboard: entra directo al calendario
   if (role === 'FELIGRES') {
-    return '/eventos';
+    return '/calendario';
   }
   return '/dashboard';
 };

@@ -37,6 +37,8 @@ export interface Capilla {
   coordenadas?: string;
   capacidad_personas?: number;
   estado: string;
+  /** Qué le falta para aparecer en el calendario público ([] = visible) */
+  faltantes_calendario?: string[];
 }
 
 export interface Parroquia {
@@ -643,4 +645,51 @@ export interface InformePorTipo {
   desde: string;
   hasta: string;
   tipos: { tipo: string; cantidad: number; total: string }[];
+}
+
+/** Calendario público (sin sesión): capilla completa con sus tipos de evento y precios */
+export interface OfertaPublica {
+  id: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  precio: string;
+  admite_varias_intenciones: boolean;
+  duracion_minutos: number;
+}
+
+export interface CapillaPublica {
+  id: string;
+  nombre: string;
+  direccion: string;
+  coordenadas_gps: string;
+  telefono: string;
+  whatsapp: string;
+  ofertas: OfertaPublica[];
+}
+
+/** Semana pública: sin intenciones, solicitantes ni montos de terceros */
+export interface SemanaPublica {
+  capilla: string;
+  capilla_nombre: string;
+  desde: string;
+  hasta: string;
+  configurado: boolean;
+  libres: { inicio: string; fin: string }[];
+  descansos: { inicio: string; fin: string }[];
+  misas: { inicio: string; fin: string; tipo_evento_capilla: string; tipo_codigo: string; tipo_nombre: string; precio: string; admite_varias_intenciones: boolean }[];
+  bloqueos: { inicio: string; fin: string; motivo: MotivoBloqueo }[];
+  eventos: {
+    id: string; inicio: string; fin: string; estado: EstadoEvento; tipo_evento_capilla: string; tipo_codigo: string; tipo_nombre: string;
+    admite_varias_intenciones: boolean; estado_pago: 'PAGO_PARCIAL' | 'PAGADA' | 'SOLICITADA' | null;
+  }[];
+}
+
+export interface RegistroFeligresPayload {
+  username: string;
+  password: string;
+  email: string;
+  nombres: string;
+  apellido_paterno: string;
+  apellido_materno: string;
+  telefono: string;
 }
