@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Ban, CalendarPlus, CheckCircle2, Clock, Edit3, MapPin, Save, User, X } from 'lucide-react';
-import type { Capilla, EventoLiturgico, EventoPayload, Persona, TipoEventoCapilla } from '../../domain/types';
+import type { Capilla, EventoLiturgico, EventoPayload, MetodoPago, Persona, TipoEventoCapilla } from '../../domain/types';
+import { ReservasPanel } from './components/ReservasPanel';
 import { tiposEventoService } from '../../services/eventos';
 import { inputCls, labelCls } from '../partidas/utils';
 import { CAJA_MODAL, bs, estiloTipo, hora, ymd } from './calendario';
@@ -19,7 +20,18 @@ interface FormProps {
   guardando: boolean;
   error: string;
   onClose: () => void;
-  onSubmit: (p: EventoPayload) => void;
+  onSubmit: (p: EventoPayload, inicial?: ReservaInicial) => void;
+}
+
+/** Al crear un evento se puede registrar la primera reserva y su pago (si no, el evento queda sin reservas). */
+export interface ReservaInicial {
+  solicitante_nombre: string;
+  solicitante_telefono: string;
+  intencion: string;
+  cantidad: number;
+  monto: string;
+  metodo: MetodoPago | '';
+  nro_recibo: string;
 }
 
 export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sacerdotes, guardando, error, onClose, onSubmit }) => {
@@ -27,8 +39,6 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
     capilla: evento?.capilla || capillas[0]?.id || '',
     tipo_evento_capilla: evento?.tipo_evento_capilla || '',
     titulo: evento?.titulo || '',
-    intencion: evento?.intencion || '',
-    solicitante: evento?.solicitante || '',
     fecha: evento ? ymd(new Date(evento.fecha_hora_inicio)) : ymd(dia),
     hora: evento ? hora(evento.fecha_hora_inicio) : '08:00',
     duracion_minutos: evento?.duracion_minutos || 60,
@@ -36,6 +46,8 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
     observaciones: evento?.observaciones || '',
   });
   const set = (k: keyof typeof d, v: string | number) => setD((x) => ({ ...x, [k]: v }));
+  const [ini, setIni] = useState<ReservaInicial>({ solicitante_nombre: '', solicitante_telefono: '', intencion: '', cantidad: 1, monto: '', metodo: '', nro_recibo: '' });
+  const setI = (k: keyof ReservaInicial, v: string | number) => setIni((x) => ({ ...x, [k]: v }));
 
   // Tipos que ofrece la capilla elegida (con su precio); el evento editado conserva su tipo aunque se haya dado de baja
   const [ofertas, setOfertas] = useState<TipoEventoCapilla[]>([]);
@@ -68,10 +80,10 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit({
-      capilla: d.capilla, tipo_evento_capilla: d.tipo_evento_capilla, titulo: d.titulo, intencion: d.intencion, solicitante: d.solicitante,
+      capilla: d.capilla, tipo_evento_capilla: d.tipo_evento_capilla, titulo: d.titulo,
       fecha_hora_inicio: new Date(`${d.fecha}T${d.hora}:00`).toISOString(),
       duracion_minutos: Number(d.duracion_minutos), sacerdote: d.sacerdote || null, observaciones: d.observaciones,
-    });
+    }, !evento && ini.solicitante_nombre.trim() ? ini : undefined);
   };
 
   return (
@@ -131,18 +143,54 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
             <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder="— SIN ASIGNAR —" opciones={sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || `${s.nombres} ${s.apellido_paterno}` }))} />
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>INTENCIÓN</label>
-            <textarea rows={2} value={d.intencion} onChange={(e) => set('intencion', e.target.value.toUpperCase())} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>SOLICITANTE</label>
-            <input value={d.solicitante} onChange={(e) => set('solicitante', e.target.value.toUpperCase())} className={inputCls} />
-            <label className={`${labelCls} mt-2`}>OBSERVACIONES</label>
-            <input value={d.observaciones} onChange={(e) => set('observaciones', e.target.value.toUpperCase())} className={inputCls} />
-          </div>
+        <div>
+          <label className={labelCls}>OBSERVACIONES</label>
+          <input value={d.observaciones} onChange={(e) => set('observaciones', e.target.value.toUpperCase())} className={inputCls} />
         </div>
+        {!evento && (
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+            <p className="text-slate-500">PRIMERA RESERVA (OPCIONAL) · SIN PAGO QUEDA EN SOLICITUDES PENDIENTES Y NO APARTA EL HORARIO</p>
+            <div className="grid grid-cols-4 gap-3">
+              <div className="col-span-2">
+                <label className={labelCls}>SOLICITANTE</label>
+                <input value={ini.solicitante_nombre} onChange={(e) => setI('solicitante_nombre', e.target.value.toUpperCase())} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>TELÉFONO</label>
+                <input maxLength={20} value={ini.solicitante_telefono} onChange={(e) => setI('solicitante_telefono', e.target.value)} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>CANTIDAD</label>
+                <input type="number" min={1} max={50} value={ini.cantidad} onChange={(e) => setI('cantidad', Number(e.target.value))} className={inputCls} />
+              </div>
+              <div className="col-span-4">
+                <label className={labelCls}>INTENCIÓN</label>
+                <input value={ini.intencion} onChange={(e) => setI('intencion', e.target.value.toUpperCase())} className={inputCls} />
+              </div>
+              {ini.solicitante_nombre.trim() && (
+                <>
+                  <div>
+                    <label className={labelCls}>PAGO INICIAL (BS)</label>
+                    <input type="number" min="0" step="0.01" value={ini.monto} placeholder={elegido ? bs(Number(elegido.precio) * (ini.cantidad || 1)) : ''}
+                      onChange={(e) => setI('monto', e.target.value)} className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>MÉTODO {Number(ini.monto) > 0 ? '*' : ''}</label>
+                    <select required={Number(ini.monto) > 0} value={ini.metodo} onChange={(e) => setI('metodo', e.target.value)} className={inputCls}>
+                      <option value="">SELECCIONE</option>
+                      <option value="EFECTIVO">EFECTIVO</option>
+                      <option value="QR">QR</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className={labelCls}>N° RECIBO</label>
+                    <input maxLength={50} value={ini.nro_recibo} onChange={(e) => setI('nro_recibo', e.target.value.toUpperCase())} className={inputCls} />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
           <button type="submit" disabled={guardando || !d.tipo_evento_capilla} className="px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md flex items-center gap-2 cursor-pointer">
@@ -158,6 +206,8 @@ interface DetalleProps {
   evento: EventoLiturgico;
   puedeEditar: boolean;
   puedeCancelar: boolean;
+  /** Cambió una reserva o un pago: recargar el calendario */
+  onReservas?: (mensaje: string) => void;
   ocupado: boolean;
   onClose: () => void;
   onEditar: () => void;
@@ -165,7 +215,7 @@ interface DetalleProps {
   onCancelar: (motivo: string) => void;
 }
 
-export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEditar, puedeCancelar, ocupado, onClose, onEditar, onCelebrado, onCancelar }) => {
+export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEditar, puedeCancelar, onReservas, ocupado, onClose, onEditar, onCelebrado, onCancelar }) => {
   const [motivo, setMotivo] = useState<string | null>(null);
   const programado = e.estado === 'PROGRAMADO';
   const yaPaso = new Date(e.fecha_hora_inicio) <= new Date();
@@ -189,11 +239,14 @@ export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEdi
         </div>
         <div className="space-y-1">
           {fila('PRECIO', bs(e.precio))}
-          {fila('INTENCIÓN', e.intencion)}
-          {fila('SOLICITANTE', e.solicitante)}
+          {e.saldo !== undefined && Number(e.saldo) > 0 && fila('SALDO PENDIENTE', bs(e.saldo))}
           {fila('OBSERVACIONES', e.observaciones)}
           {fila('REGISTRADO POR', e.registrado_por_username)}
         </div>
+        {e.intenciones !== undefined && (
+          <ReservasPanel eventoId={e.id} programado={programado} puedeEditar={puedeEditar} puedeAnular={puedeCancelar}
+            onCambio={(m) => onReservas?.(m)} />
+        )}
         {motivo !== null && (
           <div className="flex gap-2">
             <input autoFocus value={motivo} onChange={(ev) => setMotivo(ev.target.value.toUpperCase())} placeholder="MOTIVO DE LA CANCELACIÓN" className={inputCls} />

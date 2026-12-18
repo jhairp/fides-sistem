@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import type { BloqueoCalendario, Capilla, EventoLiturgico, EventoPayload, Persona } from '../../domain/types';
-import { eventosService, horariosService } from '../../services/eventos';
+import { CalendarDays, ChevronLeft, ChevronRight, Inbox, Plus } from 'lucide-react';
+import type { BloqueoCalendario, Capilla, EventoLiturgico, EventoPayload, MetodoPago, Persona, Reserva } from '../../domain/types';
+import { eventosService, horariosService, reservasService } from '../../services/eventos';
 import { institucionService } from '../../services/institucion';
 import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
@@ -14,6 +14,8 @@ import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { MESES, diasDelMes, estiloTipo, lunes, sumarDias, ymd } from './calendario';
 import { VistaAgenda, VistaMes, VistaSemana } from './VistasCalendario';
 import { EventoDetalleModal, EventoFormModal } from './EventoModales';
+import type { ReservaInicial } from './EventoModales';
+import { SolicitudesPanel } from './components/SolicitudesPanel';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 type Vista = 'mes' | 'semana' | 'agenda';
@@ -38,6 +40,8 @@ export const EventosFeature: React.FC = () => {
   const [ref, setRef] = useState(() => new Date());
   const [eventos, setEventos] = useState<EventoLiturgico[]>([]);
   const [bloqueos, setBloqueos] = useState<BloqueoCalendario[]>([]);
+  const [solicitudes, setSolicitudes] = useState<Reserva[]>([]);
+  const [verSolicitudes, setVerSolicitudes] = useState(false);
   const [capillas, setCapillas] = useState<Capilla[]>([]);
   const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [filtroCapilla, setFiltroCapilla] = useState('');
@@ -56,11 +60,16 @@ export const EventosFeature: React.FC = () => {
     const [d, h] = clave.split('_');
     // Los bloqueos son solo informativos: si fallan, el calendario se muestra igual
     horariosService.bloqueos(d, h, filtroCapilla).then(setBloqueos).catch(() => setBloqueos([]));
+    // Bandeja: solicitudes sin pago desde hoy (no salen en el calendario)
+    if (puedeEscribir) {
+      reservasService.listar({ estado: 'SOLICITADA', capilla: filtroCapilla || undefined, desde: ymd(new Date()) })
+        .then(setSolicitudes).catch(() => setSolicitudes([]));
+    }
     return eventosService.listar(d, h, filtroCapilla)
       .then(setEventos)
       .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LOS EVENTOS'), 3000))
       .finally(() => setLoading(false));
-  }, [clave, filtroCapilla, triggerAlert]);
+  }, [clave, filtroCapilla, triggerAlert, puedeEscribir]);
   useEffect(() => { cargar(); }, [cargar]);
 
   useEffect(() => {
@@ -100,10 +109,22 @@ export const EventosFeature: React.FC = () => {
     }
   };
 
-  const guardar = (p: EventoPayload) =>
+  // Con primera reserva: se crea el evento, la reserva y, si hay, el pago inicial
+  const crearConReserva = async (p: EventoPayload, ini: ReservaInicial) => {
+    const ev = await eventosService.crear(p);
+    const r = await reservasService.crear({
+      evento: ev.id, solicitante_nombre: ini.solicitante_nombre, solicitante_telefono: ini.solicitante_telefono,
+      intencion: ini.intencion, cantidad: ini.cantidad || 1, origen: 'PRESENCIAL',
+    });
+    if (Number(ini.monto) > 0) await reservasService.pagar(r.id, { monto: ini.monto, metodo: ini.metodo as MetodoPago, nro_recibo: ini.nro_recibo });
+  };
+  const guardar = (p: EventoPayload, ini?: ReservaInicial) =>
     form?.evento
       ? ejecutar(() => eventosService.editar(form.evento!.id, p), 'editado', 'EVENTO ACTUALIZADO')
-      : ejecutar(() => eventosService.crear(p), 'creado', 'EVENTO PROGRAMADO');
+      : ini
+        ? ejecutar(() => crearConReserva(p, ini), 'creado', Number(ini.monto) > 0 ? 'EVENTO Y RESERVA REGISTRADOS' : 'EVENTO REGISTRADO; LA RESERVA QUEDÓ EN SOLICITUDES PENDIENTES')
+        : ejecutar(() => eventosService.crear(p), 'creado', 'EVENTO PROGRAMADO');
+  const cambioReservas = (m: string) => { triggerAlert('editado', m); cargar(); };
 
   const nuevo = puedeEscribir && capillas.length ? (dia: Date) => { setError(''); setForm({ evento: null, dia }); } : undefined;
   const props = { ref_: ref, eventos: visibles, onEvento: setDetalle, onNuevo: nuevo, bloqueos };
@@ -136,6 +157,12 @@ export const EventosFeature: React.FC = () => {
             <button key={v} onClick={() => setVista(v)} className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase cursor-pointer transition-all ${vista === v ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow' : 'text-slate-500'}`}>{v}</button>
           ))}
         </div>
+        {puedeEscribir && (
+          <button onClick={() => setVerSolicitudes((v) => !v)} title="Solicitudes sin pago"
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 cursor-pointer ${verSolicitudes ? 'bg-amber-500 text-slate-950' : 'text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800'}`}>
+            <Inbox className="w-4 h-4" /> SOLICITUDES ({solicitudes.length})
+          </button>
+        )}
         {capillas.length > 1 && (
           <div className="min-w-56">
             <SelectBuscador value={filtroCapilla} onChange={setFiltroCapilla} placeholder="TODAS LAS CAPILLAS" opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))}
@@ -151,6 +178,16 @@ export const EventosFeature: React.FC = () => {
             <span className={`w-2 h-2 rounded-full ${estiloTipo(t).punto}`} /> {nombre}
           </button>
         ))}
+      </div>
+
+      {verSolicitudes && (
+        <SolicitudesPanel solicitudes={solicitudes} puedeAnular={puedeCancelar} onCerrar={() => setVerSolicitudes(false)} onCambio={cambioReservas} />
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 text-[10px] font-black text-slate-500">
+        <span className="flex items-center gap-1.5"><span className="w-4 h-3 rounded border bg-blue-100 border-blue-300" /> PAGADO O CELEBRACIÓN DE LA PARROQUIA</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 h-3 rounded border-2 border-dashed bg-blue-100 border-blue-300 opacity-60" /> PAGO PARCIAL</span>
+        <span className="flex items-center gap-1.5"><span className="w-4 h-3 rounded bg-slate-300 dark:bg-slate-700" /> BLOQUEADO</span>
       </div>
 
       {loading ? (
@@ -170,6 +207,7 @@ export const EventosFeature: React.FC = () => {
           evento={detalle}
           puedeEditar={puedeEscribir}
           puedeCancelar={puedeCancelar}
+          onReservas={cambioReservas}
           ocupado={guardando}
           onClose={() => setDetalle(null)}
           onEditar={() => { setError(''); setForm({ evento: detalle, dia: new Date(detalle.fecha_hora_inicio) }); setDetalle(null); }}

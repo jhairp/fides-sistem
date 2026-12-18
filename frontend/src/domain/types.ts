@@ -402,8 +402,6 @@ export interface EventoLiturgico {
   tipo_nombre: string;
   precio: string;
   titulo: string;
-  intencion?: string;
-  solicitante?: string;
   fecha_hora_inicio: string;
   fecha_hora_fin: string;
   duracion_minutos: number;
@@ -412,14 +410,76 @@ export interface EventoLiturgico {
   estado: EstadoEvento;
   observaciones?: string;
   registrado_por_username?: string;
+  /** null = celebración sin reservas; las solicitudes sin pago no llegan al calendario */
+  estado_pago: EstadoReserva | null;
+  intenciones?: number; // solo personal
+  saldo?: string; // solo personal
+}
+
+export type EstadoReserva = 'SOLICITADA' | 'PAGO_PARCIAL' | 'PAGADA' | 'CANCELADA';
+export type MetodoPago = 'QR' | 'EFECTIVO';
+
+/** Intención o solicitud sobre un evento; el monto se congela al crearla */
+export interface Reserva {
+  id: string;
+  evento: string;
+  evento_titulo: string;
+  evento_inicio: string;
+  evento_estado: EstadoEvento;
+  capilla: string;
+  capilla_nombre: string;
+  tipo_evento_capilla: string;
+  tipo_codigo: string;
+  tipo_nombre: string;
+  solicitante_nombre: string;
+  solicitante_telefono: string;
+  usuario: number | null;
+  persona: string | null;
+  intencion: string;
+  cantidad: number;
+  monto_total: string;
+  pagado: string;
+  saldo: string;
+  estado: EstadoReserva;
+  origen: 'PRESENCIAL' | 'WEB' | 'WHATSAPP';
+  observaciones: string;
+  registrado_por_username: string | null;
+  created_at: string;
+}
+
+export interface PagoReserva {
+  id: string;
+  reserva: string;
+  monto: string;
+  fecha: string;
+  metodo: MetodoPago;
+  nro_recibo: string;
+  registrado_por_username: string | null;
+  estado: 'VALIDO' | 'ANULADO';
+  motivo_anulacion: string;
+  anulado_por_username: string | null;
+  created_at: string;
+}
+
+export interface ReservaPayload {
+  evento: string;
+  solicitante_nombre: string;
+  solicitante_telefono: string;
+  intencion: string;
+  cantidad: number;
+  origen: 'PRESENCIAL' | 'WHATSAPP';
+}
+
+export interface PagoPayload {
+  monto: string;
+  metodo: MetodoPago;
+  nro_recibo: string;
 }
 
 export interface EventoPayload {
   capilla: string;
   tipo_evento_capilla: string;
   titulo: string;
-  intencion: string;
-  solicitante: string;
   fecha_hora_inicio: string;
   duracion_minutos: number;
   sacerdote: string | null;

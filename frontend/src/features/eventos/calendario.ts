@@ -68,3 +68,6 @@ export const bloqueosDelDia = (bloqueos: BloqueoCalendario[], d: Date) => {
   const fin = sumarDias(ini, 1);
   return bloqueos.filter((b) => new Date(b.inicio) < fin && new Date(b.fin) > ini);
 };
+
+/** Pago parcial: el mismo color del tipo, más tenue y con borde discontinuo; pagado o sin reservas: sólido */
+export const estiloPago = (e: EventoLiturgico) => (e.estado_pago === 'PAGO_PARCIAL' ? 'opacity-60 border-dashed border-2' : '');

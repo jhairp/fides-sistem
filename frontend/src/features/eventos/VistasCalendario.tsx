@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Ban, Clock, MapPin, Plus, User } from 'lucide-react';
 import type { BloqueoCalendario, EventoLiturgico } from '../../domain/types';
-import { DIAS, MESES, bloqueosDelDia, estiloTipo, diasDelMes, hora, lunes, mismoDia, porDia, sumarDias, ymd } from './calendario';
+import { DIAS, MESES, bloqueosDelDia, estiloPago, estiloTipo, diasDelMes, hora, lunes, mismoDia, porDia, sumarDias, ymd } from './calendario';
 
 interface VistaProps {
   ref_: Date;
@@ -28,8 +28,8 @@ const Chip: React.FC<{ e: EventoLiturgico; onClick: () => void; detalle?: boolea
   <button
     type="button"
     onClick={(ev) => { ev.stopPropagation(); onClick(); }}
-    title={`${hora(e.fecha_hora_inicio)} ${e.titulo} · ${e.capilla_nombre}`}
-    className={`w-full text-left px-1.5 py-0.5 rounded-md border text-[10px] font-bold truncate cursor-pointer hover:brightness-95 transition-all ${estiloTipo(e.tipo_codigo).chip} ${e.estado === 'CANCELADO' ? 'line-through opacity-50' : ''}`}
+    title={`${hora(e.fecha_hora_inicio)} ${e.titulo} · ${e.capilla_nombre}${e.estado_pago === 'PAGO_PARCIAL' ? ` · PAGO PARCIAL${e.saldo ? `, SALDO Bs ${e.saldo}` : ''}` : ''}`}
+    className={`w-full text-left px-1.5 py-0.5 rounded-md border text-[10px] font-bold truncate cursor-pointer hover:brightness-95 transition-all ${estiloTipo(e.tipo_codigo).chip} ${estiloPago(e)} ${e.estado === 'CANCELADO' ? 'line-through opacity-50' : ''}`}
   >
     <span className="font-mono">{hora(e.fecha_hora_inicio)}</span> {e.titulo}
     {detalle && (
@@ -137,11 +137,12 @@ export const VistaAgenda: React.FC<VistaProps> = ({ ref_, eventos, onEvento, blo
               {bloqueosDelDia(bloqueos, d).map((b) => <Franja key={b.id} b={b} detalle />)}
               {lista.map((e) => (
                 <button key={e.id} type="button" onClick={() => onEvento(e)}
-                  className={`w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1 p-2 rounded-xl border cursor-pointer hover:shadow-md transition-all ${estiloTipo(e.tipo_codigo).chip} ${e.estado === 'CANCELADO' ? 'opacity-50 line-through' : ''}`}>
+                  className={`w-full text-left flex flex-wrap items-center gap-x-4 gap-y-1 p-2 rounded-xl border cursor-pointer hover:shadow-md transition-all ${estiloTipo(e.tipo_codigo).chip} ${estiloPago(e)} ${e.estado === 'CANCELADO' ? 'opacity-50 line-through' : ''}`}>
                   <span className="flex items-center gap-1 text-xs font-black font-mono"><Clock className="w-3.5 h-3.5" />{hora(e.fecha_hora_inicio)}–{hora(e.fecha_hora_fin)}</span>
                   <span className="text-xs font-black">{e.titulo}</span>
                   <span className="flex items-center gap-1 text-[10px] font-bold"><MapPin className="w-3 h-3" />{e.capilla_nombre}</span>
                   {e.sacerdote_nombre && <span className="flex items-center gap-1 text-[10px] font-bold"><User className="w-3 h-3" />{e.sacerdote_nombre}</span>}
+                  {e.estado_pago === 'PAGO_PARCIAL' && <span className="text-[10px] font-bold">PAGO PARCIAL{e.saldo ? ` · SALDO Bs ${e.saldo}` : ''}</span>}
                   <span className="ml-auto text-[9px] font-black px-1.5 py-0.5 rounded-full bg-white/60 dark:bg-slate-900/60">{e.estado}</span>
                 </button>
               ))}

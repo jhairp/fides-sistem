@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type {
-  BloqueoCalendario, Disponibilidad, EventoLiturgico, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
+  BloqueoCalendario, Disponibilidad, EventoLiturgico, PagoPayload, PagoReserva, Reserva, ReservaPayload, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
 } from '../domain/types';
 
 const BASE = '/liturgia/eventos/';
@@ -66,4 +66,18 @@ export const horariosService = {
   // Libres, misas fijas, descansos y bloqueos de una capilla (desde/hasta YYYY-MM-DD, máx. 31 días)
   disponibilidad: async (capilla: string, desde: string, hasta: string): Promise<Disponibilidad> =>
     (await apiClient.get('/liturgia/disponibilidad/', { params: { capilla, desde, hasta } })).data,
+};
+
+const RESERVAS = '/liturgia/reservas/';
+
+// Reservas (intenciones/solicitudes) y pagos: método QR o EFECTIVO obligatorio; anular pagos es de gobierno
+export const reservasService = {
+  listar: async (params: { evento?: string; estado?: string; capilla?: string; desde?: string }): Promise<Reserva[]> =>
+    (await apiClient.get(RESERVAS, { params })).data,
+  crear: async (p: ReservaPayload): Promise<Reserva> => (await apiClient.post(RESERVAS, p)).data,
+  cancelar: async (id: string, motivo = ''): Promise<Reserva> => (await apiClient.delete(`${RESERVAS}${id}/`, { data: { motivo } })).data,
+  pagos: async (id: string): Promise<PagoReserva[]> => (await apiClient.get(`${RESERVAS}${id}/pagos/`)).data,
+  pagar: async (id: string, p: PagoPayload): Promise<{ pago: PagoReserva; reserva: Reserva }> =>
+    (await apiClient.post(`${RESERVAS}${id}/pagos/`, p)).data,
+  anularPago: async (pagoId: string, motivo: string) => (await apiClient.post(`/liturgia/pagos/${pagoId}/anular/`, { motivo })).data,
 };
