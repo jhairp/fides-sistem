@@ -6,6 +6,9 @@ from apps.liturgia.domain.evento import (
     ChoqueHorarioError, Evento, EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError,
     validar_tipo_ofrecido,
 )
+from apps.liturgia.domain.horarios import (
+    espacios_libres, se_solapan, validar_en_horario, verificar_bloqueo_sin_eventos,
+)
 from apps.liturgia.ports.evento_repository_port import EventoRepositoryPort
 
 
@@ -25,7 +28,8 @@ class _BaseEventoUseCase:
             raise EventoNoEncontradoError("Evento no encontrado.")
         return actual
 
-    def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None, tipo_anterior=None) -> str:
+    def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None, tipo_anterior=None,
+                 validar_horario=True) -> str:
         self._verificar_jurisdiccion(datos['capilla_id'], capillas_usuario)
         tipo_id = datos.get('tipo_evento_capilla_id')
         oferta = self.repo.oferta_tipo(tipo_id) if tipo_id else None
@@ -40,7 +44,12 @@ class _BaseEventoUseCase:
         )
         evento.validar(self.reloj())
         if evento.estado != 'CANCELADO':
-            choques = self.repo.cruces(evento.capilla_id, evento.sacerdote_id, evento.inicio, evento.fin, evento_id)
+            if validar_horario:
+                r = self.repo.restricciones(evento.capilla_id, evento.inicio, evento.fin)
+                validar_en_horario(evento.inicio, evento.fin, r['atencion'], r['descansos'], r['bloqueos'])
+            # Varias intenciones en la misma misa (mismo tipo y hora) no son choque
+            grupo = (str(tipo_id), evento.inicio) if oferta.get('admite_varias') else None
+            choques = self.repo.cruces(evento.capilla_id, evento.sacerdote_id, evento.inicio, evento.fin, evento_id, grupo)
             if choques:
                 raise ChoqueHorarioError("Choque de horario con: " + "; ".join(choques) + ".")
         return self.repo.guardar({**datos, 'fin': evento.fin}, usuario, evento_id)
@@ -58,8 +67,11 @@ class EditarEventoUseCase(_BaseEventoUseCase):
             raise EventoError("Un evento cancelado no se puede editar.")
         if cambios.get('estado') == 'CANCELADO':
             raise EventoError("Para cancelar use la opción Cancelar evento.")
-        return self._guardar({**actual, **cambios}, usuario, capillas_usuario, evento_id,
-                             tipo_anterior=actual['tipo_evento_capilla_id'])
+        nuevo = {**actual, **cambios}
+        # Los horarios solo se revalidan si cambia cuándo o dónde es el evento
+        movido = any(str(nuevo.get(k)) != str(actual.get(k)) for k in ('inicio', 'duracion_minutos', 'capilla_id'))
+        return self._guardar(nuevo, usuario, capillas_usuario, evento_id,
+                             tipo_anterior=actual['tipo_evento_capilla_id'], validar_horario=movido)
 
 
 class CancelarEventoUseCase(_BaseEventoUseCase):
@@ -71,3 +83,38 @@ class CancelarEventoUseCase(_BaseEventoUseCase):
         nota = f"CANCELADO: {motivo.strip().upper()}" if motivo.strip() else 'CANCELADO'
         return self.repo.guardar(
             {**actual, 'estado': 'CANCELADO', 'observaciones': f"{obs}\n{nota}".strip()}, usuario, evento_id)
+
+
+class VerificarBloqueoUseCase:
+    """Antes de crear o cambiar un bloqueo: jurisdicción y que no haya eventos programados en el rango."""
+
+    def __init__(self, repo: EventoRepositoryPort):
+        self.repo = repo
+
+    def ejecutar(self, capilla_id: Optional[str], inicio, fin, capillas_usuario: Optional[set],
+                 capilla_nombre: Optional[str] = None) -> None:
+        if capillas_usuario is not None:
+            if not capilla_id:
+                raise SinJurisdiccionEventoError("Solo la administración puede bloquear toda la parroquia.")
+            if str(capilla_id) not in capillas_usuario:
+                raise SinJurisdiccionEventoError("No tiene jurisdicción sobre la capilla indicada.")
+        if fin <= inicio:
+            raise EventoError("El fin del bloqueo debe ser posterior al inicio.")
+        verificar_bloqueo_sin_eventos(self.repo.eventos_en_rango(capilla_id, inicio, fin), capilla_nombre)
+
+
+class ConsultarDisponibilidadUseCase:
+    """Espacios libres = atención − descansos − bloqueos − eventos exclusivos − misas fijas."""
+
+    def __init__(self, repo: EventoRepositoryPort):
+        self.repo = repo
+
+    def ejecutar(self, capilla_id: str, inicio, fin) -> dict:
+        r = self.repo.restricciones(capilla_id, inicio, fin)
+        # Las misas fijas que caen en un bloqueo (ej. feriado) no se celebran
+        misas = [m for m in self.repo.misas_fijas(capilla_id, inicio, fin)
+                 if not any(se_solapan(m['inicio'], m['fin'], b['inicio'], b['fin']) for b in r['bloqueos'])]
+        ocupados = self.repo.ocupados_exclusivos(capilla_id, inicio, fin) + [(m['inicio'], m['fin']) for m in misas]
+        libres = espacios_libres(r['atencion'], r['descansos'], r['bloqueos'], ocupados)
+        return {'configurado': r['configurado'], 'libres': [{'inicio': i, 'fin': f} for i, f in libres],
+                'misas': misas, 'bloqueos': r['bloqueos'], 'descansos': [{'inicio': i, 'fin': f} for i, f in r['descansos']]}

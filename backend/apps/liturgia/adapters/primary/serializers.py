@@ -1,6 +1,11 @@
 from rest_framework import serializers
 
-from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel, TipoEventoModel
+from apps.liturgia.domain.evento import EventoError
+from apps.liturgia.domain.horarios import se_solapan, validar_rango_horas
+from apps.liturgia.models import (
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, TipoEventoCapillaModel,
+    TipoEventoModel,
+)
 from apps.sacramentos.models import CapillaModel, PersonaModel
 
 
@@ -122,3 +127,86 @@ class EventoEscrituraSerializer(serializers.Serializer):
 
 class CancelarEventoSerializer(serializers.Serializer):
     motivo = serializers.CharField(required=False, allow_blank=True, default='')
+
+
+def _valor(attrs, instance, campo):
+    """Valor final del campo (enviado o el actual en PATCH)."""
+    return attrs[campo] if campo in attrs else getattr(instance, campo, None)
+
+
+class HorarioAtencionSerializer(serializers.ModelSerializer):
+    capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
+
+    class Meta:
+        model = HorarioAtencionModel
+        fields = ['id', 'capilla', 'capilla_nombre', 'dia_semana', 'hora_inicio', 'hora_fin', 'clase', 'estado']
+        validators = []  # el CheckConstraint se valida aquí con un mensaje claro
+
+    def validate(self, attrs):
+        v = {c: _valor(attrs, self.instance, c) for c in ('capilla', 'dia_semana', 'hora_inicio', 'hora_fin', 'clase', 'estado')}
+        try:
+            validar_rango_horas(v['hora_inicio'], v['hora_fin'])
+        except EventoError as exc:
+            raise serializers.ValidationError({'hora_fin': [str(exc)]})
+        if (v['estado'] or 'ACTIVO') == 'ACTIVO':
+            otros = HorarioAtencionModel.objects.filter(capilla=v['capilla'], dia_semana=v['dia_semana'],
+                                                        clase=v['clase'], estado='ACTIVO')
+            if self.instance:
+                otros = otros.exclude(pk=self.instance.pk)
+            if any(se_solapan(v['hora_inicio'], v['hora_fin'], o.hora_inicio, o.hora_fin) for o in otros):
+                raise serializers.ValidationError({'hora_inicio': ['Se solapa con otra franja de la misma clase ese día.']})
+        return attrs
+
+
+class HorarioMisaSerializer(serializers.ModelSerializer):
+    capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
+    tipo_codigo = serializers.ReadOnlyField(source='tipo_evento_capilla.tipo_evento.codigo')
+    tipo_nombre = serializers.ReadOnlyField(source='tipo_evento_capilla.tipo_evento.nombre')
+    precio_tipo = serializers.DecimalField(source='tipo_evento_capilla.precio', max_digits=10, decimal_places=2, read_only=True)
+    admite_varias_intenciones = serializers.ReadOnlyField(source='tipo_evento_capilla.tipo_evento.admite_varias_intenciones')
+    vigente_desde = serializers.DateField(required=False)
+
+    class Meta:
+        model = HorarioMisaModel
+        fields = ['id', 'capilla', 'capilla_nombre', 'dia_semana', 'hora', 'tipo_evento_capilla', 'tipo_codigo', 'tipo_nombre',
+                  'precio_tipo', 'precio_intencion', 'admite_varias_intenciones', 'vigente_desde', 'vigente_hasta', 'estado']
+
+    def validate(self, attrs):
+        from django.utils import timezone
+        if not self.instance and 'vigente_desde' not in attrs:
+            attrs['vigente_desde'] = timezone.localdate()
+        v = {c: _valor(attrs, self.instance, c) for c in ('capilla', 'dia_semana', 'hora', 'tipo_evento_capilla',
+                                                          'vigente_desde', 'vigente_hasta', 'precio_intencion', 'estado')}
+        if v['tipo_evento_capilla'].capilla_id != v['capilla'].id:
+            raise serializers.ValidationError({'tipo_evento_capilla': ['El tipo no pertenece a la capilla.']})
+        if v['vigente_hasta'] and v['vigente_hasta'] < v['vigente_desde']:
+            raise serializers.ValidationError({'vigente_hasta': ['Debe ser igual o posterior a la fecha de inicio.']})
+        if v['precio_intencion'] is not None and v['precio_intencion'] < 0:
+            raise serializers.ValidationError({'precio_intencion': ['El precio no puede ser negativo.']})
+        if (v['estado'] or 'ACTIVO') == 'ACTIVO':
+            dup = HorarioMisaModel.objects.filter(capilla=v['capilla'], dia_semana=v['dia_semana'], hora=v['hora'],
+                                                  tipo_evento_capilla=v['tipo_evento_capilla'], estado='ACTIVO')
+            if self.instance:
+                dup = dup.exclude(pk=self.instance.pk)
+            if dup.exists():
+                raise serializers.ValidationError({'hora': ['Esa misa ya está en la grilla ese día y hora.']})
+        return attrs
+
+
+class BloqueoSerializer(serializers.ModelSerializer):
+    capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre', default=None)
+    registrado_por_username = serializers.ReadOnlyField(source='registrado_por.username', default=None)
+
+    class Meta:
+        model = BloqueoCalendarioModel
+        fields = ['id', 'capilla', 'capilla_nombre', 'inicio', 'fin', 'motivo', 'descripcion', 'registrado_por_username',
+                  'estado', 'created_at']
+        validators = []
+
+    def validate_descripcion(self, valor):
+        return _mayus(valor)
+
+    def validate(self, attrs):
+        if _valor(attrs, self.instance, 'fin') <= _valor(attrs, self.instance, 'inicio'):
+            raise serializers.ValidationError({'fin': ['El fin debe ser posterior al inicio.']})
+        return attrs

@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from rest_framework.exceptions import PermissionDenied
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -13,17 +14,26 @@ from apps.authentication.permissions import (
 )
 from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos
 from apps.liturgia.domain.evento import EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError
-from apps.liturgia.factories import get_cancelar_evento, get_editar_evento, get_programar_evento
-from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel, TipoEventoModel
+from apps.liturgia.domain.horarios import BloqueoConEventosError
+from apps.liturgia.factories import (
+    get_cancelar_evento, get_consultar_disponibilidad, get_editar_evento, get_programar_evento, get_verificar_bloqueo,
+)
+from apps.liturgia.models import (
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, TipoEventoCapillaModel,
+    TipoEventoModel,
+)
 from apps.sacramentos.models import CapillaModel
 from .serializers import (
     CancelarEventoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
-    TipoEventoCapillaSerializer, TipoEventoSerializer,
+    TipoEventoCapillaSerializer, TipoEventoSerializer, BloqueoSerializer, HorarioAtencionSerializer, HorarioMisaSerializer,
 )
 
 ROLES_ESCRITURA = ROLES_GOBIERNO | {'SACERDOTE', 'SECRETARIO'}
 # Catálogo de tipos de evento y precios por capilla: solo administración (role-permissions.md)
 ROLES_CATALOGO = {'SUPERADMIN', 'ADMINISTRADOR'}
+# Horarios, grilla de misas y bloqueos: administración en todo; párroco y rector en sus capillas
+ROLES_HORARIOS = ROLES_GOBIERNO
+MAX_DIAS_DISPONIBILIDAD = 31
 MAX_DIAS_RANGO = 100
 
 
@@ -32,6 +42,8 @@ def _es_feligres(user):
 
 
 def _error_http(exc):
+    if isinstance(exc, BloqueoConEventosError):
+        return Response({'detail': str(exc), 'eventos': exc.eventos}, status=status.HTTP_400_BAD_REQUEST)
     if isinstance(exc, SinJurisdiccionEventoError):
         code = status.HTTP_403_FORBIDDEN
     elif isinstance(exc, EventoNoEncontradoError):
@@ -208,3 +220,158 @@ class TipoEventoCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
         if p.get('estado'):
             qs = qs.filter(estado=p['estado'].upper())
         return qs.order_by('capilla__nombre', 'tipo_evento__nombre')
+
+
+class _HorarioCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
+    """Base de horarios de atención y grilla de misas: ?capilla=, ?estado=. Escritura solo en sus capillas."""
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_escritura = ROLES_HORARIOS
+    roles_por_accion = {'destroy': ROLES_HORARIOS}
+    pagination_class = None
+    modelo = None
+    relacionados = ('capilla',)
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = self.modelo.objects.select_related(*self.relacionados)
+        if _es_feligres(user):
+            qs = qs.filter(estado='ACTIVO')
+        else:
+            ids = capillas_en_jurisdiccion(user)
+            if ids is not None:
+                qs = qs.filter(capilla_id__in=ids)
+        p = self.request.query_params
+        if p.get('capilla'):
+            qs = qs.filter(capilla_id=p['capilla'])
+        if p.get('estado'):
+            qs = qs.filter(estado=p['estado'].upper())
+        return qs
+
+    def _verificar_capilla(self, capilla):
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None and str(capilla.id) not in ids:
+            raise PermissionDenied("No tiene jurisdicción sobre la capilla indicada.")
+
+    def perform_create(self, serializer):
+        self._verificar_capilla(serializer.validated_data['capilla'])
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._verificar_capilla(serializer.validated_data.get('capilla', serializer.instance.capilla))
+        serializer.save()
+
+
+class HorarioAtencionViewSet(_HorarioCapillaViewSet):
+    """Franjas semanales de atención y descanso por capilla."""
+    serializer_class = HorarioAtencionSerializer
+    modelo = HorarioAtencionModel
+
+
+class HorarioMisaViewSet(_HorarioCapillaViewSet):
+    """Grilla de misas fijas por capilla (con precio especial de intención opcional)."""
+    serializer_class = HorarioMisaSerializer
+    modelo = HorarioMisaModel
+    relacionados = ('capilla', 'tipo_evento_capilla__tipo_evento')
+
+
+class BloqueoCalendarioViewSet(viewsets.ModelViewSet):
+    """
+    Feriados, retiros e indisponibilidades. ?desde=&hasta= (fechas), ?capilla= (incluye los de toda la parroquia),
+    ?estado=. Crear/editar: administración en todo; párroco y rector solo en sus capillas (no toda la parroquia).
+    Se impide si hay eventos programados en el rango (400 con la lista). DELETE = ANULADO.
+    """
+    serializer_class = BloqueoSerializer
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_escritura = ROLES_HORARIOS
+    pagination_class = None
+
+    def __init__(self, verificar=get_verificar_bloqueo, **kwargs):
+        super().__init__(**kwargs)
+        self.verificar_factory = verificar
+
+    def get_queryset(self):
+        from django.db.models import Q
+        user = self.request.user
+        qs = BloqueoCalendarioModel.objects.select_related('capilla', 'registrado_por')
+        if _es_feligres(user):
+            qs = qs.filter(estado='ACTIVO')
+        else:
+            ids = capillas_en_jurisdiccion(user)
+            if ids is not None:
+                qs = qs.filter(Q(capilla_id__in=ids) | Q(capilla__isnull=True))
+        p = self.request.query_params
+        if p.get('capilla'):
+            qs = qs.filter(Q(capilla_id=p['capilla']) | Q(capilla__isnull=True))
+        if p.get('estado'):
+            qs = qs.filter(estado=p['estado'].upper())
+        if parse_date(p.get('desde', '')):
+            qs = qs.filter(fin__date__gte=parse_date(p['desde']))
+        if parse_date(p.get('hasta', '')):
+            qs = qs.filter(inicio__date__lte=parse_date(p['hasta']))
+        return qs.order_by('inicio')
+
+    def _guardar(self, request, instance=None, partial=False):
+        s = self.get_serializer(instance, data=request.data, partial=partial)
+        s.is_valid(raise_exception=True)
+        v = {c: s.validated_data.get(c, getattr(instance, c, None)) for c in ('capilla', 'inicio', 'fin', 'estado')}
+        user = request.user
+        ids = capillas_en_jurisdiccion(user)
+        try:
+            if instance and ids is not None and (instance.capilla_id is None or str(instance.capilla_id) not in ids):
+                raise SinJurisdiccionEventoError("No puede modificar este bloqueo.")
+            if (v['estado'] or 'ACTIVO') == 'ACTIVO':
+                capilla = v['capilla']
+                self.verificar_factory().ejecutar(str(capilla.id) if capilla else None, v['inicio'], v['fin'], ids,
+                                                  capilla.nombre if capilla else None)
+            elif ids is not None and v['capilla'] is None:
+                raise SinJurisdiccionEventoError("Solo la administración puede bloquear toda la parroquia.")
+        except EventoError as exc:
+            return _error_http(exc)
+        guardado = s.save(registrado_por=user) if instance is None else s.save()
+        return Response(self.get_serializer(guardado).data,
+                        status=status.HTTP_201_CREATED if instance is None else status.HTTP_200_OK)
+
+    def create(self, request, *args, **kwargs):
+        return self._guardar(request)
+
+    def update(self, request, *args, **kwargs):
+        return self._guardar(request, self.get_object(), partial=kwargs.get('partial', False))
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        ids = capillas_en_jurisdiccion(request.user)
+        if ids is not None and (instance.capilla_id is None or str(instance.capilla_id) not in ids):
+            return Response({'detail': 'No puede anular este bloqueo.'}, status=status.HTTP_403_FORBIDDEN)
+        instance.estado = 'ANULADO'
+        instance.save(update_fields=['estado', 'updated_at'])
+        return Response(self.get_serializer(instance).data)
+
+
+class DisponibilidadViewSet(viewsets.ViewSet):
+    """
+    GET /disponibilidad/?capilla=&desde=YYYY-MM-DD&hasta=YYYY-MM-DD (máx. 31 días): espacios libres de la capilla
+    (atención − descansos − bloqueos − eventos exclusivos − misas fijas), las misas fijas (las de varias intenciones
+    siguen reservables) y los bloqueos. Cualquier usuario autenticado.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def __init__(self, consultar=get_consultar_disponibilidad, **kwargs):
+        super().__init__(**kwargs)
+        self.consultar_factory = consultar
+
+    def list(self, request):
+        from datetime import datetime, time
+        p = request.query_params
+        capilla = CapillaModel.objects.filter(pk=p.get('capilla')).first() if p.get('capilla') else None
+        if not capilla:
+            return Response({'capilla': ['Indique una capilla válida.']}, status=status.HTTP_400_BAD_REQUEST)
+        desde = parse_date(p.get('desde', '')) or timezone.localdate()
+        hasta = parse_date(p.get('hasta', '')) or desde + timedelta(days=6)
+        if hasta < desde:
+            return Response({'hasta': ['Debe ser igual o posterior a desde.']}, status=status.HTTP_400_BAD_REQUEST)
+        hasta = min(hasta, desde + timedelta(days=MAX_DIAS_DISPONIBILIDAD - 1))
+        inicio = timezone.make_aware(datetime.combine(desde, time.min))
+        fin = timezone.make_aware(datetime.combine(hasta + timedelta(days=1), time.min))
+        datos = self.consultar_factory().ejecutar(str(capilla.id), inicio, fin)
+        return Response({'capilla': str(capilla.id), 'capilla_nombre': capilla.nombre,
+                         'desde': desde.isoformat(), 'hasta': hasta.isoformat(), **datos})

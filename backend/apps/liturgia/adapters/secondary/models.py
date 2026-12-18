@@ -3,6 +3,7 @@ from django.db import models
 
 from apps.common.models import BaseModel
 from apps.liturgia.domain.evento import CATEGORIAS_TIPO, ESTADOS, ESTADOS_TIPO
+from apps.liturgia.domain.horarios import CLASES_HORARIO, ESTADOS_BLOQUEO, MOTIVOS_BLOQUEO
 
 _ESTADOS_TIPO = [(e, e.title()) for e in ESTADOS_TIPO]
 
@@ -73,3 +74,64 @@ class EventoLiturgicoModel(BaseModel):
         verbose_name_plural = 'Eventos Litúrgicos'
         ordering = ['fecha_hora_inicio']
         indexes = [models.Index(fields=['capilla', 'fecha_hora_inicio'], name='idx_eventos_capilla_inicio')]
+
+
+_DIAS = [(0, 'Lunes'), (1, 'Martes'), (2, 'Miércoles'), (3, 'Jueves'), (4, 'Viernes'), (5, 'Sábado'), (6, 'Domingo')]
+
+
+class HorarioAtencionModel(BaseModel):
+    """Franja semanal de atención (o de descanso/almuerzo) de una capilla. Sin borrado físico: INACTIVO."""
+    capilla = models.ForeignKey('sacramentos.CapillaModel', on_delete=models.RESTRICT, related_name='horarios_atencion')
+    dia_semana = models.PositiveSmallIntegerField(choices=_DIAS, help_text='0 = lunes … 6 = domingo')
+    hora_inicio = models.TimeField()
+    hora_fin = models.TimeField()
+    clase = models.CharField(max_length=20, choices=[(c, c.title()) for c in CLASES_HORARIO], default='ATENCION')
+    estado = models.CharField(max_length=20, choices=_ESTADOS_TIPO, default='ACTIVO')
+
+    class Meta:
+        db_table = 'horarios_atencion'
+        verbose_name = 'Horario de Atención'
+        verbose_name_plural = 'Horarios de Atención'
+        ordering = ['capilla', 'dia_semana', 'hora_inicio']
+        constraints = [models.CheckConstraint(condition=models.Q(hora_fin__gt=models.F('hora_inicio')),
+                                              name='ck_horario_atencion_fin_mayor')]
+
+
+class HorarioMisaModel(BaseModel):
+    """Misa fija de la grilla semanal de una capilla. Sin borrado físico: INACTIVO."""
+    capilla = models.ForeignKey('sacramentos.CapillaModel', on_delete=models.RESTRICT, related_name='horarios_misa')
+    dia_semana = models.PositiveSmallIntegerField(choices=_DIAS)
+    hora = models.TimeField()
+    tipo_evento_capilla = models.ForeignKey(TipoEventoCapillaModel, on_delete=models.RESTRICT, related_name='horarios_misa')
+    precio_intencion = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
+                                           help_text='Bs; vacío = el precio del tipo en la capilla')
+    vigente_desde = models.DateField()
+    vigente_hasta = models.DateField(null=True, blank=True)
+    estado = models.CharField(max_length=20, choices=_ESTADOS_TIPO, default='ACTIVO')
+
+    class Meta:
+        db_table = 'horarios_misa'
+        verbose_name = 'Horario de Misa'
+        verbose_name_plural = 'Horarios de Misa'
+        ordering = ['capilla', 'dia_semana', 'hora']
+
+
+class BloqueoCalendarioModel(BaseModel):
+    """Feriado, retiro o indisponibilidad. capilla vacía = toda la parroquia. Sin borrado físico: ANULADO."""
+    capilla = models.ForeignKey('sacramentos.CapillaModel', on_delete=models.RESTRICT, null=True, blank=True,
+                                related_name='bloqueos')
+    inicio = models.DateTimeField()
+    fin = models.DateTimeField()
+    motivo = models.CharField(max_length=20, choices=[(m, m.title()) for m in MOTIVOS_BLOQUEO])
+    descripcion = models.CharField(max_length=200, blank=True, default='')
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='bloqueos_registrados', help_text='Vacío = precargado por el sistema')
+    estado = models.CharField(max_length=20, choices=[(e, e.title()) for e in ESTADOS_BLOQUEO], default='ACTIVO')
+
+    class Meta:
+        db_table = 'bloqueos_calendario'
+        verbose_name = 'Bloqueo de Calendario'
+        verbose_name_plural = 'Bloqueos de Calendario'
+        ordering = ['inicio']
+        constraints = [models.CheckConstraint(condition=models.Q(fin__gt=models.F('inicio')), name='ck_bloqueo_fin_mayor')]
+        indexes = [models.Index(fields=['inicio', 'fin'], name='idx_bloqueos_rango')]
