@@ -13,6 +13,7 @@ import { FeatureTable, type TableColumn } from '../components/common/FeatureTabl
 import { EditButton } from '../components/common/TableButtons';
 import { SinCapillaAviso } from '../components/common/SinCapillaAviso';
 import { fechaDMY, inputCls, labelCls } from './partidas/utils';
+import { SelectBuscador } from '../components/common/SelectBuscador';
 
 // Solo ergonomía: crear libros = roles de escritura en su capilla; editar/cerrar/archivar = gobierno
 const ROLES_GOBIERNO = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
@@ -53,9 +54,7 @@ const LibroModal: React.FC<{
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className={labelCls}>CAPILLA *</label>
-              <select required value={d.capilla} onChange={(e) => set('capilla', e.target.value)} className={inputCls}>
-                {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
+              <SelectBuscador required value={d.capilla || ''} onChange={(v) => set('capilla', v)} className={inputCls} opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
             </div>
             <div>
               <label className={labelCls}>SACRAMENTO *</label>

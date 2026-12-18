@@ -14,6 +14,7 @@ import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { MESES, diasDelMes, estiloTipo, lunes, sumarDias, ymd } from './calendario';
 import { VistaAgenda, VistaMes, VistaSemana } from './VistasCalendario';
 import { EventoDetalleModal, EventoFormModal } from './EventoModales';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 type Vista = 'mes' | 'semana' | 'agenda';
 // Solo ergonomía: el backend valida roles y jurisdicción
@@ -133,10 +134,10 @@ export const EventosFeature: React.FC = () => {
           ))}
         </div>
         {capillas.length > 1 && (
-          <select value={filtroCapilla} onChange={(e) => setFiltroCapilla(e.target.value)} className="p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase">
-            <option value="">TODAS LAS CAPILLAS</option>
-            {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          <div className="min-w-56">
+            <SelectBuscador value={filtroCapilla} onChange={setFiltroCapilla} placeholder="TODAS LAS CAPILLAS" opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))}
+              className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase" />
+          </div>
         )}
       </div>
 

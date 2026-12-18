@@ -10,6 +10,7 @@ import { FeatureTable } from '../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../components/common/FeatureSearchFilters';
 import { StatusToggleButton, EditButton } from '../components/common/TableButtons';
 import { apiService } from '../services/api';
+import { SelectBuscador, SelectBuscadorMultiple } from '../components/common/SelectBuscador';
 
 const ROLES = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'];
 
@@ -394,35 +395,21 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
               {role === 'SECRETARIO' && (
                 <div>
                   <label className={labelClass}>Capilla Asignada</label>
-                  <select
+                  <SelectBuscador
                     value={selectedCapillas[0] || ''}
-                    onChange={(e) => setSelectedCapillas(e.target.value ? [e.target.value] : [])}
+                    onChange={(v) => setSelectedCapillas(v ? [v] : [])}
                     className={`${inputClass} font-bold`}
-                  >
-                    <option value="">— Sin asignar —</option>
-                    {capillas.map((c) => (
-                      <option key={c.id} value={c.id}>{c.nombre}</option>
-                    ))}
-                  </select>
+                    placeholder="— SIN ASIGNAR —"
+                    opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))}
+                  />
                 </div>
               )}
             </div>
             {role !== 'FELIGRES' && role !== 'SECRETARIO' && (
               <div className="mt-3">
                 <label className={labelClass}>Capillas Asignadas (puede marcar varias)</label>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700">
-                  {capillas.map((c) => (
-                    <label key={c.id} className="flex items-center gap-2 text-[11px] font-bold uppercase cursor-pointer">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 accent-blue-600"
-                        checked={selectedCapillas.includes(c.id)}
-                        onChange={(e) => setSelectedCapillas(e.target.checked ? [...selectedCapillas, c.id] : selectedCapillas.filter((x) => x !== c.id))}
-                      />
-                      {c.nombre}
-                    </label>
-                  ))}
-                </div>
+                <SelectBuscadorMultiple values={selectedCapillas} onChange={setSelectedCapillas} className={inputClass}
+                  placeholder="SIN CAPILLAS ASIGNADAS" opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
               </div>
             )}
           </div>

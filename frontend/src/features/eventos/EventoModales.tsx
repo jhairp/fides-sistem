@@ -4,6 +4,7 @@ import type { Capilla, EventoLiturgico, EventoPayload, Persona, TipoEventoCapill
 import { tiposEventoService } from '../../services/eventos';
 import { inputCls, labelCls } from '../partidas/utils';
 import { bs, estiloTipo, hora, ymd } from './calendario';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 const Fondo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">{children}</div>
@@ -109,9 +110,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
           </div>
           <div>
             <label className={labelCls}>CAPILLA *</label>
-            <select required value={d.capilla} onChange={(e) => cambiarCapilla(e.target.value)} className={inputCls}>
-              {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
+            <SelectBuscador required value={d.capilla} onChange={cambiarCapilla} className={inputCls} opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
           </div>
         </div>
         <div className="grid grid-cols-4 gap-3">
@@ -129,10 +128,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
           </div>
           <div>
             <label className={labelCls}>SACERDOTE</label>
-            <select value={d.sacerdote} onChange={(e) => set('sacerdote', e.target.value)} className={inputCls}>
-              <option value="">— SIN ASIGNAR —</option>
-              {sacerdotes.map((s) => <option key={s.id} value={s.id}>{s.nombre_completo || `${s.nombres} ${s.apellido_paterno}`}</option>)}
-            </select>
+            <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder="— SIN ASIGNAR —" opciones={sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || `${s.nombres} ${s.apellido_paterno}` }))} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">

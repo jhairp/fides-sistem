@@ -8,6 +8,7 @@ import type { TableColumn } from '../../../components/common/FeatureTable';
 import { StatusToggleButton } from '../../../components/common/TableButtons';
 import { bs, estiloTipo } from '../../eventos/calendario';
 import { inputCls } from '../../partidas/utils';
+import { SelectBuscador } from '../../../components/common/SelectBuscador';
 
 type Aviso = (tipo: 'creado' | 'editado' | 'activo' | 'inactivo' | 'error', mensaje: string, ms?: number) => void;
 
@@ -99,9 +100,9 @@ export const OfertasCapillaPanel: React.FC<Props> = ({ capillas, tipos, avisar }
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800">
         <Building2 className="w-4 h-4 text-blue-600" />
-        <select value={capillaId} onChange={(e) => { setLoading(true); setCapilla(e.target.value); }} className={`${inputCls} max-w-md text-xs font-bold uppercase`}>
-          {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-        </select>
+        <div className="w-full max-w-md">
+          <SelectBuscador value={capillaId} onChange={(v) => { setLoading(true); setCapilla(v); }} className={`${inputCls} text-xs font-bold uppercase`} opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
+        </div>
         {noOfrecidos.length > 0 && (
           <div className="flex items-center gap-2 ml-auto">
             <select value={nuevoTipo} onChange={(e) => setNuevoTipo(e.target.value)} className={`${inputCls} text-xs font-bold uppercase`}>

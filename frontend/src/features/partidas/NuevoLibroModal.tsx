@@ -3,6 +3,7 @@ import { BookPlus } from 'lucide-react';
 import type { Capilla } from '../../domain/types';
 import { apiService } from '../../services/api';
 import { inputCls } from './utils';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 interface Props {
   titulo: string;
@@ -36,10 +37,7 @@ export const NuevoLibroModal: React.FC<Props> = ({ titulo, guardando, onClose, o
         </h3>
         <div>
           <label className="text-[10px] text-slate-400 block mb-1">CAPILLA *</label>
-          <select required value={datos.capilla} onChange={(e) => setDatos({ ...datos, capilla: e.target.value })} className={inputCls}>
-            <option value="">SELECCIONE</option>
-            {capillas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          <SelectBuscador required value={datos.capilla} onChange={(v) => setDatos({ ...datos, capilla: v })} className={inputCls} placeholder="SELECCIONE" opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>

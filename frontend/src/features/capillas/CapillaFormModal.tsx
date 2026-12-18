@@ -3,6 +3,7 @@ import { Building2, Map, Save } from 'lucide-react';
 import type { Capilla, Parroquia } from '../../domain/types';
 import { MapaPicker } from '../../components/common/MapaPicker';
 import { inputCls, labelCls } from '../partidas/utils';
+import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 interface Props {
   capilla: Capilla | null; // null = nueva
@@ -63,10 +64,8 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
           {texto('nombre', 'NOMBRE', true)}
           <div>
             <label className={labelCls}>PARROQUIA *</label>
-            <select required value={d.parroquia} onChange={(e) => set('parroquia', e.target.value)} className={inputCls}>
-              <option value="">SELECCIONE...</option>
-              {parroquias.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-            </select>
+            <SelectBuscador required value={d.parroquia} onChange={(v) => set('parroquia', v)} className={inputCls} placeholder="SELECCIONE..."
+              opciones={parroquias.map((p) => ({ value: p.id, label: p.nombre }))} />
           </div>
         </div>
         <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
