@@ -16,16 +16,21 @@ from apps.liturgia.adapters.secondary.repositories import ofrecer_tipos
 from apps.liturgia.domain.evento import EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError
 from apps.liturgia.domain.horarios import BloqueoConEventosError
 from apps.liturgia.factories import (
-    get_cancelar_evento, get_consultar_disponibilidad, get_editar_evento, get_programar_evento, get_verificar_bloqueo,
+    get_anular_pago, get_cancelar_evento, get_cancelar_reserva, get_consultar_disponibilidad, get_crear_reserva,
+    get_editar_evento, get_programar_evento, get_registrar_pago, get_verificar_bloqueo,
 )
+from apps.liturgia.adapters.secondary.repositories import ocupan
+from apps.liturgia.domain.reservas import ReservaNoEncontradaError
 from apps.liturgia.models import (
-    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, TipoEventoCapillaModel,
-    TipoEventoModel,
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
+    ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
 )
 from apps.sacramentos.models import CapillaModel
 from .serializers import (
     CancelarEventoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
     TipoEventoCapillaSerializer, TipoEventoSerializer, BloqueoSerializer, HorarioAtencionSerializer, HorarioMisaSerializer,
+    AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
+    ReservaSerializer,
 )
 
 ROLES_ESCRITURA = ROLES_GOBIERNO | {'SACERDOTE', 'SECRETARIO'}
@@ -46,7 +51,7 @@ def _error_http(exc):
         return Response({'detail': str(exc), 'eventos': exc.eventos}, status=status.HTTP_400_BAD_REQUEST)
     if isinstance(exc, SinJurisdiccionEventoError):
         code = status.HTTP_403_FORBIDDEN
-    elif isinstance(exc, EventoNoEncontradoError):
+    elif isinstance(exc, (EventoNoEncontradoError, ReservaNoEncontradaError)):
         code = status.HTTP_404_NOT_FOUND
     else:
         code = status.HTTP_400_BAD_REQUEST
@@ -57,7 +62,8 @@ class EventoLiturgicoViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Calendario de eventos. GET ?desde=YYYY-MM-DD&hasta=YYYY-MM-DD (máx. 100 días; sin paginar),
     ?capilla=, ?tipo= (código del tipo), ?estado=. Personal: su jurisdicción. FELIGRES: horarios de todas las capillas,
-    sin intención ni solicitante. Crear/editar: roles de escritura. DELETE = cancelar (gobierno).
+    sin intenciones ni saldos. El listado omite los eventos que solo tienen solicitudes sin pago (bandeja de
+    solicitudes: /reservas/?estado=SOLICITADA). Crear/editar: roles de escritura. DELETE = cancelar (gobierno).
     """
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
     roles_escritura = ROLES_ESCRITURA
@@ -74,7 +80,7 @@ class EventoLiturgicoViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         user = self.request.user
         qs = EventoLiturgicoModel.objects.select_related(
-            'capilla', 'sacerdote', 'registrado_por', 'tipo_evento_capilla__tipo_evento')
+            'capilla', 'sacerdote', 'registrado_por', 'tipo_evento_capilla__tipo_evento').prefetch_related('reservas__pagos')
         if _es_feligres(user):
             qs = qs.exclude(estado='CANCELADO')
         else:
@@ -88,7 +94,7 @@ class EventoLiturgicoViewSet(viewsets.ReadOnlyModelViewSet):
         desde = parse_date(p.get('desde', '')) or hoy.replace(day=1)
         hasta = parse_date(p.get('hasta', '')) or desde + timedelta(days=42)
         hasta = min(hasta, desde + timedelta(days=MAX_DIAS_RANGO))
-        qs = qs.filter(fecha_hora_inicio__date__gte=desde, fecha_hora_inicio__date__lte=hasta)
+        qs = ocupan(qs.filter(fecha_hora_inicio__date__gte=desde, fecha_hora_inicio__date__lte=hasta))
         if p.get('estado'):
             qs = qs.filter(estado=p['estado'].upper())
         if p.get('tipo'):
@@ -375,3 +381,138 @@ class DisponibilidadViewSet(viewsets.ViewSet):
         datos = self.consultar_factory().ejecutar(str(capilla.id), inicio, fin)
         return Response({'capilla': str(capilla.id), 'capilla_nombre': capilla.nombre,
                          'desde': desde.isoformat(), 'hasta': hasta.isoformat(), **datos})
+
+
+class ReservaViewSet(viewsets.ModelViewSet):
+    """
+    Reservas (intenciones y solicitudes) de eventos. ?evento=, ?estado= (PAGO_PARCIAL = informe de anticipos con saldo),
+    ?capilla=, ?desde=&hasta= (fecha del evento). Personal: su jurisdicción; FELIGRES: crea solicitudes WEB y ve solo
+    las suyas. Pagos: GET/POST /reservas/{id}/pagos/ (personal). DELETE = cancelar (sin pagos válidos).
+    """
+    serializer_class = ReservaSerializer
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_escritura = ROLES_ESCRITURA | {'FELIGRES'}
+    roles_por_accion = {'partial_update': ROLES_ESCRITURA, 'update': ROLES_ESCRITURA, 'pagos': ROLES_ESCRITURA}
+    http_method_names = ['get', 'post', 'patch', 'delete']
+    pagination_class = None
+
+    def __init__(self, crear=get_crear_reserva, cancelar=get_cancelar_reserva, registrar_pago=get_registrar_pago, **kwargs):
+        super().__init__(**kwargs)
+        self.crear_factory, self.cancelar_factory, self.pago_factory = crear, cancelar, registrar_pago
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = (ReservaEventoModel.objects
+              .select_related('evento__capilla', 'tipo_evento_capilla__tipo_evento', 'registrado_por')
+              .prefetch_related('pagos'))
+        if _es_feligres(user):
+            qs = qs.filter(usuario=user)
+        else:
+            ids = capillas_en_jurisdiccion(user)
+            if ids is not None:
+                qs = qs.filter(evento__capilla_id__in=ids)
+        p = self.request.query_params
+        for param, campo in (('evento', 'evento_id'), ('capilla', 'evento__capilla_id')):
+            if p.get(param):
+                qs = qs.filter(**{campo: p[param]})
+        if p.get('estado'):
+            qs = qs.filter(estado=p['estado'].upper())
+        if parse_date(p.get('desde', '')):
+            qs = qs.filter(evento__fecha_hora_inicio__date__gte=parse_date(p['desde']))
+        if parse_date(p.get('hasta', '')):
+            qs = qs.filter(evento__fecha_hora_inicio__date__lte=parse_date(p['hasta']))
+        return qs.order_by('evento__fecha_hora_inicio', 'created_at')
+
+    def _responder(self, reserva_id, code=status.HTTP_200_OK):
+        return Response(ReservaSerializer(self.get_queryset().model.objects.get(pk=reserva_id)).data, status=code)
+
+    def create(self, request, *args, **kwargs):
+        user = request.user
+        feligres = _es_feligres(user)
+        nombre = (user.get_full_name() or user.username).upper() if feligres else None
+        s = ReservaCrearSerializer(data=request.data, context={'nombre_por_defecto': nombre})
+        s.is_valid(raise_exception=True)
+        datos = s.a_datos()
+        if feligres:
+            datos.update(origen='WEB', usuario_id=user.id, persona_id=None)
+        try:
+            with transaction.atomic():
+                reserva_id = self.crear_factory().ejecutar(datos, user, capillas_en_jurisdiccion(user), feligres)
+        except EventoError as exc:
+            return _error_http(exc)
+        return self._responder(reserva_id, status.HTTP_201_CREATED)
+
+    def partial_update(self, request, *args, **kwargs):
+        s = ReservaEditarSerializer(self.get_object(), data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        s.save()
+        return self._responder(s.instance.pk)
+
+    def destroy(self, request, *args, **kwargs):
+        reserva = self.get_object()
+        user = request.user
+        motivo = str(request.data.get('motivo', '') if hasattr(request, 'data') else '').strip().upper()
+        try:
+            with transaction.atomic():
+                self.cancelar_factory().ejecutar(reserva.pk, motivo, capillas_en_jurisdiccion(user),
+                                                 propietario_id=user.id if _es_feligres(user) else None)
+        except EventoError as exc:
+            return _error_http(exc)
+        return self._responder(reserva.pk)
+
+    @action(detail=True, methods=['get', 'post'])
+    def pagos(self, request, pk=None):
+        reserva = self.get_object()
+        if request.method == 'GET':
+            return Response(PagoSerializer(reserva.pagos.select_related('registrado_por', 'anulado_por'), many=True).data)
+        s = PagoCrearSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        datos = {**s.validated_data, 'nro_recibo': _mayus_texto(s.validated_data.get('nro_recibo'))}
+        try:
+            with transaction.atomic():
+                pago_id = self.pago_factory().ejecutar(reserva.pk, datos, request.user, capillas_en_jurisdiccion(request.user))
+        except EventoError as exc:
+            return _error_http(exc)
+        return Response({'pago': PagoSerializer(PagoReservaModel.objects.get(pk=pago_id)).data,
+                         'reserva': ReservaSerializer(ReservaEventoModel.objects.get(pk=reserva.pk)).data},
+                        status=status.HTTP_201_CREATED)
+
+
+def _mayus_texto(valor):
+    return (valor or '').strip().upper()
+
+
+class PagoReservaViewSet(viewsets.ReadOnlyModelViewSet):
+    """Pagos de reservas (?reserva=). Anular: POST /pagos/{id}/anular/ {motivo}, solo gobierno en su jurisdicción."""
+    serializer_class = PagoSerializer
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_ESCRITURA
+    roles_por_accion = {'anular': ROLES_GOBIERNO}
+    pagination_class = None
+
+    def __init__(self, anular=get_anular_pago, **kwargs):
+        super().__init__(**kwargs)
+        self.anular_factory = anular
+
+    def get_queryset(self):
+        qs = PagoReservaModel.objects.select_related('registrado_por', 'anulado_por')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(reserva__evento__capilla_id__in=ids)
+        if self.request.query_params.get('reserva'):
+            qs = qs.filter(reserva_id=self.request.query_params['reserva'])
+        return qs
+
+    @action(detail=True, methods=['post'])
+    def anular(self, request, pk=None):
+        s = AnularPagoSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                self.anular_factory().ejecutar(pk, _mayus_texto(s.validated_data['motivo']), request.user,
+                                               capillas_en_jurisdiccion(request.user))
+        except EventoError as exc:
+            return _error_http(exc)
+        pago = PagoReservaModel.objects.get(pk=pk)
+        return Response({'pago': PagoSerializer(pago).data,
+                         'reserva': ReservaSerializer(ReservaEventoModel.objects.get(pk=pago.reserva_id)).data})

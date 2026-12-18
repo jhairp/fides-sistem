@@ -14,8 +14,8 @@ from django.db.models import Count
 from django.utils import timezone
 
 from apps.liturgia.domain.evento import EventoError
-from apps.liturgia.factories import get_programar_evento
-from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel
+from apps.liturgia.factories import get_crear_reserva, get_programar_evento, get_registrar_pago
+from apps.liturgia.models import EventoLiturgicoModel, ReservaEventoModel, TipoEventoCapillaModel
 from apps.sacramentos.models import CapillaModel, PersonaModel
 
 MARCA = 'EVENTO DE EJEMPLO'
@@ -79,13 +79,21 @@ class Command(BaseCommand):
                     continue
                 inicio = timezone.make_aware(datetime(dia.year, dia.month, dia.day, h, m))
                 datos = {
-                    'capilla_id': str(capilla.id), 'tipo_evento_capilla_id': oferta, 'titulo': titulo, 'intencion': intencion,
-                    'solicitante': solicitante, 'inicio': inicio, 'duracion_minutos': dur,
+                    'capilla_id': str(capilla.id), 'tipo_evento_capilla_id': oferta, 'titulo': titulo,
+                    'inicio': inicio, 'duracion_minutos': dur,
                     'sacerdote_id': str(sacerdote.id) if sacerdote else None, 'observaciones': MARCA,
                 }
                 try:
                     with transaction.atomic():
                         eid = caso.ejecutar(datos, usuario, None)
+                        # La intención es una reserva pagada en efectivo (datos ficticios)
+                        rid = get_crear_reserva().ejecutar({'evento_id': eid, 'solicitante_nombre': solicitante,
+                                                            'intencion': intencion, 'origen': 'PRESENCIAL',
+                                                            'observaciones': MARCA}, usuario, None, False)
+                        total = ReservaEventoModel.objects.get(pk=rid).monto_total
+                        if total > 0:
+                            get_registrar_pago().ejecutar(rid, {'monto': total, 'metodo': 'EFECTIVO', 'nro_recibo': 'EJEMPLO'},
+                                                          usuario, None)
                         if inicio < ahora:
                             EventoLiturgicoModel.objects.filter(pk=eid).update(estado='CELEBRADO')
                     creados += 1

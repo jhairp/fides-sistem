@@ -86,6 +86,8 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`HorarioAtencionModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` |
 | **`HorarioMisaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` |
 | **`BloqueoCalendarioModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'ANULADO'` | **Masculino** | Anulación: `estado = 'ANULADO'` |
+| **`ReservaEventoModel`** | `estado` | `CharField(20)` | `'SOLICITADA'`, `'PAGO_PARCIAL'`, `'PAGADA'`, `'CANCELADA'` | **Femenino** | Cancelación: `estado = 'CANCELADA'` (solo sin pagos válidos; el estado se deriva de los pagos) |
+| **`PagoReservaModel`** | `estado` | `CharField(10)` | `'VALIDO'`, `'ANULADO'` | **Masculino** | Sin `DELETE`: anulación con motivo (`POST /pagos/{id}/anular/`) |
 
 > [!NOTE]
 > `PersonaModel.estado` se agregó en la migración `sacramentos.0004_personamodel_estado` (Fase 1.3).

@@ -1,16 +1,32 @@
 from datetime import datetime, timedelta
 
-from django.db.models import Q
+from decimal import Decimal
+
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from apps.liturgia.domain.reservas import ESTADOS_CON_PAGO
 from apps.liturgia.ports.evento_repository_port import EventoRepositoryPort
+from apps.liturgia.ports.reserva_ports import NotificadorContablePort, ReservaRepositoryPort
 from .models import (
-    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, TipoEventoCapillaModel,
-    TipoEventoModel,
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
+    ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
 )
 
-CAMPOS = ('capilla_id', 'tipo_evento_capilla_id', 'titulo', 'intencion', 'solicitante', 'duracion_minutos',
+CAMPOS = ('capilla_id', 'tipo_evento_capilla_id', 'titulo', 'duracion_minutos',
           'sacerdote_id', 'estado', 'observaciones')
+
+
+def ocupan(qs):
+    """
+    Eventos que apartan su horario. Una solicitud sin pago no aparta el espacio: se excluyen los eventos programados
+    por una solicitud (creo_evento) mientras ninguna de sus reservas tenga pago. Los eventos que programó el personal
+    siempre apartan, aunque tengan intenciones pendientes.
+    """
+    return qs.annotate(
+        _solicitud=Count('reservas', filter=Q(reservas__creo_evento=True) & ~Q(reservas__estado='CANCELADA'), distinct=True),
+        _pagadas=Count('reservas', filter=Q(reservas__estado__in=ESTADOS_CON_PAGO), distinct=True),
+    ).filter(Q(_solicitud=0) | Q(_pagadas__gt=0))
 
 
 class DjangoEventoRepository(EventoRepositoryPort):
@@ -38,9 +54,9 @@ class DjangoEventoRepository(EventoRepositoryPort):
         mismo = Q(capilla_id=capilla_id)
         if sacerdote_id:
             mismo |= Q(sacerdote_id=sacerdote_id)
-        qs = (EventoLiturgicoModel.objects.select_related('capilla')
-              .filter(mismo, fecha_hora_inicio__lt=fin, fecha_hora_fin__gt=inicio)
-              .exclude(estado='CANCELADO'))
+        qs = ocupan(EventoLiturgicoModel.objects.select_related('capilla')
+                    .filter(mismo, fecha_hora_inicio__lt=fin, fecha_hora_fin__gt=inicio)
+                    .exclude(estado='CANCELADO'))
         if excluir_id:
             qs = qs.exclude(pk=excluir_id)
         if mismo_grupo:
@@ -75,8 +91,8 @@ class DjangoEventoRepository(EventoRepositoryPort):
                  'hora': f"{timezone.localtime(e.fecha_hora_inicio):%H:%M}"} for e in qs]
 
     def ocupados_exclusivos(self, capilla_id, inicio, fin):
-        qs = (EventoLiturgicoModel.objects.filter(capilla_id=capilla_id, fecha_hora_inicio__lt=fin, fecha_hora_fin__gt=inicio)
-              .exclude(estado='CANCELADO').exclude(tipo_evento_capilla__tipo_evento__admite_varias_intenciones=True))
+        qs = ocupan(EventoLiturgicoModel.objects.filter(capilla_id=capilla_id, fecha_hora_inicio__lt=fin, fecha_hora_fin__gt=inicio)
+                    .exclude(estado='CANCELADO').exclude(tipo_evento_capilla__tipo_evento__admite_varias_intenciones=True))
         return [(e.fecha_hora_inicio, e.fecha_hora_fin) for e in qs]
 
     def misas_fijas(self, capilla_id, inicio, fin):
@@ -103,8 +119,7 @@ class DjangoEventoRepository(EventoRepositoryPort):
     def guardar(self, datos, usuario, evento_id=None):
         valores = {c: datos.get(c) for c in CAMPOS}
         valores.update(fecha_hora_inicio=datos['inicio'], fecha_hora_fin=datos['fin'])
-        for c in ('intencion', 'solicitante', 'observaciones'):
-            valores[c] = valores[c] or ''
+        valores['observaciones'] = valores['observaciones'] or ''
         if evento_id:
             EventoLiturgicoModel.objects.filter(pk=evento_id).update(**valores)
             return str(evento_id)
@@ -139,3 +154,98 @@ def _dias(inicio, fin):
 
 def _local(dia, hora):
     return timezone.make_aware(datetime.combine(dia, hora))
+
+
+class DjangoReservaRepository(ReservaRepositoryPort):
+    def evento(self, evento_id):
+        e = (EventoLiturgicoModel.objects.select_related('tipo_evento_capilla__tipo_evento')
+             .filter(pk=evento_id).first())
+        if not e:
+            return None
+        return {'id': str(e.id), 'capilla_id': str(e.capilla_id), 'tipo_evento_capilla_id': str(e.tipo_evento_capilla_id),
+                'inicio': e.fecha_hora_inicio, 'fin': e.fecha_hora_fin, 'estado': e.estado,
+                'admite_varias': e.tipo_evento_capilla.tipo_evento.admite_varias_intenciones}
+
+    def buscar_evento(self, capilla_id, tipo_evento_capilla_id, inicio):
+        e = (EventoLiturgicoModel.objects.filter(capilla_id=capilla_id, tipo_evento_capilla_id=tipo_evento_capilla_id,
+                                                 fecha_hora_inicio=inicio, estado='PROGRAMADO').order_by('created_at').first())
+        return str(e.id) if e else None
+
+    def precio_unitario(self, evento_id):
+        e = EventoLiturgicoModel.objects.select_related('tipo_evento_capilla').get(pk=evento_id)
+        local = timezone.localtime(e.fecha_hora_inicio)
+        especial = (HorarioMisaModel.objects
+                    .filter(capilla_id=e.capilla_id, tipo_evento_capilla_id=e.tipo_evento_capilla_id, estado='ACTIVO',
+                            dia_semana=local.weekday(), hora=local.time().replace(second=0, microsecond=0),
+                            vigente_desde__lte=local.date(), precio_intencion__isnull=False)
+                    .filter(Q(vigente_hasta__isnull=True) | Q(vigente_hasta__gte=local.date())).first())
+        return especial.precio_intencion if especial else e.tipo_evento_capilla.precio
+
+    def crear(self, datos, usuario):
+        campos = ('evento_id', 'tipo_evento_capilla_id', 'solicitante_nombre', 'solicitante_telefono', 'usuario_id',
+                  'persona_id', 'intencion', 'cantidad', 'monto_total', 'estado', 'origen', 'creo_evento', 'observaciones')
+        valores = {c: datos.get(c) for c in campos}
+        for c in ('solicitante_telefono', 'intencion', 'observaciones'):
+            valores[c] = valores[c] or ''
+        valores['origen'] = valores['origen'] or 'PRESENCIAL'
+        return str(ReservaEventoModel.objects.create(registrado_por=usuario, **valores).pk)
+
+    def reserva(self, reserva_id, bloquear=False):
+        qs = ReservaEventoModel.objects.filter(pk=reserva_id)
+        if bloquear:
+            qs = qs.select_for_update()
+        r = qs.first()
+        if not r:
+            return None
+        e = EventoLiturgicoModel.objects.select_related('tipo_evento_capilla__tipo_evento').get(pk=r.evento_id)
+        pagado = r.pagos.filter(estado='VALIDO').aggregate(t=Sum('monto'))['t'] or Decimal('0')
+        return {'id': str(r.id), 'evento_id': str(r.evento_id), 'capilla_id': str(e.capilla_id), 'estado': r.estado,
+                'monto_total': r.monto_total, 'pagado': pagado, 'creo_evento': r.creo_evento, 'usuario_id': r.usuario_id,
+                'admite_varias': e.tipo_evento_capilla.tipo_evento.admite_varias_intenciones}
+
+    def otro_pagado_en_horario(self, reserva_id):
+        e = ReservaEventoModel.objects.select_related('evento').get(pk=reserva_id).evento
+        return ocupan(EventoLiturgicoModel.objects
+                      .filter(capilla_id=e.capilla_id, fecha_hora_inicio__lt=e.fecha_hora_fin, fecha_hora_fin__gt=e.fecha_hora_inicio)
+                      .exclude(estado='CANCELADO').exclude(pk=e.pk)).exists()
+
+    def registrar_pago(self, reserva_id, datos, usuario):
+        return str(PagoReservaModel.objects.create(
+            reserva_id=reserva_id, monto=datos['monto'], fecha=datos.get('fecha') or timezone.localdate(),
+            metodo=datos['metodo'], nro_recibo=datos.get('nro_recibo') or '', registrado_por=usuario).pk)
+
+    def pago(self, pago_id, bloquear=False):
+        qs = PagoReservaModel.objects.filter(pk=pago_id)
+        if bloquear:
+            qs = qs.select_for_update()
+        p = qs.first()
+        if not p:
+            return None
+        capilla_id = EventoLiturgicoModel.objects.filter(reservas__pk=p.reserva_id).values_list('capilla_id', flat=True).first()
+        return {'id': str(p.id), 'reserva_id': str(p.reserva_id), 'capilla_id': str(capilla_id), 'estado': p.estado, 'monto': p.monto}
+
+    def anular_pago(self, pago_id, motivo, usuario):
+        PagoReservaModel.objects.filter(pk=pago_id).update(estado='ANULADO', motivo_anulacion=motivo[:200], anulado_por=usuario,
+                                                           updated_at=timezone.now())
+
+    def cambiar_estado(self, reserva_id, estado):
+        ReservaEventoModel.objects.filter(pk=reserva_id).update(estado=estado, updated_at=timezone.now())
+
+    def reservas_vivas_del_evento(self, evento_id, excluir_id):
+        return ReservaEventoModel.objects.filter(evento_id=evento_id).exclude(estado='CANCELADA').exclude(pk=excluir_id).count()
+
+    def cancelar_evento(self, evento_id, motivo):
+        e = EventoLiturgicoModel.objects.get(pk=evento_id)
+        e.estado = 'CANCELADO'
+        e.observaciones = f"{e.observaciones}\nCANCELADO: {motivo}".strip()
+        e.save(update_fields=['estado', 'observaciones', 'updated_at'])
+
+
+class NotificadorContableNulo(NotificadorContablePort):
+    """Fase 3: no hace nada. La fase de contabilidad registrará aquí el ingreso de la reserva pagada."""
+
+    def reserva_pagada(self, reserva_id):
+        pass
+
+    def reserva_deja_de_estar_pagada(self, reserva_id):
+        pass

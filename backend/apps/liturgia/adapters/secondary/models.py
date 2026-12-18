@@ -4,6 +4,7 @@ from django.db import models
 from apps.common.models import BaseModel
 from apps.liturgia.domain.evento import CATEGORIAS_TIPO, ESTADOS, ESTADOS_TIPO
 from apps.liturgia.domain.horarios import CLASES_HORARIO, ESTADOS_BLOQUEO, MOTIVOS_BLOQUEO
+from apps.liturgia.domain.reservas import ESTADOS_PAGO, ESTADOS_RESERVA, METODOS_PAGO, ORIGENES
 
 _ESTADOS_TIPO = [(e, e.title()) for e in ESTADOS_TIPO]
 
@@ -53,12 +54,10 @@ class TipoEventoCapillaModel(BaseModel):
 
 
 class EventoLiturgicoModel(BaseModel):
-    """Misa, intención o celebración agendada en una capilla. Sin borrado físico: se cancela."""
+    """Misa o celebración agendada en una capilla; las intenciones y solicitudes son reservas. Sin borrado físico: se cancela."""
     capilla = models.ForeignKey('sacramentos.CapillaModel', on_delete=models.RESTRICT, related_name='eventos')
     tipo_evento_capilla = models.ForeignKey(TipoEventoCapillaModel, on_delete=models.RESTRICT, related_name='eventos')
     titulo = models.CharField(max_length=150)
-    intencion = models.TextField(blank=True, default='', help_text='Intención de la misa (no se muestra a feligreses)')
-    solicitante = models.CharField(max_length=150, blank=True, default='')
     fecha_hora_inicio = models.DateTimeField()
     duracion_minutos = models.PositiveIntegerField(default=60)
     fecha_hora_fin = models.DateTimeField(help_text='Calculado: inicio + duración')
@@ -135,3 +134,60 @@ class BloqueoCalendarioModel(BaseModel):
         ordering = ['inicio']
         constraints = [models.CheckConstraint(condition=models.Q(fin__gt=models.F('inicio')), name='ck_bloqueo_fin_mayor')]
         indexes = [models.Index(fields=['inicio', 'fin'], name='idx_bloqueos_rango')]
+
+
+class ReservaEventoModel(BaseModel):
+    """
+    Intención o solicitud sobre un evento (una misa admite varias). El monto se congela al crear.
+    Una solicitud sin pago no aparta el espacio. Sin borrado físico: CANCELADA.
+    """
+    evento = models.ForeignKey(EventoLiturgicoModel, on_delete=models.RESTRICT, related_name='reservas')
+    tipo_evento_capilla = models.ForeignKey(TipoEventoCapillaModel, on_delete=models.RESTRICT, related_name='reservas')
+    solicitante_nombre = models.CharField(max_length=150)
+    solicitante_telefono = models.CharField(max_length=20, blank=True, default='')
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='reservas_evento', help_text='Feligrés que la solicitó por la web')
+    persona = models.ForeignKey('sacramentos.PersonaModel', on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='reservas_evento')
+    intencion = models.TextField(blank=True, default='', help_text='Privada: no se muestra a otros feligreses')
+    cantidad = models.PositiveIntegerField(default=1, help_text='Ej. 2 bautizos en la misma celebración')
+    monto_total = models.DecimalField(max_digits=10, decimal_places=2, help_text='Bs; precio × cantidad, congelado')
+    estado = models.CharField(max_length=20, choices=[(e, e.title()) for e in ESTADOS_RESERVA], default='SOLICITADA')
+    origen = models.CharField(max_length=20, choices=[(o, o.title()) for o in ORIGENES], default='PRESENCIAL')
+    creo_evento = models.BooleanField(default=False, help_text='El evento se programó para esta solicitud')
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='reservas_registradas')
+    observaciones = models.TextField(blank=True, default='')
+
+    class Meta:
+        db_table = 'reservas_evento'
+        verbose_name = 'Reserva de Evento'
+        verbose_name_plural = 'Reservas de Evento'
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['estado'], name='idx_reservas_estado')]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(cantidad__gte=1), name='ck_reserva_cantidad'),
+            models.CheckConstraint(condition=models.Q(monto_total__gte=0), name='ck_reserva_monto'),
+        ]
+
+
+class PagoReservaModel(BaseModel):
+    """Pago (total o anticipo) de una reserva, en QR o efectivo. Sin borrado físico: ANULADO con motivo."""
+    reserva = models.ForeignKey(ReservaEventoModel, on_delete=models.RESTRICT, related_name='pagos')
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    fecha = models.DateField()
+    metodo = models.CharField(max_length=10, choices=[(m, m.title()) for m in METODOS_PAGO])
+    nro_recibo = models.CharField(max_length=50, blank=True, default='')
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='pagos_registrados')
+    estado = models.CharField(max_length=10, choices=[(e, e.title()) for e in ESTADOS_PAGO], default='VALIDO')
+    motivo_anulacion = models.CharField(max_length=200, blank=True, default='')
+    anulado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='pagos_anulados')
+
+    class Meta:
+        db_table = 'pagos_reserva'
+        verbose_name = 'Pago de Reserva'
+        verbose_name_plural = 'Pagos de Reserva'
+        ordering = ['fecha', 'created_at']
+        constraints = [models.CheckConstraint(condition=models.Q(monto__gt=0), name='ck_pago_monto_positivo')]

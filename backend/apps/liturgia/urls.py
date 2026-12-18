@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .adapters.primary.views import (
     BloqueoCalendarioViewSet, DisponibilidadViewSet, EventoLiturgicoViewSet, HorarioAtencionViewSet, HorarioMisaViewSet,
-    TipoEventoCapillaViewSet, TipoEventoViewSet,
+    PagoReservaViewSet, ReservaViewSet, TipoEventoCapillaViewSet, TipoEventoViewSet,
 )
 
 router = DefaultRouter()
@@ -14,5 +14,7 @@ router.register(r'horarios-atencion', HorarioAtencionViewSet, basename='horarios
 router.register(r'horarios-misa', HorarioMisaViewSet, basename='horarios-misa')
 router.register(r'bloqueos', BloqueoCalendarioViewSet, basename='bloqueos')
 router.register(r'disponibilidad', DisponibilidadViewSet, basename='disponibilidad')
+router.register(r'reservas', ReservaViewSet, basename='reservas')
+router.register(r'pagos', PagoReservaViewSet, basename='pagos')
 
 urlpatterns = [path('', include(router.urls))]

@@ -1,11 +1,14 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from apps.liturgia.domain.evento import EventoError
 from apps.liturgia.domain.horarios import se_solapan, validar_rango_horas
 from apps.liturgia.models import (
-    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, TipoEventoCapillaModel,
-    TipoEventoModel,
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
+    ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
 )
+from apps.liturgia.domain.reservas import METODOS_PAGO, estado_pago_evento
 from apps.sacramentos.models import CapillaModel, PersonaModel
 
 
@@ -72,6 +75,23 @@ class EventoSerializer(serializers.ModelSerializer):
     precio = serializers.DecimalField(source='tipo_evento_capilla.precio', max_digits=10, decimal_places=2, read_only=True)
     sacerdote_nombre = serializers.SerializerMethodField()
     registrado_por_username = serializers.ReadOnlyField(source='registrado_por.username')
+    estado_pago = serializers.SerializerMethodField()
+    intenciones = serializers.SerializerMethodField()
+    saldo = serializers.SerializerMethodField()
+
+    @staticmethod
+    def _vivas(obj):
+        return [r for r in obj.reservas.all() if r.estado != 'CANCELADA']
+
+    def get_estado_pago(self, obj):
+        return estado_pago_evento([r.estado for r in obj.reservas.all()])
+
+    def get_intenciones(self, obj):
+        return sum(r.cantidad for r in self._vivas(obj))
+
+    def get_saldo(self, obj):
+        total = sum((r.monto_total - _pagado(r) for r in self._vivas(obj)), Decimal('0'))
+        return str(total.quantize(Decimal('0.01')))
 
     def get_sacerdote_nombre(self, obj):
         s = obj.sacerdote
@@ -80,16 +100,17 @@ class EventoSerializer(serializers.ModelSerializer):
     class Meta:
         model = EventoLiturgicoModel
         fields = ['id', 'capilla', 'capilla_nombre', 'tipo_evento_capilla', 'tipo_codigo', 'tipo_nombre', 'precio',
-                  'titulo', 'intencion', 'solicitante', 'fecha_hora_inicio', 'fecha_hora_fin', 'duracion_minutos',
-                  'sacerdote', 'sacerdote_nombre', 'estado', 'observaciones', 'registrado_por_username', 'created_at']
+                  'titulo', 'fecha_hora_inicio', 'fecha_hora_fin', 'duracion_minutos', 'sacerdote', 'sacerdote_nombre',
+                  'estado', 'observaciones', 'registrado_por_username', 'created_at', 'estado_pago', 'intenciones', 'saldo']
 
 
 class EventoPublicoSerializer(EventoSerializer):
-    """Para FELIGRES: solo horarios; sin intención, solicitante ni observaciones."""
+    """Para FELIGRES: solo horarios y si está pagado; sin intenciones, saldos ni observaciones."""
 
     class Meta(EventoSerializer.Meta):
         fields = ['id', 'capilla', 'capilla_nombre', 'tipo_evento_capilla', 'tipo_codigo', 'tipo_nombre', 'precio',
-                  'titulo', 'fecha_hora_inicio', 'fecha_hora_fin', 'duracion_minutos', 'sacerdote_nombre', 'estado']
+                  'titulo', 'fecha_hora_inicio', 'fecha_hora_fin', 'duracion_minutos', 'sacerdote_nombre', 'estado',
+                  'estado_pago']
 
 
 class EventoEscrituraSerializer(serializers.Serializer):
@@ -97,8 +118,6 @@ class EventoEscrituraSerializer(serializers.Serializer):
     # Que el tipo esté activo y ofrecido en esa capilla lo valida el caso de uso
     tipo_evento_capilla = serializers.PrimaryKeyRelatedField(queryset=TipoEventoCapillaModel.objects.all())
     titulo = serializers.CharField(max_length=150, required=False, allow_blank=True)
-    intencion = serializers.CharField(required=False, allow_blank=True, default='')
-    solicitante = serializers.CharField(required=False, allow_blank=True, max_length=150, default='')
     fecha_hora_inicio = serializers.DateTimeField()
     duracion_minutos = serializers.IntegerField(min_value=1, max_value=720, required=False)
     sacerdote = serializers.PrimaryKeyRelatedField(
@@ -113,8 +132,6 @@ class EventoEscrituraSerializer(serializers.Serializer):
             'capilla': ('capilla_id', lambda x: str(x.pk)),
             'tipo_evento_capilla': ('tipo_evento_capilla_id', lambda x: str(x.pk)),
             'titulo': ('titulo', _mayus),
-            'intencion': ('intencion', _mayus),
-            'solicitante': ('solicitante', _mayus),
             'fecha_hora_inicio': ('inicio', lambda x: x),
             'duracion_minutos': ('duracion_minutos', int),
             'sacerdote': ('sacerdote_id', lambda x: str(x.pk) if x else None),
@@ -235,3 +252,111 @@ class BloqueoSerializer(serializers.ModelSerializer):
         if _valor(attrs, self.instance, 'fin') <= _valor(attrs, self.instance, 'inicio'):
             raise serializers.ValidationError({'fin': ['El fin debe ser posterior al inicio.']})
         return attrs
+
+
+def _pagado(reserva):
+    """Suma de pagos válidos (usa los pagos precargados)."""
+    return sum((p.monto for p in reserva.pagos.all() if p.estado == 'VALIDO'), Decimal('0'))
+
+
+class PagoSerializer(serializers.ModelSerializer):
+    registrado_por_username = serializers.ReadOnlyField(source='registrado_por.username', default=None)
+    anulado_por_username = serializers.ReadOnlyField(source='anulado_por.username', default=None)
+
+    class Meta:
+        model = PagoReservaModel
+        fields = ['id', 'reserva', 'monto', 'fecha', 'metodo', 'nro_recibo', 'registrado_por_username', 'estado',
+                  'motivo_anulacion', 'anulado_por_username', 'created_at']
+
+
+class ReservaSerializer(serializers.ModelSerializer):
+    evento_titulo = serializers.ReadOnlyField(source='evento.titulo')
+    evento_inicio = serializers.ReadOnlyField(source='evento.fecha_hora_inicio')
+    evento_estado = serializers.ReadOnlyField(source='evento.estado')
+    capilla = serializers.ReadOnlyField(source='evento.capilla_id')
+    capilla_nombre = serializers.ReadOnlyField(source='evento.capilla.nombre')
+    tipo_codigo = serializers.ReadOnlyField(source='tipo_evento_capilla.tipo_evento.codigo')
+    tipo_nombre = serializers.ReadOnlyField(source='tipo_evento_capilla.tipo_evento.nombre')
+    pagado = serializers.SerializerMethodField()
+    saldo = serializers.SerializerMethodField()
+    registrado_por_username = serializers.ReadOnlyField(source='registrado_por.username', default=None)
+
+    def get_pagado(self, obj):
+        return str(_pagado(obj).quantize(Decimal('0.01')))
+
+    def get_saldo(self, obj):
+        return str((obj.monto_total - _pagado(obj)).quantize(Decimal('0.01'))) if obj.estado != 'CANCELADA' else '0.00'
+
+    class Meta:
+        model = ReservaEventoModel
+        fields = ['id', 'evento', 'evento_titulo', 'evento_inicio', 'evento_estado', 'capilla', 'capilla_nombre',
+                  'tipo_evento_capilla', 'tipo_codigo', 'tipo_nombre', 'solicitante_nombre', 'solicitante_telefono',
+                  'usuario', 'persona', 'intencion', 'cantidad', 'monto_total', 'pagado', 'saldo', 'estado', 'origen',
+                  'observaciones', 'registrado_por_username', 'created_at']
+
+
+class ReservaCrearSerializer(serializers.Serializer):
+    """Sobre un evento existente (`evento`) o sobre un horario (`capilla` + `tipo_evento_capilla` + `fecha_hora_inicio`)."""
+    evento = serializers.PrimaryKeyRelatedField(queryset=EventoLiturgicoModel.objects.all(), required=False)
+    capilla = serializers.PrimaryKeyRelatedField(queryset=CapillaModel.objects.filter(estado='ACTIVA'), required=False)
+    tipo_evento_capilla = serializers.PrimaryKeyRelatedField(queryset=TipoEventoCapillaModel.objects.all(), required=False)
+    fecha_hora_inicio = serializers.DateTimeField(required=False)
+    duracion_minutos = serializers.IntegerField(min_value=1, max_value=720, required=False)
+    sacerdote = serializers.PrimaryKeyRelatedField(
+        queryset=PersonaModel.objects.filter(tipo_persona='SACERDOTE'), required=False, allow_null=True)
+    solicitante_nombre = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    solicitante_telefono = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
+    persona = serializers.PrimaryKeyRelatedField(queryset=PersonaModel.objects.all(), required=False, allow_null=True)
+    intencion = serializers.CharField(required=False, allow_blank=True, default='')
+    cantidad = serializers.IntegerField(min_value=1, max_value=50, required=False, default=1)
+    origen = serializers.ChoiceField(choices=['PRESENCIAL', 'WHATSAPP'], required=False, default='PRESENCIAL')
+    observaciones = serializers.CharField(required=False, allow_blank=True, default='')
+
+    def validate(self, attrs):
+        if not attrs.get('evento') and not all(attrs.get(k) for k in ('capilla', 'tipo_evento_capilla', 'fecha_hora_inicio')):
+            raise serializers.ValidationError({'evento': ['Indique el evento o la capilla, el tipo y la hora.']})
+        if not _mayus(attrs.get('solicitante_nombre')) and not self.context.get('nombre_por_defecto'):
+            raise serializers.ValidationError({'solicitante_nombre': ['El nombre del solicitante es obligatorio.']})
+        return attrs
+
+    def a_datos(self) -> dict:
+        v = self.validated_data
+        pk = lambda x: str(x.pk) if x else None  # noqa: E731
+        return {
+            'evento_id': pk(v.get('evento')), 'capilla_id': pk(v.get('capilla')),
+            'tipo_evento_capilla_id': pk(v.get('tipo_evento_capilla')), 'inicio': v.get('fecha_hora_inicio'),
+            'duracion_minutos': v.get('duracion_minutos'), 'sacerdote_id': pk(v.get('sacerdote')),
+            'solicitante_nombre': _mayus(v.get('solicitante_nombre')) or self.context.get('nombre_por_defecto'),
+            'solicitante_telefono': (v.get('solicitante_telefono') or '').strip(), 'persona_id': pk(v.get('persona')),
+            'intencion': _mayus(v.get('intencion')), 'cantidad': v.get('cantidad') or 1, 'origen': v.get('origen'),
+            'observaciones': _mayus(v.get('observaciones')),
+        }
+
+
+class ReservaEditarSerializer(serializers.ModelSerializer):
+    """Solo datos del solicitante y la intención; el monto y el evento no cambian."""
+
+    class Meta:
+        model = ReservaEventoModel
+        fields = ['solicitante_nombre', 'solicitante_telefono', 'persona', 'intencion', 'observaciones']
+
+    def validate(self, attrs):
+        for c in ('solicitante_nombre', 'intencion', 'observaciones'):
+            if c in attrs:
+                attrs[c] = _mayus(attrs[c])
+        if 'solicitante_nombre' in attrs and not attrs['solicitante_nombre']:
+            raise serializers.ValidationError({'solicitante_nombre': ['El nombre del solicitante es obligatorio.']})
+        if self.instance and self.instance.estado == 'CANCELADA':
+            raise serializers.ValidationError({'detail': 'La reserva está cancelada.'})
+        return attrs
+
+
+class PagoCrearSerializer(serializers.Serializer):
+    monto = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    metodo = serializers.ChoiceField(choices=METODOS_PAGO)
+    nro_recibo = serializers.CharField(max_length=50, required=False, allow_blank=True, default='')
+    fecha = serializers.DateField(required=False)
+
+
+class AnularPagoSerializer(serializers.Serializer):
+    motivo = serializers.CharField(max_length=200)
