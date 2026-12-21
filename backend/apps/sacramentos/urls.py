@@ -8,6 +8,10 @@ from .adapters.primary.views import (
     PartidaBaseViewSet,
     PartidaBautismoViewSet,
     PartidaMatrimonioViewSet,
+    PartidaComunionViewSet,
+    PartidaConfirmacionViewSet,
+    PlantillaCertificadoViewSet,
+    PrecioCertificadoViewSet,
     NotaMarginalViewSet,
     AuditoriaPartidaViewSet,
     BusquedaSacramentosViewSet,
@@ -22,6 +26,10 @@ router.register(r'libros', LibroSacramentalViewSet, basename='libros')
 router.register(r'partidas', PartidaBaseViewSet, basename='partidas')
 router.register(r'bautismos', PartidaBautismoViewSet, basename='bautismos')
 router.register(r'matrimonios', PartidaMatrimonioViewSet, basename='matrimonios')
+router.register(r'comuniones', PartidaComunionViewSet, basename='comuniones')
+router.register(r'confirmaciones', PartidaConfirmacionViewSet, basename='confirmaciones')
+router.register(r'plantillas-certificado', PlantillaCertificadoViewSet, basename='plantillas-certificado')
+router.register(r'precios-certificado', PrecioCertificadoViewSet, basename='precios-certificado')
 router.register(r'notas-marginales', NotaMarginalViewSet, basename='notas-marginales')
 router.register(r'auditorias', AuditoriaPartidaViewSet, basename='auditorias')
 router.register(r'estadisticas', EstadisticasViewSet, basename='estadisticas')

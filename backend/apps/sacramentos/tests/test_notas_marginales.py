@@ -91,7 +91,7 @@ class NotaMarginalTests(APITestCase):
             'libro': str(self.libro_matrimonio.id), 'numero_folio': '1', 'numero_partida': '1',
             'fecha_sacramento': '2024-06-01',
             'sacerdote_celebrante': {'id': str(self.sacerdote.id)},
-            'novio': {**contrayente, 'nombres': 'NOVIO'}, 'novia': {**contrayente, 'nombres': 'NOVIA'},
+            'novio': {**contrayente, 'nombres': 'NOVIO'}, 'novia': {**contrayente, 'nombres': 'NOVIA', 'ci': '2'},
             'bautismo_novio': str(self.bautismo_a.pk),
         }, format='json')
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
