@@ -1,10 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, Printer, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileText, Loader2, Printer, X } from 'lucide-react';
 import type { ImpresionCertificado, PrecioCertificadoVigente } from '../../domain/types';
 import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
 import { inputCls, labelCls } from './utils';
 import { bs } from '../eventos/calendario';
+
+/**
+ * Los navegadores de celular (Chrome Android, Safari iOS) no muestran un PDF dentro de un iframe:
+ * ahí la vista previa se abre en el visor de PDF del teléfono, en otra pestaña.
+ */
+const pdfEnIframe = () =>
+  (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false
+  && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
 interface Props {
   /** Ruta del API: 'bautismos' | 'matrimonios' | 'comuniones' | 'confirmaciones' */
@@ -33,6 +41,8 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
   const [anteriores, setAnteriores] = useState<ImpresionCertificado[]>([]);
   const [registrado, setRegistrado] = useState('');
   const iframe = useRef<HTMLIFrameElement>(null);
+  const [enModal] = useState(pdfEnIframe);
+  const abrirPdf = () => window.open(url, '_blank');
 
   useEffect(() => {
     let objeto = '';
@@ -45,7 +55,7 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
   }, [ruta, partidaId]);
 
   const imprimirPdf = () => {
-    const ventana = iframe.current?.contentWindow;
+    const ventana = enModal ? iframe.current?.contentWindow : null;
     if (ventana) {
       ventana.focus();
       ventana.print();
@@ -90,8 +100,16 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
 
         {/* El iframe sigue montado en el paso 2: desde él se manda a imprimir */}
         <div className={`flex-1 min-h-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 overflow-hidden `}>
-          {url ? (
+          {url && enModal ? (
             <iframe ref={iframe} src={url} title="Vista previa del certificado" className="w-full h-full" />
+          ) : url ? (
+            <div className="h-full flex flex-col items-center justify-center gap-3 p-4 text-center text-slate-500">
+              <FileText className="w-10 h-10 text-blue-600" />
+              <p className="normal-case font-semibold">El certificado está listo. En el celular se abre en el visor de PDF.</p>
+              <button type="button" onClick={abrirPdf} className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black cursor-pointer flex items-center gap-2">
+                <ExternalLink className="w-4 h-4" /> VER CERTIFICADO (PDF)
+              </button>
+            </div>
           ) : (
             <div className="h-full flex items-center justify-center text-slate-400 gap-2">
               {error ? error : <><Loader2 className="w-4 h-4 animate-spin" /> GENERANDO VISTA PREVIA...</>}
@@ -117,7 +135,7 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={imprimirPdf} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1">
-                <Printer className="w-4 h-4" /> VOLVER A ABRIR IMPRESIÓN
+                <Printer className="w-4 h-4" /> {enModal ? 'VOLVER A ABRIR IMPRESIÓN' : 'ABRIR PDF PARA IMPRIMIR'}
               </button>
               <button type="button" onClick={onClose} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black cursor-pointer">CERRAR</button>
             </div>
