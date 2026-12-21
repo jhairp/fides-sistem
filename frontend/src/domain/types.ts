@@ -39,6 +39,105 @@ export interface Capilla {
   estado: string;
   /** Qué le falta para aparecer en el calendario público ([] = visible) */
   faltantes_calendario?: string[];
+  /** Creada solo con el nombre desde una partida (lugar de bautismo) */
+  registro_minimo?: boolean;
+  /** Plantilla de certificado por sacramento (vacío = la base) */
+  plantilla_bautismo?: string | null;
+  plantilla_matrimonio?: string | null;
+  plantilla_comunion?: string | null;
+  plantilla_confirmacion?: string | null;
+}
+
+/** Lugar de bautismo: cualquier capilla, solo id y nombre. */
+export interface CapillaOpcion {
+  id: string;
+  nombre: string;
+  registro_minimo?: boolean;
+}
+
+/** Motivo obligatorio al editar una partida. */
+export type TipoMotivoEdicion = 'ERROR_DIGITACION' | 'CORRECCION_ARZOBISPADO' | 'ACTUALIZACION';
+export interface MotivoEdicion {
+  tipo: TipoMotivoEdicion;
+  detalle: string;
+}
+
+export type TipoPlantilla = 'BAUTISMO' | 'MATRIMONIO' | 'COMUNION' | 'CONFIRMACION';
+
+/** Elemento del lienzo de una plantilla (posición en mm sobre A4, origen arriba a la izquierda). */
+export interface ElementoPlantilla {
+  id: string;
+  tipo: 'texto' | 'campo' | 'linea';
+  x: number;
+  y: number;
+  /** Ancho de la caja (0 = una línea libre). En una línea, su largo. */
+  ancho: number;
+  texto?: string;
+  campo?: string;
+  etiqueta?: string;
+  etiqueta_negrita?: boolean;
+  tamano?: number;
+  fuente?: 'Helvetica' | 'Times';
+  negrita?: boolean;
+  cursiva?: boolean;
+  alineacion?: 'izquierda' | 'centro' | 'derecha';
+  /** Reduce la letra para que el dato quepa en una línea */
+  ajustar?: boolean;
+  grosor?: number;
+  punteada?: boolean;
+  /** false = guía (texto que ya trae el papel): se ve en el editor, no se imprime */
+  imprimir: boolean;
+}
+
+export interface CampoCertificado {
+  clave: string;
+  etiqueta: string;
+  ejemplo: string;
+}
+
+export interface PlantillaCertificado {
+  id: string;
+  nombre: string;
+  descripcion?: string | null;
+  tipo_sacramento: TipoPlantilla;
+  es_base: boolean;
+  elementos: ElementoPlantilla[];
+  presbitero_suscrito?: string | null;
+  estado: 'ACTIVA' | 'INACTIVA';
+  /** Capillas que la usan (en la base: las que no tienen una propia) */
+  capillas: { id: string; nombre: string }[];
+}
+
+export interface ImpresionCertificado {
+  id: string;
+  partida: string;
+  numero_papel: string;
+  numero_recibo?: string;
+  /** Precio cobrado en Bs */
+  monto?: string;
+  plantilla_nombre?: string | null;
+  usuario_username?: string;
+  created_at: string;
+}
+
+/** Precio del certificado de un sacramento en una capilla (su ingreso va a la cuenta indicada). */
+export interface PrecioCertificado {
+  id: string;
+  capilla: string;
+  capilla_nombre?: string;
+  tipo_sacramento: TipoPlantilla;
+  precio: string;
+  cuenta_contable: string | null;
+  cuenta_codigo?: string | null;
+  cuenta_nombre?: string | null;
+  estado: 'ACTIVO' | 'INACTIVO';
+}
+
+export interface PrecioCertificadoVigente {
+  configurado: boolean;
+  precio: string | null;
+  capilla_nombre: string;
+  tipo_sacramento: TipoPlantilla;
 }
 
 export interface Parroquia {
@@ -140,6 +239,7 @@ export interface BautismoPayload {
   madre?: PersonaNombre | null;
   padrino?: PersonaNombre | null;
   madrina?: PersonaNombre | null;
+  motivo_edicion?: MotivoEdicion | null;
 }
 
 export interface PartidaMatrimonio {
@@ -161,6 +261,15 @@ export interface PartidaMatrimonio {
   reg_civil_libro?: string;
   reg_civil_partida?: string;
   reg_civil_fecha?: string;
+  reg_civil_lugar?: string | null;
+  padre_novio_detalle?: PersonaNombre | null;
+  madre_novio_detalle?: PersonaNombre | null;
+  padre_novia_detalle?: PersonaNombre | null;
+  madre_novia_detalle?: PersonaNombre | null;
+  capilla_bautismo_novio?: string | null;
+  capilla_bautismo_novia?: string | null;
+  capilla_bautismo_novio_nombre?: string | null;
+  capilla_bautismo_novia_nombre?: string | null;
 }
 
 /** Novio y novia: CI y fecha de nacimiento obligatorios (el sexo lo pone el backend). */
@@ -190,8 +299,59 @@ export interface MatrimonioPayload {
   reg_civil_libro?: string;
   reg_civil_partida?: string;
   reg_civil_fecha?: string | null;
+  reg_civil_lugar?: string;
+  padre_novio?: PersonaNombre | null;
+  madre_novio?: PersonaNombre | null;
+  padre_novia?: PersonaNombre | null;
+  madre_novia?: PersonaNombre | null;
+  capilla_bautismo_novio?: string | null;
+  capilla_bautismo_novia?: string | null;
   bautismo_novio?: string | null;
   bautismo_novia?: string | null;
+  motivo_edicion?: MotivoEdicion | null;
+}
+
+/** Primera comunión y confirmación: misma estructura, cambia el nombre del titular. */
+export type TipoSacramentoSimple = 'COMUNION' | 'CONFIRMACION';
+export type TitularSimple = 'comulgante' | 'confirmado';
+
+export interface TitularSimpleDatos extends PersonaNombre {
+  apellido_paterno: string;
+  ci: string;
+  sexo: 'M' | 'F' | '';
+  fecha_nacimiento?: string | null;
+  lugar_nacimiento?: string;
+}
+
+export interface PartidaSimple {
+  partida: string;
+  partida_detalle?: PartidaBase;
+  comulgante_detalle?: Persona;
+  confirmado_detalle?: Persona;
+  padre_detalle?: PersonaNombre | null;
+  madre_detalle?: PersonaNombre | null;
+  padrino_detalle?: PersonaNombre | null;
+  madrina_detalle?: PersonaNombre | null;
+  capilla_bautismo?: string | null;
+  capilla_bautismo_nombre?: string | null;
+}
+
+export interface PartidaSimplePayload {
+  libro: string;
+  numero_folio: string;
+  numero_partida: string;
+  fecha_sacramento: string;
+  sacerdote_celebrante?: SacerdoteRef | null;
+  sacerdote_certificador?: SacerdoteRef | null;
+  observaciones?: string;
+  nota_interna?: string;
+  titular: TitularSimpleDatos;
+  padre?: PersonaNombre | null;
+  madre?: PersonaNombre | null;
+  padrino?: PersonaNombre | null;
+  madrina?: PersonaNombre | null;
+  capilla_bautismo?: string | null;
+  motivo_edicion?: MotivoEdicion | null;
 }
 
 export interface NotaMarginal {
@@ -494,7 +654,7 @@ export interface EventoPayload {
 export interface AuditLog {
   id: string;
   usuario_username: string;
-  accion: 'CREACION' | 'MODIFICACION' | 'RECTIFICACION' | 'ANULACION';
+  accion: 'CREACION' | 'MODIFICACION' | 'RECTIFICACION' | 'ANULACION' | 'IMPRESION';
   tipo_sacramento: string;
   ubicacion: string;
   motivo_justificacion?: string | null;
@@ -590,7 +750,7 @@ export interface MovimientoContable {
   detalle: string;
   glosa: string;
   nro_comprobante: string;
-  origen: 'RESERVA' | 'MANUAL' | 'IMPORTACION';
+  origen: 'RESERVA' | 'MANUAL' | 'IMPORTACION' | 'CERTIFICADO';
   reserva: string | null;
   registrado_por_username: string | null;
   estado: 'VALIDO' | 'ANULADO';

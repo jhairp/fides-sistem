@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import type { LibroSacramental, Persona, PersonaNombre, SacerdoteRef } from '../domain/types';
+import type { CapillaOpcion, ImpresionCertificado, PrecioCertificadoVigente, LibroSacramental, MotivoEdicion, Persona, PersonaNombre, SacerdoteRef } from '../domain/types';
 
 export const up = (v?: string | null) => (v ? v.trim().toUpperCase() : '');
 
@@ -15,7 +15,10 @@ export const sacerdoteUpper = (ref?: SacerdoteRef | null): SacerdoteRef | null =
   return n ? { nueva: n } : null;
 };
 
-export type TipoLibro = 'BAUTISMO' | 'MATRIMONIO';
+export const motivoUpper = (m?: MotivoEdicion | null): MotivoEdicion | null =>
+  m ? { tipo: m.tipo, detalle: up(m.detalle) } : null;
+
+export type TipoLibro = 'BAUTISMO' | 'MATRIMONIO' | 'COMUNION' | 'CONFIRMACION';
 export type NuevoLibro = { capilla: string; numero_libro: string; fecha_apertura: string };
 
 /** Operaciones comunes a las partidas escritas por casos de uso (ruta: 'bautismos' | 'matrimonios'). */
@@ -38,14 +41,28 @@ export const partidasService = {
   reactivar: async (ruta: string, partidaId: string, motivo: string): Promise<void> => {
     await apiClient.post(`/sacramentos/${ruta}/${partidaId}/reactivar/`, { motivo: motivo.trim().toUpperCase() });
   },
-  /** PDF del certificado (cuerpo para hoja membretada). Se pide con el token y se abre en otra pestaña. */
-  abrirCertificado: async (ruta: string, partidaId: string, presbiteroId: string): Promise<void> => {
-    const res = await apiClient.get(`/sacramentos/${ruta}/${partidaId}/certificado/`, {
-      params: { presbitero: presbiteroId },
-      responseType: 'blob',
-    });
-    const url = URL.createObjectURL(res.data);
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  /** PDF del certificado (cuerpo para la hoja membretada, con la plantilla de la capilla). */
+  obtenerCertificado: async (ruta: string, partidaId: string): Promise<Blob> => {
+    const res = await apiClient.get(`/sacramentos/${ruta}/${partidaId}/certificado/`, { responseType: 'blob' });
+    return res.data;
   },
+  getImpresiones: async (ruta: string, partidaId: string): Promise<ImpresionCertificado[]> =>
+    (await apiClient.get(`/sacramentos/${ruta}/${partidaId}/impresiones/`)).data,
+  /** Precio vigente del certificado en la capilla de la partida. */
+  getPrecioCertificado: async (ruta: string, partidaId: string): Promise<PrecioCertificadoVigente> =>
+    (await apiClient.get(`/sacramentos/${ruta}/${partidaId}/precio-certificado/`)).data,
+  /**
+   * Registra la impresión con el Nº del papel membretado (el backend rechaza números repetidos) y el Nº de recibo;
+   * el backend registra el ingreso en contabilidad y la impresión en la auditoría.
+   */
+  registrarImpresion: async (ruta: string, partidaId: string, numeroPapel: string, numeroRecibo: string): Promise<ImpresionCertificado> =>
+    (await apiClient.post(`/sacramentos/${ruta}/${partidaId}/impresiones/`, {
+      numero_papel: numeroPapel.trim().toUpperCase(), numero_recibo: numeroRecibo.trim().toUpperCase(),
+    })).data,
+  /** Lugar de bautismo: todas las capillas activas (de cualquier parroquia). */
+  getCapillasBautismo: async (): Promise<CapillaOpcion[]> =>
+    (await apiClient.get('/sacramentos/capillas/opciones_bautismo/')).data,
+  /** Crea una capilla solo con el nombre (o devuelve la existente con ese nombre). */
+  crearCapillaRapida: async (nombre: string): Promise<CapillaOpcion> =>
+    (await apiClient.post('/sacramentos/capillas/registro_rapido/', { nombre: up(nombre) })).data,
 };

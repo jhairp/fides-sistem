@@ -70,6 +70,7 @@ const accionColor: Record<string, string> = {
   MODIFICACION: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
   RECTIFICACION: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
   ANULACION: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
+  IMPRESION: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
 };
 
 // Pista de auditoría real (/sacramentos/auditorias/): el backend filtra por rol y jurisdicción
@@ -138,7 +139,7 @@ export const AuditoriaFeature: React.FC = () => {
       className: 'text-center',
       render: (log) => (
         <div className="flex justify-center">
-          <button onClick={() => setDetalle(log)} title="Ver qué cambió" className={btnIcono('bg-blue-600')}><Eye className="w-4 h-4" /></button>
+          <button onClick={() => setDetalle(log)} title="Ver detalle" className={btnIcono('bg-blue-600')}><Eye className="w-4 h-4" /></button>
         </div>
       ),
     },
@@ -149,7 +150,7 @@ export const AuditoriaFeature: React.FC = () => {
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
       <FeatureHeader
         title="REGISTRO DE AUDITORÍA"
-        description={`Historial inalterable de creación, modificación y anulación de partidas (${total.toLocaleString('es-BO')} registros).`}
+        description={`Historial inalterable de creación, modificación, anulación e impresión de certificados de partidas (${total.toLocaleString('es-BO')} registros).`}
         icon={ClipboardList}
       />
 
