@@ -10,6 +10,11 @@ from .adapters.secondary.models import (
     PartidaBaseModel,
     PartidaBautismoModel,
     PartidaMatrimonioModel,
+    PartidaComunionModel,
+    PartidaConfirmacionModel,
+    PlantillaCertificadoModel,
+    ImpresionCertificadoModel,
+    PrecioCertificadoModel,
     NotaMarginalModel,
     AuditoriaPartidaModel,
 )
@@ -22,6 +27,11 @@ __all__ = [
     'PartidaBaseModel',
     'PartidaBautismoModel',
     'PartidaMatrimonioModel',
+    'PartidaComunionModel',
+    'PartidaConfirmacionModel',
+    'PlantillaCertificadoModel',
+    'ImpresionCertificadoModel',
+    'PrecioCertificadoModel',
     'NotaMarginalModel',
     'AuditoriaPartidaModel',
 ]
