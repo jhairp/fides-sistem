@@ -9,6 +9,9 @@ import { PersonasFeature } from './features/personas/PersonasFeature';
 import { BusquedaSacramentosFeature } from './features/BusquedaSacramentosFeature';
 import { BautismosFeature } from './features/bautismos/BautismosFeature';
 import { MatrimoniosFeature } from './features/matrimonios/MatrimoniosFeature';
+import { ComunionesFeature, ConfirmacionesFeature } from './features/sacramentosSimples/SacramentoSimpleFeature';
+import { PlantillasCertificadoFeature } from './features/plantillas/PlantillasCertificadoFeature';
+import { PreciosCertificadoFeature } from './features/preciosCertificado/PreciosCertificadoFeature';
 import { NotasMarginalesFeature } from './features/notas/NotasMarginalesFeature';
 import { CapillasFeature } from './features/capillas/CapillasFeature';
 import { ParroquiasFeature } from './features/ParroquiasFeature';
@@ -88,12 +91,16 @@ const MainLayout: React.FC = () => {
             <Route path="/busqueda-sacramentos" element={<ProtectedRoute path="/busqueda-sacramentos"><BusquedaSacramentosFeature /></ProtectedRoute>} />
             <Route path="/bautismos" element={<ProtectedRoute path="/bautismos"><BautismosFeature /></ProtectedRoute>} />
             <Route path="/matrimonios" element={<ProtectedRoute path="/matrimonios"><MatrimoniosFeature /></ProtectedRoute>} />
+            <Route path="/comuniones" element={<ProtectedRoute path="/comuniones"><ComunionesFeature /></ProtectedRoute>} />
+            <Route path="/confirmaciones" element={<ProtectedRoute path="/confirmaciones"><ConfirmacionesFeature /></ProtectedRoute>} />
             <Route path="/notas" element={<ProtectedRoute path="/notas"><NotasMarginalesFeature /></ProtectedRoute>} />
 
             {/* Sección Herramientas */}
             <Route path="/ocr" element={<ProtectedRoute path="/ocr"><OCRFeature /></ProtectedRoute>} />
             <Route path="/capillas" element={<ProtectedRoute path="/capillas"><CapillasFeature /></ProtectedRoute>} />
             <Route path="/parroquias" element={<ProtectedRoute path="/parroquias"><ParroquiasFeature /></ProtectedRoute>} />
+            <Route path="/plantillas-certificado" element={<ProtectedRoute path="/plantillas-certificado"><PlantillasCertificadoFeature /></ProtectedRoute>} />
+            <Route path="/precios-certificado" element={<ProtectedRoute path="/precios-certificado"><PreciosCertificadoFeature /></ProtectedRoute>} />
             <Route path="/libros" element={<ProtectedRoute path="/libros"><LibrosFeature /></ProtectedRoute>} />
             <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
             <Route path="/tipos-evento" element={<ProtectedRoute path="/tipos-evento"><TiposEventoFeature /></ProtectedRoute>} />
