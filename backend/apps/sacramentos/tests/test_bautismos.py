@@ -47,10 +47,11 @@ class BautismoEscrituraTests(APITestCase):
             'numero_folio': folio,
             'numero_partida': partida,
             'fecha_sacramento': '2024-05-01',
-            'bautizado': {'nombres': 'NUEVO', 'apellido_paterno': 'BAUTIZADO', 'ci': '123', 'sexo': 'M',
+            'bautizado': {'nombres': 'NUEVO', 'apellido_paterno': 'BAUTIZADO', 'ci': f'123-{folio}-{partida}', 'sexo': 'M',
                           'reg_civil_oficialia': '178'},
             'padre': {'nombres': 'SOLO NOMBRE'},
             'sacerdote_certificador': {'id': str(self.sacerdote.id)},
+            'motivo_edicion': {'tipo': 'ERROR_DIGITACION', 'detalle': 'PRUEBA'},
         }
 
     def crear(self, **kw):

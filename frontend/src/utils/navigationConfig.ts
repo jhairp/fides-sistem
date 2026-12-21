@@ -18,7 +18,11 @@ import {
   Tags,
   Landmark,
   CalendarDays,
-  Ticket
+  Ticket,
+  BookHeart,
+  Flame,
+  FileCog,
+  Receipt
 } from 'lucide-react';
 
 export type UserRole =
@@ -108,6 +112,20 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ALL_STAFF
       },
       {
+        id: 'comuniones',
+        path: '/comuniones',
+        label: 'Primera Comunión',
+        icon: BookHeart,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'confirmaciones',
+        path: '/confirmaciones',
+        label: 'Confirmación',
+        icon: Flame,
+        roles: ALL_STAFF
+      },
+      {
         id: 'notas',
         path: '/notas',
         label: 'Notas Marginales',
@@ -139,6 +157,20 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Parroquias',
         icon: Church,
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO']
+      },
+      {
+        id: 'plantillas-certificado',
+        path: '/plantillas-certificado',
+        label: 'Plantillas de Certificado',
+        icon: FileCog,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'precios-certificado',
+        path: '/precios-certificado',
+        label: 'Precios de Certificados',
+        icon: Receipt,
+        roles: ALL_STAFF
       },
       {
         id: 'libros',

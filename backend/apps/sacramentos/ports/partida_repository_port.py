@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 
 class PartidaRepositoryPort(ABC):
     """
-    Puerto de salida para persistir partidas sacramentales (bautismo, matrimonio).
+    Puerto de salida para persistir partidas sacramentales (bautismo, matrimonio, primera comunión, confirmación).
     `tipo` es el código del TipoSacramento (domain/tipos_sacramento.py).
     Trabaja con primitivas y diccionarios: nunca expone instancias del ORM.
     Los ids se manejan como str.
@@ -17,6 +17,14 @@ class PartidaRepositoryPort(ABC):
     @abstractmethod
     def existe_partida(self, libro_id: str, numero_folio: str, numero_partida: str,
                        excluir_partida_id: Optional[str] = None) -> bool:
+        pass
+
+    @abstractmethod
+    def existe_ci_titular(self, tipo: str, ci: str, excluir_partida_id: Optional[str] = None) -> bool:
+        """¿Algún titular de otra partida no anulada de este sacramento tiene ese CI?"""
+
+    @abstractmethod
+    def existe_capilla(self, capilla_id: str) -> bool:
         pass
 
     @abstractmethod
@@ -56,5 +64,6 @@ class PartidaRepositoryPort(ABC):
                             datos_anteriores: Optional[Dict[str, Any]],
                             datos_nuevos: Optional[Dict[str, Any]],
                             motivo: Optional[str] = None,
-                            ip_origen: Optional[str] = None) -> None:
+                            ip_origen: Optional[str] = None,
+                            tipo_motivo: Optional[str] = None) -> None:
         pass

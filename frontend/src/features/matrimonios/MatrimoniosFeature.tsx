@@ -40,13 +40,18 @@ const filasActa = (m: PartidaMatrimonio): [string, string | undefined | null][] 
     ['Fecha del matrimonio', fechaDMY(p?.fecha_sacramento)],
     ['Novio', nombreDe(m.novio_detalle)],
     ['CI / Nacimiento novio', [m.novio_detalle?.ci, fechaDMY(m.novio_detalle?.fecha_nacimiento)].filter(Boolean).join(' / ')],
+    ['Bautizado en la parroquia de', m.capilla_bautismo_novio_nombre],
+    ['Padres del novio', [nombreDe(m.padre_novio_detalle), nombreDe(m.madre_novio_detalle)].filter(Boolean).join(' / ')],
     ['Novia', nombreDe(m.novia_detalle)],
     ['CI / Nacimiento novia', [m.novia_detalle?.ci, fechaDMY(m.novia_detalle?.fecha_nacimiento)].filter(Boolean).join(' / ')],
+    ['Bautizada en la parroquia de', m.capilla_bautismo_novia_nombre],
+    ['Padres de la novia', [nombreDe(m.padre_novia_detalle), nombreDe(m.madre_novia_detalle)].filter(Boolean).join(' / ')],
     ['Padrino', nombreDe(m.padrino_detalle)],
     ['Madrina', nombreDe(m.madrina_detalle)],
     ['Testigos', [nombreDe(m.testigo_1_detalle), nombreDe(m.testigo_2_detalle)].filter(Boolean).join(' / ')],
-    ['Registro civil (oficialía / libro / partida / fecha)',
-      [m.reg_civil_oficialia, m.reg_civil_libro, m.reg_civil_partida, fechaDMY(m.reg_civil_fecha)].filter(Boolean).join(' / ')],
+    ['Matrimonio civil (lugar / fecha)', [m.reg_civil_lugar, fechaDMY(m.reg_civil_fecha)].filter(Boolean).join(' / ')],
+    ['Registro civil (oficialía / libro / partida)',
+      [m.reg_civil_oficialia, m.reg_civil_libro, m.reg_civil_partida].filter(Boolean).join(' / ')],
     ['Sacerdote celebrante', p?.sacerdote_nombre],
     ['Sacerdote que certifica', p?.sacerdote_certificador_nombre],
     ['Notas marginales', p?.observaciones || 'NINGUNO.'],
@@ -139,19 +144,6 @@ export const MatrimoniosFeature: React.FC = () => {
       triggerAlert('creado', `LIBRO ${libro.numero_libro} CREADO`);
     } catch (err) {
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL CREAR EL LIBRO'), 3500);
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  const imprimir = async (presbiteroId: string) => {
-    if (!imprimiendo) return;
-    setGuardando(true);
-    try {
-      await partidasService.abrirCertificado('matrimonios', imprimiendo.partida, presbiteroId);
-      setImprimiendo(null);
-    } catch {
-      triggerAlert('error', 'NO SE PUDO GENERAR EL CERTIFICADO', 3500);
     } finally {
       setGuardando(false);
     }
@@ -306,11 +298,11 @@ export const MatrimoniosFeature: React.FC = () => {
       {viendo && <ActaModal titulo="ACTA DE MATRIMONIO" filas={filasActa(viendo)} onClose={() => setViendo(null)} />}
       {imprimiendo && (
         <ImprimirCertificadoModal
+          ruta="matrimonios"
+          partidaId={imprimiendo.partida}
           descripcion={`${contrayentes(imprimiendo)} · ${ubicacion(imprimiendo)}`}
-          sacerdotes={sacerdotes}
-          generando={guardando}
           onClose={() => setImprimiendo(null)}
-          onConfirm={imprimir}
+          onImpreso={(n) => triggerAlert('creado', `IMPRESIÓN REGISTRADA (PAPEL Nº ${n})`)}
         />
       )}
       {anulando && (

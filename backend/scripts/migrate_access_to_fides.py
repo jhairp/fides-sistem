@@ -1,4 +1,5 @@
 import argparse
+import difflib
 import os
 import re
 import sys
@@ -96,6 +97,7 @@ CAPILLAS_UNIFICADAS = {
 }
 # Entradas de tabParroquias que no son parroquias (NINGUNA, SIN PARROQUIA, SIN DATOS).
 CAPILLAS_DESCARTADAS = {"000029", "000028", "000131"}
+NOMBRES_SIN_PARROQUIA = {"SIN PARROQUIA", "NINGUNA", "SIN DATOS"}
 SPANISH_MONTHS = {
     "ENERO": 1,
     "FEBRERO": 2,
@@ -556,6 +558,123 @@ def migrate_baptisms(stats, capilla, people_map, priest_cache, migration_user, c
         stats["bautismos_created"] += 1
 
 
+# Palabras que no distinguen una parroquia de otra al comparar nombres parecidos
+PALABRAS_VACIAS_PARROQUIA = {
+    "DE", "DEL", "LA", "LAS", "LOS", "EL", "Y", "SAN", "SANTA", "SANTO", "SANTIAGO", "APOSTOL", "NUESTRA", "SENORA",
+    "NTRA", "SRA", "PARROQUIA", "CAPILLA", "SANTUARIO", "IGLESIA", "VIRGEN", "SENOR",
+}
+
+
+def _parecidas(a, b):
+    return a == b or (min(len(a), len(b)) >= 5 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.85)
+
+
+class ResolverCapillaBautismo:
+    """
+    Parroquia de bautismo de un contrayente en Access (bauParroquiaNovio/Novia: código de
+    tabParroquias o nombre) -> CapillaModel. Aplica CAPILLAS_UNIFICADAS; si no existe ninguna
+    capilla con ese nombre la crea solo con el nombre (registro_minimo, como "+ CAPILLA" del
+    formulario) para completar sus datos después.
+    """
+
+    def __init__(self):
+        self.externas = {c.legacy_ref: c for c in CapillaModel.objects.filter(legacy_source="access_tabparroquias")}
+        filas = fetch_dicts("select parregistro, parnombre from staging_access.stg_tabparroquias")
+        self.nombres_access = {clean(r["parregistro"]): clean(r["parnombre"], max_length=150) for r in filas}
+        # Nombre -> parRegistro, para aplicar la lista revisada también cuando Access guarda el nombre.
+        # Si un nombre se repite, gana el código que la lista ya unifica o descarta.
+        self.codigos_por_nombre = {}
+        for codigo, nombre in self.nombres_access.items():
+            clave = normalize_key(nombre)
+            if clave and (clave not in self.codigos_por_nombre
+                          or codigo in CAPILLAS_UNIFICADAS or codigo in CAPILLAS_DESCARTADAS):
+                self.codigos_por_nombre[clave] = codigo
+        self.por_nombre = {}
+        # Las capillas reales (sin legacy) ganan a las importadas con el mismo nombre
+        for c in list(CapillaModel.objects.filter(legacy_source__isnull=True)) + list(
+            CapillaModel.objects.filter(legacy_source__isnull=False)
+        ):
+            self.por_nombre.setdefault(normalize_key(c.nombre), c)
+        self.creadas = 0
+        self.enlaces_parecidos = {}  # nombre de Access -> capilla enlazada por parecido (para revisar)
+
+    def parecida(self, clave):
+        """
+        Capilla ya registrada con un nombre casi igual: errores de tipeo ("ITALQUE" ~ "ITALAQUE") o
+        el pueblo sin el santo patrono ("ITALAQUE" -> "SAN MIGUEL DE ITALAQUE"). Solo si hay una sola
+        candidata; si hay varias o ninguna, devuelve None.
+        """
+        if clave in self.enlaces_parecidos:
+            return self.enlaces_parecidos[clave]
+        palabras = set(clave.split()) - PALABRAS_VACIAS_PARROQUIA
+        candidatas = set()
+        for otra, capilla in self.por_nombre.items():
+            if difflib.SequenceMatcher(None, clave, otra).ratio() >= 0.9:
+                candidatas.add(capilla.pk)
+                continue
+            otras = set(otra.split()) - PALABRAS_VACIAS_PARROQUIA
+            if not palabras or not otras:
+                continue
+            # Cada palabra distintiva del nombre de Access está (casi igual) en la capilla, y alguna
+            # es larga. No al revés: "UMALA COROCORO" no es "COROCORO" (diócesis, no parroquia).
+            if max(len(w) for w in palabras) >= 5 and all(any(_parecidas(w, x) for x in otras) for w in palabras):
+                candidatas.add(capilla.pk)
+        elegida = None
+        if len(candidatas) == 1:
+            pk = candidatas.pop()
+            elegida = next(c for c in self.por_nombre.values() if c.pk == pk)
+        self.enlaces_parecidos[clave] = elegida
+        return elegida
+
+    def __call__(self, valor):
+        ref = clean(valor, max_length=150)
+        if ref and ref not in self.nombres_access:  # es un nombre, no un código
+            if normalize_key(ref) in NOMBRES_SIN_PARROQUIA:
+                return None
+            ref = self.codigos_por_nombre.get(normalize_key(ref), ref)
+        if not ref or ref in CAPILLAS_DESCARTADAS:
+            return None
+        destino = CAPILLAS_UNIFICADAS.get(ref, ref)
+        if destino in self.externas:
+            return self.externas[destino]
+        nombre = self.nombres_access.get(destino, destino)
+        if not nombre or re.fullmatch(r"\d+", nombre):
+            return None  # código que no está en tabParroquias
+        clave = normalize_key(nombre)
+        capilla = self.por_nombre.get(clave) or self.parecida(clave)
+        if capilla is None:
+            capilla = CapillaModel.objects.create(
+                nombre=nombre, registro_minimo=True, capacidad_personas=0,
+                legacy_source="access_bautismo_contrayente", legacy_ref=clave[:80],
+            )
+            self.por_nombre[clave] = capilla
+            self.creadas += 1
+        return capilla
+
+
+def source_people_parents():
+    """perRegistro -> fila con perPadre y perMadre de tabPersona."""
+    return {
+        clean(row["perregistro"], max_length=80): row
+        for row in fetch_dicts("select perregistro, perpadre, permadre from staging_access.stg_tabpersona")
+    }
+
+
+def marriage_family_data(row, legacy_ref, source_people, resolver):
+    """Padres (de tabPersona) y parroquia de bautismo de cada contrayente, y lugar del matrimonio civil."""
+    datos = {}
+    for lado in ("novio", "novia"):
+        persona = source_people.get(clean(row[f"perregistro{lado}"], max_length=80)) or {}
+        datos[f"padre_{lado}"], _ = create_free_text_person(
+            persona.get("perpadre"), f"access_matrimonio_padre_{lado}", f"{legacy_ref}:PADRE_{lado.upper()}", "PADRE_MADRE")
+        datos[f"madre_{lado}"], _ = create_free_text_person(
+            persona.get("permadre"), f"access_matrimonio_madre_{lado}", f"{legacy_ref}:MADRE_{lado.upper()}", "PADRE_MADRE")
+        datos[f"capilla_bautismo_{lado}"] = resolver(row[f"bauparroquia{lado}"])
+    # Texto libre de Access ("LA PAZ 12/05/1980"); el certificado lo muestra tal cual
+    datos["reg_civil_lugar"] = clean(row["matlugarfechamatcivil"], max_length=150)
+    return datos
+
+
 def marriage_internal_note(row):
     civil = clean(row["matlugarfechamatcivil"])
     return build_observaciones(
@@ -565,6 +684,8 @@ def marriage_internal_note(row):
 
 
 def migrate_marriages(stats, capilla, people_map, priest_cache, migration_user):
+    source_people = source_people_parents()
+    resolver = ResolverCapillaBautismo()
     rows = fetch_dicts(
         """
         select *
@@ -621,8 +742,10 @@ def migrate_marriages(stats, capilla, people_map, priest_cache, migration_user):
             reg_civil_libro=clean(row["matlibro"], max_length=50),
             reg_civil_partida=clean(row["matpartida"], max_length=50),
             reg_civil_fecha=parse_civil_date(row["matlugarfechamatcivil"]),
+            **marriage_family_data(row, legacy_ref, source_people, resolver),
         )
         stats["matrimonios_created"] += 1
+    stats["capillas_bautismo_contrayentes_creadas"] += resolver.creadas
 
 
 def empty_stats():
@@ -642,6 +765,7 @@ def empty_stats():
         "matrimonios_skipped",
         "matrimonios_errors",
         "notas_marginales_created",
+        "capillas_bautismo_contrayentes_creadas",
     ]
     return {key: 0 for key in keys}
 

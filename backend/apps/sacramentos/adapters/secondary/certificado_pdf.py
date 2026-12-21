@@ -1,12 +1,16 @@
 """
-Adaptador secundario: certificado de bautismo en PDF con reportlab.
-Imprime solo el cuerpo del certificado sobre la hoja membretada (el encabezado de la
-Arquidiócesis, el Nº y el pie legal ya vienen impresos en el papel).
-Márgenes ajustables por entorno para calzar con el membrete:
-CERT_MARGEN_SUPERIOR_MM, CERT_MARGEN_INFERIOR_MM, CERT_MARGEN_IZQUIERDO_MM.
+Adaptador secundario: certificados sacramentales en PDF con reportlab.
+
+Dibuja los elementos de la plantilla (lienzo en mm, ver domain/plantillas_base.py) sobre una
+hoja A4 con los valores de la partida. Los elementos marcados `imprimir: False` son guías (el
+texto que ya trae impreso la hoja membretada) y solo se dibujan si se pide `guias=True`
+(vista previa de la plantilla), en gris.
+
+Entrada: {'titulo', 'elementos', 'valores', 'guias'}
+La posición `y` de un texto es el borde superior de su caja; la línea base queda a un
+tamaño de letra más abajo, igual que en el editor del navegador.
 """
 import io
-import os
 from datetime import date
 from typing import Any, Dict
 
@@ -20,12 +24,9 @@ from apps.sacramentos.ports.pdf_generator_port import PDFGeneratorPort
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
          'septiembre', 'octubre', 'noviembre', 'diciembre']
 
-TEXTO_LEGAL = (
-    "Los datos que anteceden son copia fiel y auténtica del original de referencia. El presente "
-    "Certificado Oficial De La Iglesia Católica sólo certifica que la persona citada es su feligrés "
-    "(c.877). Los datos del lugar, fecha de nacimiento y filiación, conforme a la Ley Boliviana "
-    "desde el año 1940 corresponde a la citada Oficial del Registro Civil (Código Civil Art. 1526)"
-)
+PT_A_MM = 25.4 / 72
+INTERLINEA = 1.2  # alto de línea respecto al tamaño de letra (igual que en el editor)
+GRIS_GUIA = (0.62, 0.66, 0.72)
 
 
 def fecha_larga(valor) -> str:
@@ -36,99 +37,101 @@ def fecha_larga(valor) -> str:
     return f"{valor.day:02d} de {MESES[valor.month - 1].capitalize()} de {valor.year}"
 
 
-def _mm_env(nombre: str, defecto: float) -> float:
+def nombre_fuente(fuente: str, negrita: bool, cursiva: bool) -> str:
+    if fuente == 'Times':
+        if negrita and cursiva:
+            return 'Times-BoldItalic'
+        return 'Times-Bold' if negrita else ('Times-Italic' if cursiva else 'Times-Roman')
+    if negrita and cursiva:
+        return 'Helvetica-BoldOblique'
+    return 'Helvetica-Bold' if negrita else ('Helvetica-Oblique' if cursiva else 'Helvetica')
+
+
+def _num(valor, defecto=0.0) -> float:
     try:
-        return float(os.getenv(nombre, defecto))
-    except ValueError:
+        return float(valor)
+    except (TypeError, ValueError):
         return defecto
 
 
 class ReportLabCertificadoGenerator(PDFGeneratorPort):
     def generar_certificado_pdf(self, d: Dict[str, Any]) -> bytes:
-        ancho, alto = A4
-        sup = _mm_env('CERT_MARGEN_SUPERIOR_MM', 38) * mm
-        inf = _mm_env('CERT_MARGEN_INFERIOR_MM', 55) * mm
-        izq = _mm_env('CERT_MARGEN_IZQUIERDO_MM', 25) * mm
-        der = ancho - 25 * mm
-        util = der - izq
+        _, alto = A4
+        valores = d.get('valores') or {}
+        guias = bool(d.get('guias'))
 
         buf = io.BytesIO()
         c = canvas.Canvas(buf, pagesize=A4)
-        titulo = d.get('titulo', 'CERTIFICADO OFICIAL DE BAUTISMO')
-        c.setTitle(titulo.title())
-        y = alto - sup
+        c.setTitle((d.get('titulo') or 'Certificado').title())
 
-        c.setFont('Helvetica-Bold', 20)
-        c.drawCentredString(ancho / 2, y, titulo)
-        # 22 líneas de cuerpo entre el título y el margen inferior
-        paso = max(7 * mm, min(9.5 * mm, (y - inf - 40 * mm) / 22))
-        y -= paso * 1.6
+        for e in d.get('elementos') or []:
+            es_guia = e.get('imprimir') is False
+            if es_guia and not guias:
+                continue
+            color = GRIS_GUIA if es_guia else (0, 0, 0)
+            c.setFillColorRGB(*color)
+            c.setStrokeColorRGB(*color)
+            x = _num(e.get('x')) * mm
+            y_top = alto - _num(e.get('y')) * mm
+            ancho = max(0.0, _num(e.get('ancho'))) * mm
 
-        def campo(etiqueta, valor, x=izq, size=11):
-            c.setFont('Helvetica-Bold', size)
-            c.drawString(x, y, etiqueta)
-            c.setFont('Helvetica', size)
-            c.drawString(x + c.stringWidth(etiqueta, 'Helvetica-Bold', size) + 2 * mm, y, str(valor or ''))
+            if e.get('tipo') == 'linea':
+                c.setLineWidth(max(0.1, _num(e.get('grosor'), 0.5)))
+                c.setDash(1, 2) if e.get('punteada') else c.setDash()
+                c.line(x, y_top, x + ancho, y_top)
+                c.setDash()
+                continue
 
-        campo('IGLESIA PARROQUIAL DE:', d.get('capilla', ''))
-        y -= paso
-        campo('El Suscrito Presbítero:', d.get('presbitero', ''))
-        y -= paso
-        campo('CERTIFICA:', '')
-        y -= paso
-        campo('Que en el libro:', d.get('libro', ''))
-        campo(f"De {d.get('libro_de', 'Bautismo')} De Este Archivo Parroquial, Página:", d.get('folio', ''), x=izq + 45 * mm)
-        y -= paso
-        campo('Número:', d.get('partida', ''))
-        c.setFont('Helvetica-Bold', 11)
-        c.drawString(izq + 45 * mm, y, d.get('frase', 'se halla inscrita la partida bautismal de:'))
-        y -= paso * 1.2
-
-        # Uno o más titulares (bautizado; novio y novia), cada uno con su línea
-        for titular in d.get('titulares', []):
-            c.setFont('Helvetica-Bold', 13)
-            c.drawCentredString(ancho / 2, y, titular)
-            c.line(izq + 15 * mm, y - 2.5 * mm, der, y - 2.5 * mm)
-            c.setFont('Helvetica', 8)
-            c.drawCentredString(ancho / 2, y - 6.5 * mm, 'Apellidos y Nombres')
-            y -= paso * 1.6
-
-        for etiqueta, valor in d.get('filas', []):
-            campo(etiqueta, valor)
-            y -= paso
-
-        campo('Oficialía de registro civil:', d.get('rc_oficialia', ''))
-        campo('libro:', d.get('rc_libro', ''), x=izq + 85 * mm)
-        campo('partida:', d.get('rc_partida', ''), x=izq + 125 * mm)
-        y -= paso
-        campo('Certifica:', d.get('certificador', ''))
-        y -= paso
-
-        c.setFont('Helvetica-Bold', 11)
-        etiqueta = 'Notas marginales:'
-        c.drawString(izq, y, etiqueta)
-        x_notas = izq + c.stringWidth(etiqueta, 'Helvetica-Bold', 11) + 2 * mm
-        c.setFont('Helvetica', 10)
-        for linea in simpleSplit(d.get('notas') or 'NINGUNO.', 'Helvetica', 10, der - x_notas):
-            c.drawString(x_notas, y, linea)
-            y -= 4.8 * mm
-        y -= 2 * mm
-
-        c.setFont('Helvetica', 9)
-        for linea in simpleSplit(d.get('texto_legal', TEXTO_LEGAL), 'Helvetica', 9, util - 10 * mm):
-            c.drawString(izq + 5 * mm, y, linea)
-            y -= 4.2 * mm
-        y -= paso * 0.8
-
-        c.setFont('Helvetica-Bold', 13)
-        c.drawString(izq, y, f"{d.get('ciudad', 'La Paz')}, {fecha_larga(d.get('fecha_emision') or date.today())}")
-
-        # Espacio de firma a la derecha, sobre el margen inferior
-        y_firma = max(inf + 4 * mm, y - 14 * mm)
-        c.line(der - 70 * mm, y_firma, der, y_firma)
-        c.setFont('Helvetica', 8)
-        c.drawCentredString(der - 35 * mm, y_firma - 4 * mm, d.get('presbitero', ''))
+            tam = max(4.0, _num(e.get('tamano'), 11))
+            fuente = nombre_fuente(e.get('fuente') or 'Helvetica', bool(e.get('negrita')), bool(e.get('cursiva')))
+            if e.get('tipo') == 'campo':
+                etiqueta = (e.get('etiqueta') or '').strip()
+                valor = '' if valores.get(e.get('campo')) is None else str(valores.get(e.get('campo')))
+                fuente_et = nombre_fuente(e.get('fuente') or 'Helvetica', e.get('etiqueta_negrita', True) is not False,
+                                          bool(e.get('cursiva')))
+            else:
+                etiqueta, valor, fuente_et = '', str(e.get('texto') or ''), fuente
+                if e.get('ajustar') and ancho > 0:
+                    tam = self._tamano_que_cabe(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
+            self._texto(c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, e.get('alineacion') or 'izquierda')
 
         c.showPage()
         c.save()
         return buf.getvalue()
+
+    @staticmethod
+    def _tamano_que_cabe(c, ancho, tam, prefijo, fuente_et, valor, fuente):
+        while tam > 5 and c.stringWidth(prefijo, fuente_et, tam) + c.stringWidth(valor, fuente, tam) > ancho:
+            tam -= 0.25
+        return tam
+
+    @staticmethod
+    def _texto(c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, alineacion):
+        """Etiqueta (opcional) + valor en una línea; con caja (ancho) el valor se ajusta en varias líneas."""
+        paso = tam * INTERLINEA
+        base = y_top - tam  # línea base de la primera línea
+        prefijo = f'{etiqueta} ' if etiqueta else ''
+        ancho_prefijo = c.stringWidth(prefijo, fuente_et, tam)
+
+        if ancho > 0:
+            disponible = max(10.0, ancho - ancho_prefijo)
+            lineas = simpleSplit(valor, fuente, tam, disponible) or ['']
+        else:
+            lineas = [valor]
+
+        for i, texto in enumerate(lineas):
+            ancho_linea = c.stringWidth(texto, fuente, tam) + (ancho_prefijo if i == 0 else 0)
+            if ancho > 0 and alineacion == 'centro':
+                inicio = x + (ancho - ancho_linea) / 2
+            elif ancho > 0 and alineacion == 'derecha':
+                inicio = x + ancho - ancho_linea
+            else:
+                inicio = x + (ancho_prefijo if i > 0 else 0)
+            if i == 0 and prefijo:
+                c.setFont(fuente_et, tam)
+                c.drawString(inicio, base, prefijo)
+                inicio += ancho_prefijo
+            if texto:
+                c.setFont(fuente, tam)
+                c.drawString(inicio, base, texto)
+            base -= paso

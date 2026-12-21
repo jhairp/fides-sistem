@@ -14,7 +14,7 @@ from apps.authentication.permissions import (
     exigir_roles_de_baja,
 )
 from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
-from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
+from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, COMUNION, CONFIRMACION, MATRIMONIO
 from apps.sacramentos.factories import (
     get_anular_partida_use_case,
     get_reactivar_partida_use_case,
@@ -31,8 +31,17 @@ from apps.sacramentos.models import (
     PartidaBaseModel,
     PartidaBautismoModel,
     PartidaMatrimonioModel,
+    PartidaComunionModel,
+    PartidaConfirmacionModel,
+    PlantillaCertificadoModel,
+    ImpresionCertificadoModel,
+    PrecioCertificadoModel,
     NotaMarginalModel,
     AuditoriaPartidaModel
+)
+from apps.sacramentos.domain.plantillas_base import elementos_base
+from .certificados import (
+    CAMPO_CAPILLA, _nombre, catalogo_campos, notas_de_partida, plantilla_de_capilla, valores_ejemplo, valores_partida,
 )
 from .serializers import (
     ParroquiaSerializer,
@@ -51,6 +60,17 @@ from .serializers import (
     MatrimonioEscrituraSerializer,
     NotaMarginalEscrituraSerializer,
     AnularPartidaSerializer,
+    CapillaOpcionSerializer,
+    CapillaRapidaSerializer,
+    ComunionEscrituraSerializer,
+    ConfirmacionEscrituraSerializer,
+    ImpresionCertificadoSerializer,
+    PartidaComunionSerializer,
+    PartidaConfirmacionSerializer,
+    PlantillaBorradorSerializer,
+    PlantillaCertificadoSerializer,
+    RegistrarImpresionSerializer,
+    PrecioCertificadoSerializer,
 )
 
 
@@ -126,6 +146,27 @@ class CapillaViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         exigir_roles_de_baja(self.request, self, serializer)
         serializer.save()
+
+    @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated, CanManageSacramentosPermission])
+    def opciones_bautismo(self, request):
+        """Lugar de bautismo en las partidas: todas las capillas activas (de cualquier parroquia), solo nombre."""
+        qs = CapillaModel.objects.filter(estado='ACTIVA').order_by('nombre')
+        return Response(CapillaOpcionSerializer(qs, many=True).data)
+
+    @action(detail=False, methods=['post'], permission_classes=[IsAuthenticated, CanManageSacramentosPermission])
+    def registro_rapido(self, request):
+        """
+        Crea una capilla solo con el nombre (lugar de bautismo que aún no existe). Queda sin parroquia
+        y marcada registro_minimo para completar sus datos después. Si ya existe con ese nombre, la devuelve.
+        """
+        entrada = CapillaRapidaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        nombre = entrada.validated_data['nombre']
+        existente = CapillaModel.objects.filter(nombre__iexact=nombre).first()
+        if existente:
+            return Response(CapillaOpcionSerializer(existente).data, status=status.HTTP_200_OK)
+        capilla = CapillaModel.objects.create(nombre=nombre, registro_minimo=True)
+        return Response(CapillaOpcionSerializer(capilla).data, status=status.HTTP_201_CREATED)
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -410,46 +451,98 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
             lambda: self.reactivar_factory(self.TIPO).execute(pk, entrada.validated_data['motivo'], **self._contexto(request)))
         return error or self._respuesta(pk, status.HTTP_200_OK)
 
-    def datos_certificado(self, detalle):
-        raise NotImplementedError
+    def _pdf_certificado(self, detalle):
+        p = detalle.partida
+        tipo = self.TIPO.codigo
+        plantilla = plantilla_de_capilla(p.libro.capilla, tipo)
+        presbitero = (plantilla.presbitero_suscrito if plantilla else '') or _nombre(p.sacerdote_certificador)
+        datos = {
+            'titulo': f'Certificado de {self.TIPO.nombre}',
+            'elementos': plantilla.elementos if plantilla else elementos_base(tipo),
+            'valores': valores_partida(tipo, detalle, presbitero, notas_de_partida(p)),
+        }
+        return self.pdf_factory().generar_certificado_pdf(datos), plantilla
 
     @action(detail=True, methods=['get'])
     def certificado(self, request, pk=None):
-        """PDF del certificado (solo cuerpo, para hoja membretada). ?presbitero=<persona_id> firma."""
+        """PDF del certificado (solo cuerpo, para la hoja membretada) con la plantilla de la capilla."""
         from django.http import HttpResponse
 
         detalle = self.get_object()  # 404 si está fuera de la jurisdicción
         p = detalle.partida
-        presbitero = PersonaModel.objects.filter(pk=request.query_params.get('presbitero') or None).first()
-        notas = [p.observaciones] if p.observaciones else []
-        notas += [f"{x.tipo_anotacion}: {x.descripcion}"
-                  for x in NotaMarginalModel.objects.filter(partida_bautismo__partida=p)]
-        datos = {
-            'capilla': p.libro.capilla.nombre,
-            'ciudad': (p.libro.capilla.ciudad or 'LA PAZ').title(),
-            'presbitero': _nombre(presbitero),
-            'libro': p.libro.numero_libro,
-            'folio': p.numero_folio,
-            'partida': p.numero_partida,
-            'certificador': _nombre(p.sacerdote_certificador),
-            'notas': ' / '.join(notas),
-            **self.datos_certificado(detalle),
-        }
-        pdf = self.pdf_factory().generar_certificado_pdf(datos)
+        pdf, _ = self._pdf_certificado(detalle)
         resp = HttpResponse(pdf, content_type='application/pdf')
-        nombre = f'certificado_{self.TIPO.nombre}_{p.libro.numero_libro}_{p.numero_folio}_{p.numero_partida}.pdf'
+        nombre = f'certificado_{self.TIPO.codigo.lower()}_{p.libro.numero_libro}_{p.numero_folio}_{p.numero_partida}.pdf'
         resp['Content-Disposition'] = f'inline; filename="{nombre}"'
         return resp
+
+    def _precio(self, partida):
+        return PrecioCertificadoModel.objects.filter(
+            capilla_id=partida.libro.capilla_id, tipo_sacramento=self.TIPO.codigo, estado='ACTIVO').first()
+
+    @action(detail=True, methods=['get'], url_path='precio-certificado')
+    def precio_certificado(self, request, pk=None):
+        """Precio vigente del certificado en la capilla de la partida (lo que se cobra al imprimir)."""
+        p = self.get_object().partida
+        precio = self._precio(p)
+        return Response({'configurado': bool(precio), 'precio': str(precio.precio) if precio else None,
+                         'capilla_nombre': p.libro.capilla.nombre, 'tipo_sacramento': self.TIPO.codigo})
+
+    @action(detail=True, methods=['get', 'post'])
+    def impresiones(self, request, pk=None):
+        """
+        GET: impresiones registradas de la partida.
+        POST {numero_papel, numero_recibo}: registra la impresión con el Nº del papel membretado (único, inmutable)
+        y el Nº de recibo; cobra el precio del certificado de la capilla, registra el ingreso en contabilidad
+        y deja la impresión en la auditoría. Todo o nada.
+        """
+        from apps.contabilidad.domain.contabilidad import ContabilidadError
+        from apps.contabilidad.factories import get_ingreso_de_certificado
+        detalle = self.get_object()
+        p = detalle.partida
+        if request.method == 'GET':
+            qs = p.impresiones.select_related('usuario', 'plantilla').order_by('-created_at')
+            return Response(ImpresionCertificadoSerializer(qs, many=True).data)
+        if p.estado_partida == 'ANULADA':
+            return Response({'detail': 'No se puede imprimir el certificado de una partida ANULADA.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        entrada = RegistrarImpresionSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        datos = entrada.validated_data
+        precio = self._precio(p)
+        if not precio:
+            return Response({'detail': f'La capilla {p.libro.capilla.nombre} no tiene precio para el certificado de '
+                                       f'{self.TIPO.codigo}. Regístrelo en Precios de Certificados.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if precio.precio > 0 and not datos['numero_recibo']:
+            return Response({'numero_recibo': ['Indique el número de recibo del cobro.']}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                impresion = ImpresionCertificadoModel.objects.create(
+                    partida=p, numero_papel=datos['numero_papel'], numero_recibo=datos['numero_recibo'],
+                    monto=precio.precio, plantilla=plantilla_de_capilla(p.libro.capilla, self.TIPO.codigo),
+                    usuario=request.user,
+                )
+                movimiento_id = get_ingreso_de_certificado().registrar(impresion.id)
+                AuditoriaPartidaModel.objects.create(
+                    partida=p, usuario=request.user, accion='IMPRESION', ip_origen=request.META.get('REMOTE_ADDR'),
+                    motivo_justificacion=(f'CERTIFICADO IMPRESO · HOJA Nº {impresion.numero_papel}'
+                                          f' · RECIBO Nº {impresion.numero_recibo or "—"} · {impresion.monto} Bs'),
+                    datos_nuevos={
+                        'numero_papel': impresion.numero_papel, 'numero_recibo': impresion.numero_recibo,
+                        'monto_bs': str(impresion.monto), 'plantilla': impresion.plantilla.nombre if impresion.plantilla else None,
+                        'ingreso_contable': str(movimiento_id) if movimiento_id else None,
+                    },
+                )
+        except ContabilidadError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(ImpresionCertificadoSerializer(impresion).data, status=status.HTTP_201_CREATED)
 
     def destroy(self, request, *args, **kwargs):
         return Response(
             {"detail": "El borrado físico de partidas está prohibido. Use POST /anular/ con un motivo."},
             status=status.HTTP_405_METHOD_NOT_ALLOWED
         )
-
-
-def _nombre(persona):
-    return str(persona) if persona else ''
 
 
 class PartidaBautismoViewSet(_PartidaSacramentoViewSet):
@@ -462,20 +555,6 @@ class PartidaBautismoViewSet(_PartidaSacramentoViewSet):
     campos_busqueda = ('bautizado__nombres', 'bautizado__apellido_paterno', 'bautizado__apellido_materno',
                        'bautizado__ci', 'padre__nombres', 'madre__nombres')
 
-    def datos_certificado(self, b):
-        from apps.sacramentos.adapters.secondary.certificado_pdf import fecha_larga
-        bt = b.bautizado
-        return {
-            'titulares': [_nombre(bt)],
-            'filas': [
-                ('Fecha de bautismo:', fecha_larga(b.partida.fecha_sacramento)),
-                ('Lugar de nacimiento:', bt.lugar_nacimiento),
-                ('Fecha de nacimiento:', fecha_larga(bt.fecha_nacimiento)),
-                ('Padre:', _nombre(b.padre)), ('Madre:', _nombre(b.madre)),
-                ('Padrino:', _nombre(b.padrino)), ('Madrina:', _nombre(b.madrina)),
-            ],
-            'rc_oficialia': bt.reg_civil_oficialia, 'rc_libro': bt.reg_civil_libro, 'rc_partida': bt.reg_civil_partida,
-        }
 
 
 class PartidaMatrimonioViewSet(_PartidaSacramentoViewSet):
@@ -483,27 +562,130 @@ class PartidaMatrimonioViewSet(_PartidaSacramentoViewSet):
     modelo = PartidaMatrimonioModel
     serializer_class = PartidaMatrimonioSerializer
     escritura_serializer_class = MatrimonioEscrituraSerializer
-    relacionados = ('novio', 'novia', 'padrino', 'madrina', 'testigo_1', 'testigo_2')
+    relacionados = ('novio', 'novia', 'padrino', 'madrina', 'testigo_1', 'testigo_2', 'padre_novio', 'madre_novio',
+                    'padre_novia', 'madre_novia', 'capilla_bautismo_novio', 'capilla_bautismo_novia')
     titulares = ('novio',)
     campos_busqueda = ('novio__nombres', 'novio__apellido_paterno', 'novio__apellido_materno', 'novio__ci',
                        'novia__nombres', 'novia__apellido_paterno', 'novia__apellido_materno', 'novia__ci')
 
-    def datos_certificado(self, m):
-        from apps.sacramentos.adapters.secondary.certificado_pdf import fecha_larga
-        return {
-            'titulo': 'CERTIFICADO OFICIAL DE MATRIMONIO',
-            'libro_de': 'Matrimonios',
-            'frase': 'se halla inscrita la partida matrimonial de:',
-            'titulares': [_nombre(m.novio), _nombre(m.novia)],
-            'filas': [
-                ('Fecha de matrimonio:', fecha_larga(m.partida.fecha_sacramento)),
-                ('Celebrante:', _nombre(m.partida.sacerdote_celebrante)),
-                ('Padrino:', _nombre(m.padrino)), ('Madrina:', _nombre(m.madrina)),
-                ('Testigos:', ' / '.join(filter(None, [_nombre(m.testigo_1), _nombre(m.testigo_2)]))),
-            ],
-            'rc_oficialia': m.reg_civil_oficialia, 'rc_libro': m.reg_civil_libro, 'rc_partida': m.reg_civil_partida,
-            'texto_legal': '',  # Sin texto legal hasta tener el modelo oficial del certificado de matrimonio
-        }
+
+
+class PartidaComunionViewSet(_PartidaSacramentoViewSet):
+    TIPO = COMUNION
+    modelo = PartidaComunionModel
+    serializer_class = PartidaComunionSerializer
+    escritura_serializer_class = ComunionEscrituraSerializer
+    relacionados = ('comulgante', 'padre', 'madre', 'padrino', 'madrina', 'capilla_bautismo')
+    titulares = ('comulgante',)
+    campos_busqueda = ('comulgante__nombres', 'comulgante__apellido_paterno', 'comulgante__apellido_materno',
+                       'comulgante__ci', 'padre__nombres', 'madre__nombres')
+
+
+
+class PartidaConfirmacionViewSet(_PartidaSacramentoViewSet):
+    TIPO = CONFIRMACION
+    modelo = PartidaConfirmacionModel
+    serializer_class = PartidaConfirmacionSerializer
+    escritura_serializer_class = ConfirmacionEscrituraSerializer
+    relacionados = ('confirmado', 'padre', 'madre', 'padrino', 'madrina', 'capilla_bautismo')
+    titulares = ('confirmado',)
+    campos_busqueda = ('confirmado__nombres', 'confirmado__apellido_paterno', 'confirmado__apellido_materno',
+                       'confirmado__ci', 'padre__nombres', 'madre__nombres')
+
+
+
+class PlantillaCertificadoViewSet(viewsets.ModelViewSet):
+    """
+    Plantillas de impresión de certificados, una por sacramento, diseñadas como lienzo.
+    Lectura: personal parroquial. Crear/editar: gobierno. Las bases (una por sacramento) no se
+    editan ni se dan de baja: se duplican. Al guardar una plantilla con `capillas_ids`, esas
+    capillas pasan a usarla para su sacramento (y dejan la base u otra plantilla).
+    DELETE = baja lógica (INACTIVA); las capillas que la usaban vuelven a la base.
+    GET campos/: campos disponibles por sacramento, con un valor de ejemplo.
+    GET {id}/vista_previa/?guias=1: PDF con la partida de ejemplo.
+    POST vista_previa_borrador/ {tipo_sacramento, elementos, presbitero_suscrito}: PDF sin guardar.
+    """
+    serializer_class = PlantillaCertificadoSerializer
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = CanManageSacramentosPermission.ESCRITURA_ROLES
+    roles_escritura = ROLES_GOBIERNO
+    queryset = PlantillaCertificadoModel.objects.prefetch_related(
+        'capillas_bautismo', 'capillas_matrimonio', 'capillas_comunion', 'capillas_confirmacion',
+    ).order_by('tipo_sacramento', '-es_base', 'nombre')
+
+    roles_por_accion = {'vista_previa_borrador': CanManageSacramentosPermission.ESCRITURA_ROLES}  # no guarda nada
+
+    def paginate_queryset(self, queryset):
+        return None  # son pocas
+
+    def _no_base(self, plantilla):
+        if plantilla.es_base:
+            raise PermissionDenied("La plantilla base no se modifica. Duplíquela para crear una propia.")
+
+    def _asignar(self, plantilla, capillas_ids):
+        """Las capillas indicadas usan esta plantilla; las que se quitaron vuelven a la base."""
+        if capillas_ids is None:
+            return
+        campo = CAMPO_CAPILLA[plantilla.tipo_sacramento]
+        jurisdiccion = capillas_en_jurisdiccion(self.request.user)
+        pedidas = {str(i) for i in capillas_ids}
+        fuera = pedidas - set(jurisdiccion) if jurisdiccion is not None else set()
+        if fuera:
+            raise PermissionDenied("No tiene jurisdicción sobre alguna de las capillas indicadas.")
+        actuales = CapillaModel.objects.filter(**{campo: plantilla})
+        if jurisdiccion is not None:
+            actuales = actuales.filter(id__in=jurisdiccion)
+        actuales.exclude(id__in=pedidas).update(**{campo: None})
+        if pedidas:
+            CapillaModel.objects.filter(id__in=pedidas).update(**{campo: plantilla})
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            plantilla = serializer.save()
+            self._asignar(plantilla, serializer.validated_data.get('capillas_ids'))
+
+    def perform_update(self, serializer):
+        self._no_base(serializer.instance)
+        with transaction.atomic():
+            plantilla = serializer.save()
+            self._asignar(plantilla, serializer.validated_data.get('capillas_ids'))
+
+    def destroy(self, request, *args, **kwargs):
+        plantilla = self.get_object()
+        self._no_base(plantilla)
+        with transaction.atomic():
+            CapillaModel.objects.filter(**{CAMPO_CAPILLA[plantilla.tipo_sacramento]: plantilla}).update(
+                **{CAMPO_CAPILLA[plantilla.tipo_sacramento]: None})
+            plantilla.estado = 'INACTIVA'
+            plantilla.save(update_fields=['estado', 'updated_at'])
+        return Response(self.get_serializer(plantilla).data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'])
+    def campos(self, request):
+        return Response(catalogo_campos())
+
+    def _pdf(self, tipo, elementos, presbitero, guias):
+        from django.http import HttpResponse
+        pdf = get_pdf_generator().generar_certificado_pdf({
+            'titulo': 'Vista previa', 'elementos': elementos, 'valores': valores_ejemplo(tipo, presbitero),
+            'guias': guias,
+        })
+        resp = HttpResponse(pdf, content_type='application/pdf')
+        resp['Content-Disposition'] = 'inline; filename="vista_previa.pdf"'
+        return resp
+
+    @action(detail=True, methods=['get'])
+    def vista_previa(self, request, pk=None):
+        plantilla = self.get_object()
+        guias = request.query_params.get('guias') in ('1', 'true')
+        return self._pdf(plantilla.tipo_sacramento, plantilla.elementos, plantilla.presbitero_suscrito, guias)
+
+    @action(detail=False, methods=['post'])
+    def vista_previa_borrador(self, request):
+        entrada = PlantillaBorradorSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        return self._pdf(d['tipo_sacramento'], d['elementos'], d.get('presbitero_suscrito'), d.get('guias', False))
 
 
 class NotaMarginalViewSet(viewsets.ReadOnlyModelViewSet):
@@ -561,6 +743,55 @@ class NotaMarginalViewSet(viewsets.ReadOnlyModelViewSet):
     update = partial_update = destroy = _inmutable
 
 
+CUENTA_DE_CERTIFICADO = {'BAUTISMO': '1.1.11', 'MATRIMONIO': '1.1.12'}
+
+
+class PrecioCertificadoViewSet(viewsets.ModelViewSet):
+    """
+    Precios de los certificados por capilla y sacramento. ?capilla=, ?tipo_sacramento=, ?estado=.
+    Lectura: personal en su jurisdicción. Crear/editar/dar de baja: gobierno, solo en sus capillas.
+    DELETE = INACTIVO (sin precio activo no se puede imprimir ese certificado en la capilla).
+    """
+    serializer_class = PrecioCertificadoSerializer
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = CanManageSacramentosPermission.ESCRITURA_ROLES
+    roles_escritura = ROLES_GOBIERNO
+    http_method_names = ['get', 'post', 'patch', 'delete']
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = PrecioCertificadoModel.objects.select_related('capilla', 'cuenta_contable')
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None:
+            qs = qs.filter(capilla_id__in=ids)
+        p = self.request.query_params
+        if p.get('capilla'):
+            qs = qs.filter(capilla_id=p['capilla'])
+        if p.get('tipo_sacramento'):
+            qs = qs.filter(tipo_sacramento=p['tipo_sacramento'].upper())
+        if p.get('estado'):
+            qs = qs.filter(estado=p['estado'].upper())
+        return qs.order_by('capilla__nombre', 'tipo_sacramento')
+
+    def perform_create(self, serializer):
+        ids = capillas_en_jurisdiccion(self.request.user)
+        if ids is not None and str(serializer.validated_data['capilla'].id) not in ids:
+            raise PermissionDenied('La capilla está fuera de su jurisdicción.')
+        extra = {}
+        if 'cuenta_contable' not in serializer.validated_data:
+            # Cuenta propia del certificado en el plan del libro diario, si la tiene (si no, 1.1.14 al cobrar)
+            from apps.contabilidad.models import CuentaContableModel
+            codigo = CUENTA_DE_CERTIFICADO.get(serializer.validated_data['tipo_sacramento'])
+            extra['cuenta_contable'] = CuentaContableModel.objects.filter(codigo=codigo, estado='ACTIVA').first() if codigo else None
+        serializer.save(**extra)
+
+    def destroy(self, request, *args, **kwargs):
+        precio = self.get_object()
+        precio.estado = 'INACTIVO'
+        precio.save(update_fields=['estado', 'updated_at'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Pista de auditoría (solo lectura): SUPERADMIN, ADMINISTRADOR, PARROCO y RECTOR, en su jurisdicción.
@@ -581,6 +812,14 @@ class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
         return qs.filter(accion=accion.upper()) if accion else qs
 
 
+
+# Personas por las que se filtra en Búsqueda de Sacramentos (desde PartidaBaseModel)
+RUTAS_TITULAR = ('bautismo__bautizado', 'matrimonio__novio', 'matrimonio__novia',
+                 'comunion__comulgante', 'confirmacion__confirmado')
+RUTAS_PADRE = ('bautismo__padre', 'comunion__padre', 'confirmacion__padre', 'matrimonio__padre_novio',
+               'matrimonio__padre_novia')
+RUTAS_MADRE = ('bautismo__madre', 'comunion__madre', 'confirmacion__madre', 'matrimonio__madre_novio',
+               'matrimonio__madre_novia')
 
 FILTROS_PARTIDA = (
     'nombres', 'apellido_paterno', 'apellido_materno', 'nombre', 'search', 'padre', 'madre', 'libro', 'folio',
@@ -617,86 +856,51 @@ def filtrar_partidas(qs, params):
         return q
 
     # 1. Filtro dividido por NOMBRES, APELLIDO PATERNO y APELLIDO MATERNO del titular
+    # (cada titular se evalúa por separado: bautizado, novio, novia, comulgante, confirmado)
     nombres = params.get('nombres', '').strip()
     apellido_paterno = params.get('apellido_paterno', '').strip()
     apellido_materno = params.get('apellido_materno', '').strip()
 
     if nombres or apellido_paterno or apellido_materno:
-        # Para Bautismo (evaluado sobre bautizado)
-        q_baut = Q()
-        if nombres:
-            q_baut &= _word_terms_q('bautismo__bautizado__nombres', nombres)
-        if apellido_paterno:
-            q_baut &= _word_terms_q('bautismo__bautizado__apellido_paterno', apellido_paterno)
-        if apellido_materno:
-            q_baut &= _word_terms_q('bautismo__bautizado__apellido_materno', apellido_materno)
-
-        # Para Matrimonio (evaluado individualmente sobre el novio o sobre la novia)
-        q_novio = Q()
-        if nombres:
-            q_novio &= _word_terms_q('matrimonio__novio__nombres', nombres)
-        if apellido_paterno:
-            q_novio &= _word_terms_q('matrimonio__novio__apellido_paterno', apellido_paterno)
-        if apellido_materno:
-            q_novio &= _word_terms_q('matrimonio__novio__apellido_materno', apellido_materno)
-
-        q_novia = Q()
-        if nombres:
-            q_novia &= _word_terms_q('matrimonio__novia__nombres', nombres)
-        if apellido_paterno:
-            q_novia &= _word_terms_q('matrimonio__novia__apellido_paterno', apellido_paterno)
-        if apellido_materno:
-            q_novia &= _word_terms_q('matrimonio__novia__apellido_materno', apellido_materno)
-
-        qs = qs.filter(q_baut | q_novio | q_novia).distinct()
+        q_titulares = Q()
+        for ruta in RUTAS_TITULAR:
+            q = Q()
+            if nombres:
+                q &= _word_terms_q(f'{ruta}__nombres', nombres)
+            if apellido_paterno:
+                q &= _word_terms_q(f'{ruta}__apellido_paterno', apellido_paterno)
+            if apellido_materno:
+                q &= _word_terms_q(f'{ruta}__apellido_materno', apellido_materno)
+            q_titulares |= q
+        qs = qs.filter(q_titulares).distinct()
     else:
         # Fallback a búsqueda unificada por nombre si se envía 'nombre' o 'search'
         nombre = params.get('nombre', '').strip() or params.get('search', '').strip()
         if nombre:
-            terms = [w.strip() for w in nombre.split() if w.strip()]
             q_nom = Q()
-            for term in terms:
+            for term in (w.strip() for w in nombre.split() if w.strip()):
                 pattern = _build_word_pattern(term)
-                q_term = (
-                    Q(bautismo__bautizado__nombres__iregex=pattern) |
-                    Q(bautismo__bautizado__apellido_paterno__iregex=pattern) |
-                    Q(bautismo__bautizado__apellido_materno__iregex=pattern) |
-                    Q(matrimonio__novio__nombres__iregex=pattern) |
-                    Q(matrimonio__novio__apellido_paterno__iregex=pattern) |
-                    Q(matrimonio__novio__apellido_materno__iregex=pattern) |
-                    Q(matrimonio__novia__nombres__iregex=pattern) |
-                    Q(matrimonio__novia__apellido_paterno__iregex=pattern) |
-                    Q(matrimonio__novia__apellido_materno__iregex=pattern)
-                )
+                q_term = Q()
+                for ruta in RUTAS_TITULAR:
+                    for campo in ('nombres', 'apellido_paterno', 'apellido_materno'):
+                        q_term |= Q(**{f'{ruta}__{campo}__iregex': pattern})
                 q_nom &= q_term
             qs = qs.filter(q_nom).distinct()
 
-    # 2. Filtro por PADRES (Bautismos)
-    padre = params.get('padre', '').strip()
-    if padre:
-        words = [w.strip() for w in padre.split() if w.strip()]
-        q_padre = Q()
-        for w in words:
+    # 2. Filtro por PADRES (bautismo, primera comunión, confirmación y padres de los contrayentes)
+    for param, rutas in (('padre', RUTAS_PADRE), ('madre', RUTAS_MADRE)):
+        texto = params.get(param, '').strip()
+        if not texto:
+            continue
+        q_padres = Q()
+        for w in (w.strip() for w in texto.split() if w.strip()):
             pattern = _build_word_pattern(w)
-            q_padre &= (
-                Q(bautismo__padre__nombres__iregex=pattern) |
-                Q(bautismo__padre__apellido_paterno__iregex=pattern) |
-                Q(bautismo__padre__apellido_materno__iregex=pattern)
-            )
-        qs = qs.filter(q_padre).distinct()
-
-    madre = params.get('madre', '').strip()
-    if madre:
-        words = [w.strip() for w in madre.split() if w.strip()]
-        q_madre = Q()
-        for w in words:
-            pattern = _build_word_pattern(w)
-            q_madre &= (
-                Q(bautismo__madre__nombres__iregex=pattern) |
-                Q(bautismo__madre__apellido_paterno__iregex=pattern) |
-                Q(bautismo__madre__apellido_materno__iregex=pattern)
-            )
-        qs = qs.filter(q_madre).distinct()
+            q_w = Q()
+            for ruta in rutas:
+                for campo in ('nombres', 'apellido_paterno', 'apellido_materno'):
+                    q_w |= Q(**{f'{ruta}__{campo}__iregex': pattern})
+            q_padres &= q_w
+        qs = qs.filter(q_padres).distinct()
 
     # 3. Buscador por UBICACIÓN física exacta en 3 secciones (Libro, Folio/Página, Partida)
     libro = params.get('libro', '').strip()
@@ -731,23 +935,13 @@ def filtrar_partidas(qs, params):
         qs = qs.filter(libro__tipo_sacramento=tipo_sacramento)
 
     # 5. Rango de Fechas de Nacimiento
-    fecha_nac_desde = params.get('fecha_nac_desde', '').strip()
-    if fecha_nac_desde:
-        q_nac_desde = (
-            Q(bautismo__bautizado__fecha_nacimiento__gte=fecha_nac_desde) |
-            Q(matrimonio__novio__fecha_nacimiento__gte=fecha_nac_desde) |
-            Q(matrimonio__novia__fecha_nacimiento__gte=fecha_nac_desde)
-        )
-        qs = qs.filter(q_nac_desde).distinct()
-
-    fecha_nac_hasta = params.get('fecha_nac_hasta', '').strip()
-    if fecha_nac_hasta:
-        q_nac_hasta = (
-            Q(bautismo__bautizado__fecha_nacimiento__lte=fecha_nac_hasta) |
-            Q(matrimonio__novio__fecha_nacimiento__lte=fecha_nac_hasta) |
-            Q(matrimonio__novia__fecha_nacimiento__lte=fecha_nac_hasta)
-        )
-        qs = qs.filter(q_nac_hasta).distinct()
+    for param, lookup in (('fecha_nac_desde', 'gte'), ('fecha_nac_hasta', 'lte')):
+        valor = params.get(param, '').strip()
+        if valor:
+            q_nac = Q()
+            for ruta in RUTAS_TITULAR:
+                q_nac |= Q(**{f'{ruta}__fecha_nacimiento__{lookup}': valor})
+            qs = qs.filter(q_nac).distinct()
 
     # 6. Rango de Fechas de Celebración (Fecha Sacramento)
     fecha_desde = params.get('fecha_desde', '').strip()
@@ -810,6 +1004,18 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
                 'matrimonio__madrina',
                 'matrimonio__testigo_1',
                 'matrimonio__testigo_2',
+                'comunion__comulgante',
+                'comunion__padre',
+                'comunion__madre',
+                'comunion__padrino',
+                'comunion__madrina',
+                'comunion__capilla_bautismo',
+                'confirmacion__confirmado',
+                'confirmacion__padre',
+                'confirmacion__madre',
+                'confirmacion__padrino',
+                'confirmacion__madrina',
+                'confirmacion__capilla_bautismo',
             )
         else:
             qs = PartidaBaseModel.objects.select_related(
@@ -821,6 +1027,8 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
                 'bautismo__madre',
                 'matrimonio__novio',
                 'matrimonio__novia',
+                'comunion__comulgante',
+                'confirmacion__confirmado',
             )
 
         qs = qs.order_by('-fecha_sacramento', '-numero_folio', '-numero_partida')
@@ -829,7 +1037,8 @@ class BusquedaSacramentosViewSet(viewsets.ReadOnlyModelViewSet):
         # serializer recorta los campos de las partidas ajenas.
         qs = filtrar_partidas(qs, self.request.query_params)
         return ordenar(qs, self.request.query_params.get('orden', ''),
-                       campos_orden('', ('bautismo__bautizado', 'matrimonio__novio')))
+                       campos_orden('', ('bautismo__bautizado', 'matrimonio__novio',
+                                            'comunion__comulgante', 'confirmacion__confirmado')))
 
 
 class EstadisticasViewSet(viewsets.ViewSet):
@@ -866,6 +1075,8 @@ class EstadisticasViewSet(viewsets.ViewSet):
             'totales': {
                 'bautismos': activas.filter(libro__tipo_sacramento='BAUTISMO').count(),
                 'matrimonios': activas.filter(libro__tipo_sacramento='MATRIMONIO').count(),
+                'comuniones': activas.filter(libro__tipo_sacramento='COMUNION').count(),
+                'confirmaciones': activas.filter(libro__tipo_sacramento='CONFIRMACION').count(),
                 'anuladas': partidas.filter(estado_partida='ANULADA').count(),
                 'libros_abiertos': libros.filter(estado='ABIERTO').count(),
                 'notas_marginales': notas.count(),

@@ -1,43 +1,176 @@
-import React, { useState } from 'react';
-import { Printer } from 'lucide-react';
-import type { Persona } from '../../domain/types';
-import { inputCls } from './utils';
-import { SelectBuscador } from '../../components/common/SelectBuscador';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Loader2, Printer, X } from 'lucide-react';
+import type { ImpresionCertificado, PrecioCertificadoVigente } from '../../domain/types';
+import { partidasService } from '../../services/partidas';
+import { mensajeErrorApi } from '../../services/bautismos';
+import { inputCls, labelCls } from './utils';
+import { bs } from '../eventos/calendario';
 
 interface Props {
+  /** Ruta del API: 'bautismos' | 'matrimonios' | 'comuniones' | 'confirmaciones' */
+  ruta: string;
+  partidaId: string;
   descripcion: string;
-  sacerdotes: Persona[];
-  generando: boolean;
   onClose: () => void;
-  onConfirm: (presbiteroId: string) => void;
+  /** Tras registrar la impresión (para avisar al usuario) */
+  onImpreso: (numeroPapel: string) => void;
 }
 
-/** Elige al presbítero que firma ("El Suscrito Presbítero") y genera el PDF. */
-export const ImprimirCertificadoModal: React.FC<Props> = ({ descripcion, sacerdotes, generando, onClose, onConfirm }) => {
-  const [presbitero, setPresbitero] = useState('');
+/**
+ * Imprimir certificado en dos pasos:
+ * 1) vista previa del PDF (con la plantilla de la capilla);
+ * 2) Nº del papel membretado y Nº de recibo: se registra (papel único), el backend anota el ingreso en
+ *    contabilidad y la impresión en la auditoría, y recién entonces se envía a la impresora.
+ */
+export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, descripcion, onClose, onImpreso }) => {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [paso, setPaso] = useState<1 | 2>(1);
+  const [numero, setNumero] = useState('');
+  const [recibo, setRecibo] = useState('');
+  const [precio, setPrecio] = useState<PrecioCertificadoVigente | null>(null);
+  const [registrando, setRegistrando] = useState(false);
+  const [anteriores, setAnteriores] = useState<ImpresionCertificado[]>([]);
+  const [registrado, setRegistrado] = useState('');
+  const iframe = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    let objeto = '';
+    partidasService.obtenerCertificado(ruta, partidaId)
+      .then((blob) => { objeto = URL.createObjectURL(blob); setUrl(objeto); })
+      .catch(() => setError('NO SE PUDO GENERAR LA VISTA PREVIA DEL CERTIFICADO'));
+    partidasService.getImpresiones(ruta, partidaId).then(setAnteriores).catch(() => setAnteriores([]));
+    partidasService.getPrecioCertificado(ruta, partidaId).then(setPrecio).catch(() => setPrecio(null));
+    return () => { if (objeto) URL.revokeObjectURL(objeto); };
+  }, [ruta, partidaId]);
+
+  const imprimirPdf = () => {
+    const ventana = iframe.current?.contentWindow;
+    if (ventana) {
+      ventana.focus();
+      ventana.print();
+    } else {
+      window.open(url, '_blank'); // algunos navegadores móviles no imprimen desde el iframe
+    }
+  };
+
+  const cobra = !!precio?.configurado && Number(precio.precio) > 0;
+  const sinPrecio = !!precio && !precio.configurado;
+  const listo = !!numero.trim() && (!cobra || !!recibo.trim()) && !sinPrecio;
+
+  const registrarEImprimir = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!listo) return;
+    setRegistrando(true);
+    setError('');
+    try {
+      const impresion = await partidasService.registrarImpresion(ruta, partidaId, numero, recibo);
+      setRegistrado(impresion.numero_papel);
+      onImpreso(impresion.numero_papel);
+      imprimirPdf();
+    } catch (err) {
+      setError(mensajeErrorApi(err, 'NO SE PUDO REGISTRAR LA IMPRESIÓN'));
+    } finally {
+      setRegistrando(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-      <form
-        onSubmit={(e) => { e.preventDefault(); onConfirm(presbitero); }}
-        className="w-full max-w-md p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-3 text-xs uppercase font-bold"
-      >
-        <h3 className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-          <Printer className="w-4 h-4 text-blue-600" /> IMPRIMIR CERTIFICADO
-        </h3>
-        <p className="text-slate-500">{descripcion}</p>
-        <div>
-          <label className="text-[10px] text-slate-400 block mb-1">PRESBÍTERO QUE FIRMA *</label>
-          <SelectBuscador required value={presbitero} onChange={setPresbitero} className={inputCls} placeholder="SELECCIONE"
-            opciones={sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || '' }))} />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="w-full max-w-4xl h-[94vh] flex flex-col p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-xs uppercase font-bold gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
+              <Printer className="w-4 h-4 text-blue-600" /> {paso === 1 ? 'VISTA PREVIA DEL CERTIFICADO' : 'REGISTRAR PAPEL Y RECIBO'}
+            </h3>
+            <p className="text-slate-500 truncate">{descripcion}</p>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Cerrar"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-[10px] text-slate-400 normal-case">Use la hoja membretada; el PDF solo imprime el cuerpo del certificado.</p>
-        <div className="pt-2 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-          <button type="submit" disabled={generando} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer">
-            {generando ? 'GENERANDO...' : 'GENERAR PDF'}
-          </button>
+
+        {/* El iframe sigue montado en el paso 2: desde él se manda a imprimir */}
+        <div className={`flex-1 min-h-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 overflow-hidden `}>
+          {url ? (
+            <iframe ref={iframe} src={url} title="Vista previa del certificado" className="w-full h-full" />
+          ) : (
+            <div className="h-full flex items-center justify-center text-slate-400 gap-2">
+              {error ? error : <><Loader2 className="w-4 h-4 animate-spin" /> GENERANDO VISTA PREVIA...</>}
+            </div>
+          )}
         </div>
-      </form>
+
+        {paso === 1 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] text-slate-400 normal-case font-semibold">Revise los datos. Se imprime solo el cuerpo sobre la hoja membretada.</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
+              <button type="button" disabled={!url} onClick={() => setPaso(2)}
+                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2">
+                <Printer className="w-4 h-4" /> IMPRIMIR
+              </button>
+            </div>
+          </div>
+        ) : registrado ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-emerald-700 dark:text-emerald-400">
+              IMPRESIÓN REGISTRADA CON EL PAPEL Nº {registrado}{cobra ? ` · INGRESO DE ${bs(precio?.precio)} ANOTADO EN CONTABILIDAD` : ''}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={imprimirPdf} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1">
+                <Printer className="w-4 h-4" /> VOLVER A ABRIR IMPRESIÓN
+              </button>
+              <button type="button" onClick={onClose} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black cursor-pointer">CERRAR</button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={registrarEImprimir} className="space-y-3">
+            {sinPrecio && (
+              <p className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 text-[10px]">
+                {precio?.capilla_nombre} NO TIENE PRECIO PARA ESTE CERTIFICADO. REGÍSTRELO EN «PRECIOS DE CERTIFICADOS» PARA PODER IMPRIMIR.
+              </p>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+              <div>
+                <label className={labelCls}>Nº DEL PAPEL MEMBRETADO (IMPRESO EN LA HOJA) *</label>
+                <input autoFocus required value={numero} onChange={(e) => setNumero(e.target.value.toUpperCase())}
+                  placeholder="EJ. 171764" className={`${inputCls} font-mono text-base`} />
+              </div>
+              <div>
+                <label className={labelCls}>Nº DE RECIBO {cobra ? '*' : '(OPCIONAL)'}</label>
+                <input required={cobra} value={recibo} onChange={(e) => setRecibo(e.target.value.toUpperCase())}
+                  placeholder="EJ. 004512" className={`${inputCls} font-mono text-base`} />
+                {precio?.configurado && (
+                  <p className="mt-1 text-[10px] text-slate-500 normal-case font-semibold">
+                    {cobra ? `Precio ${bs(precio.precio)}: se registra como ingreso en contabilidad.` : 'Certificado gratuito: no genera ingreso.'}
+                  </p>
+                )}
+              </div>
+              <div className="text-[10px] text-slate-500">
+                <p className={labelCls}>IMPRESIONES ANTERIORES</p>
+                {anteriores.length === 0 ? <p className="normal-case font-semibold">Ninguna.</p> : (
+                  <ul className="max-h-20 overflow-y-auto space-y-0.5">
+                    {anteriores.map((i) => (
+                      <li key={i.id} className="font-mono">
+                        Nº {i.numero_papel}{i.numero_recibo ? ` · REC. ${i.numero_recibo}` : ''} · {new Date(i.created_at).toLocaleDateString('es-BO')} · {i.usuario_username}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+            {error && <p className="text-[10px] text-rose-600">{error}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => { setPaso(1); setError(''); }} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1">
+                <ArrowLeft className="w-4 h-4" /> VOLVER
+              </button>
+              <button type="submit" disabled={registrando || !listo}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2">
+                <Printer className="w-4 h-4" /> {registrando ? 'REGISTRANDO...' : 'REGISTRAR E IMPRIMIR'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 };

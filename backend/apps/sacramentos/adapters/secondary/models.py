@@ -24,7 +24,9 @@ class ParroquiaModel(models.Model):
 
 class CapillaModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    parroquia = models.ForeignKey(ParroquiaModel, on_delete=models.RESTRICT, related_name='capillas')
+    # Vacía solo en capillas registradas con el nombre desde una partida (lugar de bautismo)
+    parroquia = models.ForeignKey(ParroquiaModel, on_delete=models.RESTRICT, related_name='capillas',
+                                  null=True, blank=True)
     nombre = models.CharField(max_length=150)
     telefono = models.CharField(max_length=30, blank=True, null=True)
     whatsapp = models.CharField(max_length=20, blank=True, null=True,
@@ -40,6 +42,19 @@ class CapillaModel(models.Model):
     estado = models.CharField(max_length=20, default='ACTIVA', choices=[('ACTIVA', 'Activa'), ('INACTIVA', 'Inactiva')])
     legacy_source = models.CharField(max_length=80, blank=True, null=True)
     legacy_ref = models.CharField(max_length=80, blank=True, null=True)
+    registro_minimo = models.BooleanField(
+        default=False, db_default=False, help_text='Creada solo con el nombre desde una partida; faltan sus demás datos')
+    # Plantilla de certificado por sacramento; vacío = la plantilla base de ese sacramento
+    plantilla_bautismo = models.ForeignKey(
+        'PlantillaCertificadoModel', on_delete=models.SET_NULL, null=True, blank=True, related_name='capillas_bautismo')
+    plantilla_matrimonio = models.ForeignKey(
+        'PlantillaCertificadoModel', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='capillas_matrimonio')
+    plantilla_comunion = models.ForeignKey(
+        'PlantillaCertificadoModel', on_delete=models.SET_NULL, null=True, blank=True, related_name='capillas_comunion')
+    plantilla_confirmacion = models.ForeignKey(
+        'PlantillaCertificadoModel', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='capillas_confirmacion')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -49,7 +64,7 @@ class CapillaModel(models.Model):
         verbose_name_plural = 'Capillas'
 
     def __str__(self):
-        return f"{self.nombre} ({self.parroquia.nombre})"
+        return f"{self.nombre} ({self.parroquia.nombre})" if self.parroquia_id else self.nombre
 
 
 class PersonaModel(models.Model):
@@ -188,11 +203,130 @@ class PartidaMatrimonioModel(models.Model):
     reg_civil_libro = models.CharField(max_length=50, blank=True, null=True)
     reg_civil_partida = models.CharField(max_length=50, blank=True, null=True)
     reg_civil_fecha = models.DateField(blank=True, null=True)
+    reg_civil_lugar = models.CharField(max_length=150, blank=True, null=True)
+    padre_novio = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='matrimonios_padre_novio')
+    madre_novio = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='matrimonios_madre_novio')
+    padre_novia = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='matrimonios_padre_novia')
+    madre_novia = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='matrimonios_madre_novia')
+    capilla_bautismo_novio = models.ForeignKey(CapillaModel, on_delete=models.SET_NULL, null=True, blank=True,
+                                               related_name='bautizados_novios', help_text='Parroquia donde fue bautizado')
+    capilla_bautismo_novia = models.ForeignKey(CapillaModel, on_delete=models.SET_NULL, null=True, blank=True,
+                                               related_name='bautizadas_novias', help_text='Parroquia donde fue bautizada')
 
     class Meta:
         db_table = 'partidas_matrimonio'
         verbose_name = 'Partida de Matrimonio'
         verbose_name_plural = 'Partidas de Matrimonio'
+
+
+class PartidaComunionModel(models.Model):
+    partida = models.OneToOneField(PartidaBaseModel, primary_key=True, on_delete=models.CASCADE, related_name='comunion')
+    comulgante = models.ForeignKey(PersonaModel, on_delete=models.RESTRICT, related_name='comuniones_recibidas')
+    padre = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='hijos_comunion_padre')
+    madre = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='hijos_comunion_madre')
+    padrino = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='ahijados_comunion_padrino')
+    madrina = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='ahijados_comunion_madrina')
+    capilla_bautismo = models.ForeignKey(CapillaModel, on_delete=models.SET_NULL, null=True, blank=True,
+                                         related_name='bautizados_comunion', help_text='Parroquia donde fue bautizado')
+
+    class Meta:
+        db_table = 'partidas_comunion'
+        verbose_name = 'Partida de Primera Comunión'
+        verbose_name_plural = 'Partidas de Primera Comunión'
+
+
+class PartidaConfirmacionModel(models.Model):
+    partida = models.OneToOneField(PartidaBaseModel, primary_key=True, on_delete=models.CASCADE, related_name='confirmacion')
+    confirmado = models.ForeignKey(PersonaModel, on_delete=models.RESTRICT, related_name='confirmaciones_recibidas')
+    padre = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='hijos_confirmacion_padre')
+    madre = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='hijos_confirmacion_madre')
+    padrino = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='ahijados_confirmacion_padrino')
+    madrina = models.ForeignKey(PersonaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='ahijados_confirmacion_madrina')
+    capilla_bautismo = models.ForeignKey(CapillaModel, on_delete=models.SET_NULL, null=True, blank=True,
+                                         related_name='bautizados_confirmacion', help_text='Parroquia donde fue bautizado')
+
+    class Meta:
+        db_table = 'partidas_confirmacion'
+        verbose_name = 'Partida de Confirmación'
+        verbose_name_plural = 'Partidas de Confirmación'
+
+
+class PlantillaCertificadoModel(models.Model):
+    """
+    Formato de impresión del certificado de un sacramento, diseñado como lienzo: `elementos`
+    es la lista de textos, campos y líneas con su posición en mm (ver domain/plantillas_base.py).
+    Cada capilla usa una por sacramento (CapillaModel.plantilla_<sacramento>); sin asignar usa
+    la base de ese sacramento (es_base=True, una por sacramento).
+    """
+    TIPOS = [('BAUTISMO', 'Bautismo'), ('MATRIMONIO', 'Matrimonio'), ('COMUNION', 'Primera Comunión'),
+             ('CONFIRMACION', 'Confirmación')]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nombre = models.CharField(max_length=100, unique=True)
+    descripcion = models.TextField(blank=True, null=True)
+    tipo_sacramento = models.CharField(max_length=20, choices=TIPOS, default='BAUTISMO')
+    es_base = models.BooleanField(default=False, help_text='Plantilla por defecto del sacramento; no se edita ni se da de baja')
+    elementos = models.JSONField(default=list, blank=True)
+    presbitero_suscrito = models.CharField(max_length=150, blank=True, null=True,
+                                           help_text='Nombre en "El suscrito presbítero"; vacío = sacerdote que certifica')
+    estado = models.CharField(max_length=20, default='ACTIVA', choices=[('ACTIVA', 'Activa'), ('INACTIVA', 'Inactiva')])
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'plantillas_certificado'
+        verbose_name = 'Plantilla de Certificado'
+        verbose_name_plural = 'Plantillas de Certificado'
+
+    def __str__(self):
+        return self.nombre
+
+
+class PrecioCertificadoModel(models.Model):
+    """
+    Precio en Bs del certificado de cada sacramento en una capilla. Al imprimir un certificado se cobra
+    este precio y su ingreso se registra en contabilidad con la cuenta indicada. Sin borrado físico: INACTIVO.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    capilla = models.ForeignKey(CapillaModel, on_delete=models.RESTRICT, related_name='precios_certificado')
+    tipo_sacramento = models.CharField(max_length=20, choices=PlantillaCertificadoModel.TIPOS)
+    precio = models.DecimalField(max_digits=10, decimal_places=2, default=0, help_text='Bs; 0 = certificado gratuito')
+    cuenta_contable = models.ForeignKey('contabilidad.CuentaContableModel', on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='precios_certificado', help_text='Cuenta de ingreso; vacía = 1.1.14 Donación')
+    estado = models.CharField(max_length=20, default='ACTIVO', choices=[('ACTIVO', 'Activo'), ('INACTIVO', 'Inactivo')])
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'precios_certificado'
+        verbose_name = 'Precio de Certificado'
+        verbose_name_plural = 'Precios de Certificados'
+        ordering = ['capilla__nombre', 'tipo_sacramento']
+        constraints = [
+            models.UniqueConstraint(fields=['capilla', 'tipo_sacramento'], name='uq_precio_certificado_capilla_tipo'),
+            models.CheckConstraint(condition=models.Q(precio__gte=0), name='ck_precio_certificado_no_negativo'),
+        ]
+
+    def __str__(self):
+        return f'{self.capilla} · {self.tipo_sacramento} · {self.precio} Bs'
+
+
+class ImpresionCertificadoModel(models.Model):
+    """Registro inmutable de cada certificado impreso y el número del papel membretado usado."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    partida = models.ForeignKey(PartidaBaseModel, on_delete=models.RESTRICT, related_name='impresiones')
+    numero_papel = models.CharField(max_length=30, unique=True, help_text='Nº impreso en la hoja membretada')
+    plantilla = models.ForeignKey(PlantillaCertificadoModel, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='impresiones')
+    numero_recibo = models.CharField(max_length=30, blank=True, default='', help_text='Nº del recibo con que se cobró el certificado')
+    monto = models.DecimalField(max_digits=10, decimal_places=2, default=0,
+                                help_text='Precio cobrado en Bs (tabla de precios de la capilla al imprimir)')
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.RESTRICT, related_name='certificados_impresos')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'impresiones_certificado'
+        verbose_name = 'Impresión de Certificado'
+        verbose_name_plural = 'Impresiones de Certificados'
 
 
 class NotaMarginalModel(models.Model):
@@ -220,10 +354,16 @@ class AuditoriaPartidaModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     partida = models.ForeignKey(PartidaBaseModel, on_delete=models.CASCADE, related_name='auditorias')
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.RESTRICT)
-    accion = models.CharField(max_length=20, choices=[('CREACION', 'Creación'), ('MODIFICACION', 'Modificación'), ('RECTIFICACION', 'Rectificación'), ('ANULACION', 'Anulación')])
+    accion = models.CharField(max_length=20, choices=[('CREACION', 'Creación'), ('MODIFICACION', 'Modificación'), ('RECTIFICACION', 'Rectificación'), ('ANULACION', 'Anulación'),
+                                                        ('IMPRESION', 'Impresión de certificado')])
     datos_anteriores = models.JSONField(blank=True, null=True)
     datos_nuevos = models.JSONField(blank=True, null=True)
     motivo_justificacion = models.TextField(blank=True, null=True)
+    tipo_motivo = models.CharField(max_length=30, blank=True, null=True, choices=[
+        ('ERROR_DIGITACION', 'Datos incorrectos al subirlo al sistema'),
+        ('CORRECCION_ARZOBISPADO', 'Datos corregidos del libro con permiso del Arzobispado'),
+        ('ACTUALIZACION', 'Actualización (datos registrados recientemente)'),
+    ], help_text='Motivo obligatorio de cada edición')
     ip_origen = models.GenericIPAddressField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

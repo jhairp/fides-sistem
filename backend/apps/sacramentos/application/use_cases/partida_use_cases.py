@@ -1,5 +1,5 @@
 """
-Casos de uso de partidas sacramentales (bautismo, matrimonio): registrar, editar y anular.
+Casos de uso de partidas sacramentales (bautismo, matrimonio, primera comunión, confirmación): registrar, editar y anular.
 Python puro: reciben primitivas/diccionarios, un repositorio que cumple PartidaRepositoryPort
 y el TipoSacramento que indica roles, obligatorios y campos propios.
 
@@ -18,7 +18,7 @@ from apps.sacramentos.domain.exceptions import (
     SinJurisdiccionError,
 )
 from apps.sacramentos.domain.value_objects.ubicacion_fisica import UbicacionFisica
-from apps.sacramentos.domain.tipos_sacramento import TipoSacramento
+from apps.sacramentos.domain.tipos_sacramento import MOTIVOS_EDICION, TipoSacramento
 from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 
 def _verificar_jurisdiccion(capilla_id: str, capillas_permitidas: Optional[Set[str]]) -> None:
@@ -44,7 +44,7 @@ class _BasePartidaUseCase:
         if not libro:
             raise DatosInvalidosError("El libro sacramental indicado no existe.")
         if libro['tipo_sacramento'] != self.tipo.codigo:
-            raise DatosInvalidosError(f"El libro indicado no es un libro de {self.tipo.nombre}s.")
+            raise DatosInvalidosError(f"El libro indicado no es un libro de {self.tipo.nombre}.")
         _verificar_jurisdiccion(libro['capilla_id'], capillas_permitidas)
 
         try:
@@ -54,6 +54,7 @@ class _BasePartidaUseCase:
         if self.repo.existe_partida(libro['id'], ubicacion.numero_folio, ubicacion.numero_partida,
                                     excluir_partida_id=anterior.get('id')):
             raise PartidaDuplicadaError(f"Ya existe una partida registrada en {ubicacion}.")
+        self._verificar_ci(datos, anterior.get('id'))
 
         listos = {
             'libro': libro['id'],
@@ -68,10 +69,29 @@ class _BasePartidaUseCase:
         listos.update({campo: datos.get(campo) for campo in self.tipo.campos if campo in datos})
         for rol, tipo_persona in self.tipo.roles.items():
             listos[rol] = self._guardar_persona(datos.get(rol), tipo_persona, anterior.get(rol))
+        for campo in self.tipo.capillas:
+            capilla = datos.get(campo)
+            if capilla and not self.repo.existe_capilla(str(capilla)):
+                raise DatosInvalidosError("La parroquia de bautismo seleccionada no existe.")
+            listos[campo] = str(capilla) if capilla else None
         faltan = [rol for rol in self.tipo.obligatorios if not listos[rol]]
         if faltan:
             raise DatosInvalidosError(f"Faltan datos obligatorios: {', '.join(faltan)}.")
         return listos
+
+    def _verificar_ci(self, datos: Dict[str, Any], excluir_partida_id: Optional[str]) -> None:
+        """El CI de un titular no puede repetirse entre titulares ni en otra partida activa del mismo sacramento."""
+        vistos = set()
+        for rol in self.tipo.titulares:
+            ci = _norm((datos.get(rol) or {}).get('ci'))
+            if not ci:
+                continue
+            if ci in vistos:
+                raise PartidaDuplicadaError(f"El carnet {ci} está repetido entre los titulares de la partida.")
+            vistos.add(ci)
+            if self.repo.existe_ci_titular(self.tipo.codigo, ci, excluir_partida_id=excluir_partida_id):
+                raise PartidaDuplicadaError(
+                    f"Ya existe una partida de {self.tipo.nombre} registrada con el carnet {ci}.")
 
     def _resolver_sacerdote(self, ref: Optional[Dict[str, Any]]) -> Optional[str]:
         """Sacerdote existente por id o nuevo explícito (tipo SACERDOTE)."""
@@ -117,8 +137,17 @@ class RegistrarPartidaUseCase(_BasePartidaUseCase):
 
 
 class EditarPartidaUseCase(_BasePartidaUseCase):
+    """Toda edición exige un motivo (tipo de MOTIVOS_EDICION + especificación) que queda en la auditoría."""
+
     def execute(self, partida_id: str, datos: Dict[str, Any], usuario_id: Any,
                 capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
+        motivo = datos.get('motivo_edicion') or {}
+        tipo_motivo = motivo.get('tipo')
+        detalle = (motivo.get('detalle') or '').strip()
+        if tipo_motivo not in MOTIVOS_EDICION:
+            raise DatosInvalidosError("Seleccione el motivo de la edición.")
+        if not detalle:
+            raise DatosInvalidosError("Especifique el motivo de la edición.")
         anterior = self._cargar(partida_id)
         _verificar_jurisdiccion(anterior['capilla_id'], capillas_permitidas)
         if anterior['estado_partida'] == 'ANULADA':
@@ -126,7 +155,9 @@ class EditarPartidaUseCase(_BasePartidaUseCase):
         listos = self._preparar(datos, capillas_permitidas, anterior={**anterior, 'id': partida_id})
         self.repo.actualizar_partida(self.tipo.codigo, partida_id, listos, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'MODIFICACION', anterior,
-                                      self.repo.obtener_partida(self.tipo.codigo, partida_id), ip_origen=ip_origen)
+                                      self.repo.obtener_partida(self.tipo.codigo, partida_id),
+                                      motivo=f"{MOTIVOS_EDICION[tipo_motivo].upper()}: {detalle}",
+                                      ip_origen=ip_origen, tipo_motivo=tipo_motivo)
         return partida_id
 
 

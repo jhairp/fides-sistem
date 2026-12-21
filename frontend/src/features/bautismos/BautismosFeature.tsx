@@ -121,19 +121,6 @@ export const BautismosFeature: React.FC = () => {
     }
   };
 
-  const imprimir = async (presbiteroId: string) => {
-    if (!imprimiendo) return;
-    setGuardando(true);
-    try {
-      await partidasService.abrirCertificado('bautismos', imprimiendo.partida, presbiteroId);
-      setImprimiendo(null);
-    } catch {
-      triggerAlert('error', 'NO SE PUDO GENERAR EL CERTIFICADO', 3500);
-    } finally {
-      setGuardando(false);
-    }
-  };
-
   const anular = async (motivo: string) => {
     if (!anulando) return;
     setGuardando(true);
@@ -291,11 +278,11 @@ export const BautismosFeature: React.FC = () => {
       {viendo && <VerActaModal bautismo={viendo} onClose={() => setViendo(null)} />}
       {imprimiendo && (
         <ImprimirCertificadoModal
+          ruta="bautismos"
+          partidaId={imprimiendo.partida}
           descripcion={`${nombreDe(imprimiendo.bautizado_detalle)} · ${ubicacion(imprimiendo)}`}
-          sacerdotes={sacerdotes}
-          generando={guardando}
           onClose={() => setImprimiendo(null)}
-          onConfirm={imprimir}
+          onImpreso={(n) => triggerAlert('creado', `IMPRESIÓN REGISTRADA (PAPEL Nº ${n})`)}
         />
       )}
       {anulando && (

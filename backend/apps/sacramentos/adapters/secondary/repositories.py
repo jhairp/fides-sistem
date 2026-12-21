@@ -1,13 +1,18 @@
 from typing import Any, Dict, Optional
 
-from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, MATRIMONIO
+from django.db.models import Q
+
+from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, COMUNION, CONFIRMACION, MATRIMONIO
 from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 from .models import (
     AuditoriaPartidaModel,
+    CapillaModel,
     LibroSacramentalModel,
     NotaMarginalModel,
     PartidaBaseModel,
     PartidaBautismoModel,
+    PartidaComunionModel,
+    PartidaConfirmacionModel,
     PartidaMatrimonioModel,
     PersonaModel,
 )
@@ -16,6 +21,8 @@ from .models import (
 DETALLE = {
     BAUTISMO.codigo: (PartidaBautismoModel, BAUTISMO),
     MATRIMONIO.codigo: (PartidaMatrimonioModel, MATRIMONIO),
+    COMUNION.codigo: (PartidaComunionModel, COMUNION),
+    CONFIRMACION.codigo: (PartidaConfirmacionModel, CONFIRMACION),
 }
 CAMPOS_PERSONA = ('nombres', 'apellido_paterno', 'apellido_materno', 'ci',
                   'fecha_nacimiento', 'lugar_nacimiento', 'sexo',
@@ -52,6 +59,19 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
             qs = qs.exclude(pk=excluir_partida_id)
         return qs.exists()
 
+    def existe_ci_titular(self, tipo, ci, excluir_partida_id=None):
+        modelo, conf = DETALLE[tipo]
+        filtro = Q()
+        for rol in conf.titulares:
+            filtro |= Q(**{f'{rol}__ci__iexact': ci})
+        qs = modelo.objects.filter(filtro).exclude(partida__estado_partida='ANULADA')
+        if excluir_partida_id:
+            qs = qs.exclude(pk=excluir_partida_id)
+        return qs.exists()
+
+    def existe_capilla(self, capilla_id):
+        return CapillaModel.objects.filter(pk=capilla_id).exists()
+
     def existe_persona(self, persona_id):
         return PersonaModel.objects.filter(pk=persona_id).exists()
 
@@ -87,7 +107,7 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
         }
         for campo in conf.campos:
             instantanea[campo] = _plano(getattr(b, campo))
-        for rol in conf.roles:
+        for rol in (*conf.roles, *conf.capillas):
             instantanea[rol] = _id(getattr(b, f'{rol}_id'))
         return instantanea
 
@@ -104,7 +124,7 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
         }
 
     def _campos_detalle(self, conf, datos):
-        campos = {f'{rol}_id': datos.get(rol) for rol in conf.roles}
+        campos = {f'{rol}_id': datos.get(rol) for rol in (*conf.roles, *conf.capillas)}
         campos.update({c: datos[c] for c in conf.campos if c in datos})
         return campos
 
@@ -141,8 +161,9 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
         ).id)
 
     def registrar_auditoria(self, partida_id, usuario_id, accion, datos_anteriores,
-                            datos_nuevos, motivo=None, ip_origen=None):
+                            datos_nuevos, motivo=None, ip_origen=None, tipo_motivo=None):
         AuditoriaPartidaModel.objects.create(
+            tipo_motivo=tipo_motivo,
             partida_id=partida_id,
             usuario_id=usuario_id,
             accion=accion,

@@ -42,6 +42,9 @@ class MovimientoContableModel(BaseModel):
     origen = models.CharField(max_length=12, choices=_opciones(ORIGENES_MOVIMIENTO), default='MANUAL')
     reserva = models.ForeignKey('liturgia.ReservaEventoModel', on_delete=models.RESTRICT, null=True, blank=True,
                                 related_name='movimientos_contables')
+    impresion_certificado = models.ForeignKey('sacramentos.ImpresionCertificadoModel', on_delete=models.RESTRICT, null=True,
+                                              blank=True, related_name='movimientos_contables',
+                                              help_text='Certificado impreso que generó este ingreso')
     registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                        related_name='movimientos_registrados')
     estado = models.CharField(max_length=10, choices=_opciones(ESTADOS_MOVIMIENTO), default='VALIDO')
@@ -60,6 +63,8 @@ class MovimientoContableModel(BaseModel):
             models.CheckConstraint(condition=models.Q(monto__gt=0), name='ck_movimiento_monto_positivo'),
             # Un solo ingreso válido por reserva (los anulados quedan como historial)
             models.UniqueConstraint(fields=['reserva'], condition=models.Q(estado='VALIDO'), name='uq_ingreso_valido_por_reserva'),
+            models.UniqueConstraint(fields=['impresion_certificado'], condition=models.Q(estado='VALIDO'),
+                                    name='uq_ingreso_valido_por_certificado'),
             models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_movimiento_legacy'),
         ]
         indexes = [models.Index(fields=['capilla', 'fecha'], name='idx_movimientos_capilla_fecha')]

@@ -42,17 +42,18 @@ class MatrimonioEscrituraTests(APITestCase):
         cls.feligres = usuario('feligres', 'FELIGRES')
 
     def payload(self, libro=None, folio='3', partida='7'):
-        contrayente = {'apellido_paterno': 'PRUEBA', 'ci': '1', 'fecha_nacimiento': '1990-01-01'}
+        contrayente = {'apellido_paterno': 'PRUEBA', 'ci': f'1-{folio}-{partida}', 'fecha_nacimiento': '1990-01-01'}
         return {
             'libro': str((libro or self.libro_a).id),
             'numero_folio': folio,
             'numero_partida': partida,
             'fecha_sacramento': '2024-06-01',
             'novio': {**contrayente, 'nombres': 'NOVIO'},
-            'novia': {**contrayente, 'nombres': 'NOVIA', 'ci': '2'},
+            'novia': {**contrayente, 'nombres': 'NOVIA', 'ci': f'2-{folio}-{partida}'},
             'testigo_1': {'nombres': 'TESTIGO UNO'},
             'reg_civil_oficialia': '10',
             'reg_civil_fecha': '2024-05-01',
+            'motivo_edicion': {'tipo': 'CORRECCION_ARZOBISPADO', 'detalle': 'PRUEBA'},
         }
 
     def crear(self, **kw):

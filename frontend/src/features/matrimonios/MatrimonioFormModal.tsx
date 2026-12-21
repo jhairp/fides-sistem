@@ -4,12 +4,17 @@ import type {
   ContrayenteDatos,
   LibroSacramental,
   MatrimonioPayload,
+  MotivoEdicion,
   PartidaMatrimonio,
   Persona,
 } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio } from '../partidas/utils';
-import { LibroSelect, NombreFieldset, SacerdoteSelect } from '../partidas/Campos';
+import {
+  CampoTexto, CapillaBautismoSelect, NombreFieldset, SacerdoteSelect, UbicacionCampos,
+} from '../partidas/Campos';
+import { useCapillasBautismo } from '../partidas/useCapillasBautismo';
 import { BautismoBuscador } from '../partidas/BautismoBuscador';
+import { MotivoEdicionModal } from '../partidas/MotivoEdicionModal';
 
 type Contrayente = 'novio' | 'novia';
 type Rol = 'padrino' | 'madrina' | 'testigo_1' | 'testigo_2';
@@ -43,6 +48,8 @@ export const MatrimonioFormModal: React.FC<Props> = ({
 }) => {
   const p = matrimonio?.partida_detalle;
   const m = matrimonio;
+  const { capillas, agregar } = useCapillasBautismo();
+  const [pidiendoMotivo, setPidiendoMotivo] = useState(false);
   const [datos, setDatos] = useState<MatrimonioPayload>({
     libro: p?.libro || '',
     numero_folio: p?.numero_folio || '',
@@ -54,6 +61,12 @@ export const MatrimonioFormModal: React.FC<Props> = ({
     nota_interna: p?.nota_interna || '',
     novio: contrayente(m?.novio_detalle),
     novia: contrayente(m?.novia_detalle),
+    padre_novio: nombreVacio(m?.padre_novio_detalle),
+    madre_novio: nombreVacio(m?.madre_novio_detalle),
+    padre_novia: nombreVacio(m?.padre_novia_detalle),
+    madre_novia: nombreVacio(m?.madre_novia_detalle),
+    capilla_bautismo_novio: m?.capilla_bautismo_novio || null,
+    capilla_bautismo_novia: m?.capilla_bautismo_novia || null,
     padrino: nombreVacio(m?.padrino_detalle),
     madrina: nombreVacio(m?.madrina_detalle),
     testigo_1: nombreVacio(m?.testigo_1_detalle),
@@ -62,6 +75,7 @@ export const MatrimonioFormModal: React.FC<Props> = ({
     reg_civil_libro: m?.reg_civil_libro || '',
     reg_civil_partida: m?.reg_civil_partida || '',
     reg_civil_fecha: m?.reg_civil_fecha || '',
+    reg_civil_lugar: m?.reg_civil_lugar || '',
   });
 
   const set = <K extends keyof MatrimonioPayload>(campo: K, valor: MatrimonioPayload[K]) =>
@@ -69,35 +83,48 @@ export const MatrimonioFormModal: React.FC<Props> = ({
   const setC = (quien: Contrayente, campo: keyof ContrayenteDatos, valor: string) =>
     setDatos((d) => ({ ...d, [quien]: { ...d[quien], [campo]: valor } }));
 
-  const texto = (label: string, value: string | undefined, onChange: (v: string) => void, required = false) => (
-    <div>
-      <label className={labelCls}>{label}{required && ' *'}</label>
-      <input required={required} value={value || ''} onChange={(e) => onChange(e.target.value.toUpperCase())} className={inputCls} />
-    </div>
-  );
+  const enviar = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (matrimonio) setPidiendoMotivo(true);
+    else onSubmit(datos);
+  };
+  const confirmarMotivo = (motivo: MotivoEdicion) => onSubmit({ ...datos, motivo_edicion: motivo });
 
-  const fichaContrayente = (quien: Contrayente) => (
-    <fieldset className="p-3 rounded-xl border border-blue-100 dark:border-slate-700 space-y-3">
-      <legend className="px-1 text-blue-600 dark:text-blue-400">{quien === 'novio' ? 'NOVIO' : 'NOVIA'}</legend>
-      <div className="grid grid-cols-3 gap-3">
-        {texto('NOMBRES', datos[quien].nombres, (v) => setC(quien, 'nombres', v), true)}
-        {texto('APELLIDO PATERNO', datos[quien].apellido_paterno, (v) => setC(quien, 'apellido_paterno', v), true)}
-        {texto('APELLIDO MATERNO', datos[quien].apellido_materno, (v) => setC(quien, 'apellido_materno', v))}
-      </div>
-      <div className="grid grid-cols-3 gap-3">
-        {texto('CI', datos[quien].ci, (v) => setC(quien, 'ci', v))}
-        <div>
-          <label className={labelCls}>FECHA DE NACIMIENTO *</label>
-          <input type="date" required value={datos[quien].fecha_nacimiento} onChange={(e) => setC(quien, 'fecha_nacimiento', e.target.value)} className={inputCls} />
+  const fichaContrayente = (quien: Contrayente) => {
+    const esNovio = quien === 'novio';
+    return (
+      <fieldset className="p-3 rounded-xl border border-blue-100 dark:border-slate-700 space-y-3 min-w-0">
+        <legend className="px-1 text-blue-600 dark:text-blue-400">{esNovio ? 'ESPOSO (NOVIO)' : 'ESPOSA (NOVIA)'}</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <CampoTexto label="NOMBRES" required value={datos[quien].nombres} onChange={(v) => setC(quien, 'nombres', v)} />
+          <CampoTexto label="APELLIDO PATERNO" required value={datos[quien].apellido_paterno} onChange={(v) => setC(quien, 'apellido_paterno', v)} />
+          <CampoTexto label="APELLIDO MATERNO" value={datos[quien].apellido_materno} onChange={(v) => setC(quien, 'apellido_materno', v)} />
         </div>
-        {texto('LUGAR DE NACIMIENTO', datos[quien].lugar_nacimiento, (v) => setC(quien, 'lugar_nacimiento', v))}
-      </div>
-    </fieldset>
-  );
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <CampoTexto label="CI" value={datos[quien].ci} onChange={(v) => setC(quien, 'ci', v)} />
+          <CampoTexto type="date" label="FECHA DE NACIMIENTO" required value={datos[quien].fecha_nacimiento} onChange={(v) => setC(quien, 'fecha_nacimiento', v)} />
+          <CampoTexto label="LUGAR DE NACIMIENTO" value={datos[quien].lugar_nacimiento} onChange={(v) => setC(quien, 'lugar_nacimiento', v)} />
+        </div>
+        <CapillaBautismoSelect
+          label={esNovio ? 'BAUTIZADO EN LA PARROQUIA DE' : 'BAUTIZADA EN LA PARROQUIA DE'}
+          value={esNovio ? datos.capilla_bautismo_novio : datos.capilla_bautismo_novia}
+          onChange={(id) => set(esNovio ? 'capilla_bautismo_novio' : 'capilla_bautismo_novia', id)}
+          capillas={capillas}
+          onCapillaCreada={agregar}
+        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <NombreFieldset label="PADRE" value={esNovio ? datos.padre_novio : datos.padre_novia}
+            onChange={(v) => set(esNovio ? 'padre_novio' : 'padre_novia', v)} />
+          <NombreFieldset label="MADRE" value={esNovio ? datos.madre_novio : datos.madre_novia}
+            onChange={(v) => set(esNovio ? 'madre_novio' : 'madre_novia', v)} />
+        </div>
+      </fieldset>
+    );
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-      <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-sm">
+      <div className="w-full max-w-3xl max-h-[94vh] overflow-y-auto p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2">
             <Plus className="w-4 h-4 text-blue-600" />
@@ -106,21 +133,12 @@ export const MatrimonioFormModal: React.FC<Props> = ({
           <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Cerrar"><X className="w-5 h-5" /></button>
         </div>
 
-        <form onSubmit={(e) => { e.preventDefault(); onSubmit(datos); }} className="space-y-4 text-xs uppercase font-bold">
-          <div className="grid grid-cols-4 gap-3">
-            <div className="col-span-2">
-              <LibroSelect label="LIBRO DE MATRIMONIOS" libros={libros} value={datos.libro}
-                onChange={(v) => set('libro', v)} onNuevoLibro={onNuevoLibro} />
-            </div>
-            {texto('FOLIO', datos.numero_folio, (v) => set('numero_folio', v), true)}
-            {texto('PARTIDA', datos.numero_partida, (v) => set('numero_partida', v), true)}
-          </div>
+        <form onSubmit={enviar} className="space-y-4 text-xs uppercase font-bold">
+          <UbicacionCampos labelLibro="LIBRO DE MATRIMONIOS" libros={libros} libro={datos.libro} folio={datos.numero_folio}
+            partida={datos.numero_partida} onChange={(c, v) => set(c, v)} onNuevoLibro={onNuevoLibro} />
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className={labelCls}>FECHA DEL MATRIMONIO *</label>
-              <input type="date" required value={datos.fecha_sacramento} onChange={(e) => set('fecha_sacramento', e.target.value)} className={inputCls} />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <CampoTexto type="date" label="FECHA DEL MATRIMONIO" required value={datos.fecha_sacramento} onChange={(v) => set('fecha_sacramento', v)} />
             <SacerdoteSelect label="SACERDOTE CELEBRANTE" sacerdotes={sacerdotes}
               value={datos.sacerdote_celebrante || null} onChange={(v) => set('sacerdote_celebrante', v)} />
             <SacerdoteSelect label="SACERDOTE QUE CERTIFICA" sacerdotes={sacerdotes}
@@ -133,7 +151,7 @@ export const MatrimonioFormModal: React.FC<Props> = ({
           {!matrimonio && (
             <fieldset className="p-3 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 space-y-2">
               <legend className="px-1 text-slate-500">ANOTAR EN EL BAUTISMO (OPCIONAL, SOLO SI ESTÁ EN SU CAPILLA)</legend>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <BautismoBuscador label="BAUTISMO DEL NOVIO" value={datos.bautismo_novio || null} onChange={(id) => set('bautismo_novio', id)} />
                 <BautismoBuscador label="BAUTISMO DE LA NOVIA" value={datos.bautismo_novia || null} onChange={(id) => set('bautismo_novia', id)} />
               </div>
@@ -141,21 +159,24 @@ export const MatrimonioFormModal: React.FC<Props> = ({
             </fieldset>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {ROLES.map(({ rol, label }) => (
               <NombreFieldset key={rol} label={label} value={datos[rol]} onChange={(v) => set(rol, v)} />
             ))}
           </div>
 
-          <div className="grid grid-cols-4 gap-3">
-            {texto('OFICIALÍA REG. CIVIL', datos.reg_civil_oficialia, (v) => set('reg_civil_oficialia', v))}
-            {texto('LIBRO REG. CIVIL', datos.reg_civil_libro, (v) => set('reg_civil_libro', v))}
-            {texto('PARTIDA REG. CIVIL', datos.reg_civil_partida, (v) => set('reg_civil_partida', v))}
-            <div>
-              <label className={labelCls}>FECHA REG. CIVIL</label>
-              <input type="date" value={datos.reg_civil_fecha || ''} onChange={(e) => set('reg_civil_fecha', e.target.value)} className={inputCls} />
+          <fieldset className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 space-y-3">
+            <legend className="px-1 text-slate-500">MATRIMONIO CIVIL</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <CampoTexto label="LUGAR" value={datos.reg_civil_lugar} onChange={(v) => set('reg_civil_lugar', v)} />
+              <CampoTexto type="date" label="FECHA" value={datos.reg_civil_fecha} onChange={(v) => set('reg_civil_fecha', v)} />
             </div>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <CampoTexto label="OFICIALÍA REG. CIVIL" value={datos.reg_civil_oficialia} onChange={(v) => set('reg_civil_oficialia', v)} />
+              <CampoTexto label="LIBRO REG. CIVIL" value={datos.reg_civil_libro} onChange={(v) => set('reg_civil_libro', v)} />
+              <CampoTexto label="PARTIDA REG. CIVIL" value={datos.reg_civil_partida} onChange={(v) => set('reg_civil_partida', v)} />
+            </div>
+          </fieldset>
 
           <div>
             <label className={labelCls}>NOTAS MARGINALES</label>
@@ -173,10 +194,11 @@ export const MatrimonioFormModal: React.FC<Props> = ({
             </button>
             <button type="submit" disabled={guardando} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2">
               <Save className="w-4 h-4" />
-              {guardando ? 'GUARDANDO...' : 'GUARDAR PARTIDA'}
+              {guardando ? 'GUARDANDO...' : matrimonio ? 'GUARDAR CAMBIOS' : 'GUARDAR PARTIDA'}
             </button>
           </div>
         </form>
+        {pidiendoMotivo && <MotivoEdicionModal guardando={guardando} onClose={() => setPidiendoMotivo(false)} onConfirm={confirmarMotivo} />}
       </div>
     </div>
   );
