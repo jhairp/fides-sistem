@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Save, X } from 'lucide-react';
 import type {
+  MotivoEdicion,
   BautismoPayload,
   BautizadoDatos,
   LibroSacramental,
@@ -8,7 +9,8 @@ import type {
   Persona,
 } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio as nombre } from '../partidas/utils';
-import { LibroSelect, NombreFieldset, SacerdoteSelect } from '../partidas/Campos';
+import { CampoTexto, NombreFieldset, SacerdoteSelect, UbicacionCampos } from '../partidas/Campos';
+import { MotivoEdicionModal } from '../partidas/MotivoEdicionModal';
 
 type Rol = 'padre' | 'madre' | 'padrino' | 'madrina';
 const ROLES: { rol: Rol; label: string }[] = [
@@ -64,21 +66,17 @@ export const BautismoFormModal: React.FC<Props> = ({
   const setB = (campo: keyof BautizadoDatos, valor: string) =>
     setDatos((d) => ({ ...d, bautizado: { ...d.bautizado, [campo]: valor } }));
 
+  // Al editar, antes de guardar se pide el motivo (obligatorio)
+  const [pidiendoMotivo, setPidiendoMotivo] = useState(false);
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(datos);
+    if (bautismo) setPidiendoMotivo(true);
+    else onSubmit(datos);
   };
+  const confirmarMotivo = (motivo: MotivoEdicion) => onSubmit({ ...datos, motivo_edicion: motivo });
 
   const campoB = (campo: keyof BautizadoDatos, label: string, required = false) => (
-    <div>
-      <label className={labelCls}>{label}{required && ' *'}</label>
-      <input
-        required={required}
-        value={(datos.bautizado[campo] as string) || ''}
-        onChange={(e) => setB(campo, e.target.value.toUpperCase())}
-        className={inputCls}
-      />
-    </div>
+    <CampoTexto label={label} required={required} value={(datos.bautizado[campo] as string) || ''} onChange={(v) => setB(campo, v)} />
   );
 
   return (
@@ -93,26 +91,11 @@ export const BautismoFormModal: React.FC<Props> = ({
         </div>
 
         <form onSubmit={enviar} className="space-y-4 text-xs uppercase font-bold">
-          <div className="grid grid-cols-4 gap-3">
-            <div className="col-span-2">
-              <LibroSelect label="LIBRO DE BAUTISMOS" libros={libros} value={datos.libro}
-                onChange={(v) => set('libro', v)} onNuevoLibro={onNuevoLibro} />
-            </div>
-            <div>
-              <label className={labelCls}>FOLIO *</label>
-              <input required value={datos.numero_folio} onChange={(e) => set('numero_folio', e.target.value.toUpperCase())} className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>PARTIDA *</label>
-              <input required value={datos.numero_partida} onChange={(e) => set('numero_partida', e.target.value.toUpperCase())} className={inputCls} />
-            </div>
-          </div>
+          <UbicacionCampos labelLibro="LIBRO DE BAUTISMOS" libros={libros} libro={datos.libro} folio={datos.numero_folio}
+            partida={datos.numero_partida} onChange={(c, v) => set(c, v)} onNuevoLibro={onNuevoLibro} />
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className={labelCls}>FECHA DEL BAUTISMO *</label>
-              <input type="date" required value={datos.fecha_sacramento} onChange={(e) => set('fecha_sacramento', e.target.value)} className={inputCls} />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <CampoTexto type="date" label="FECHA DEL BAUTISMO" required value={datos.fecha_sacramento} onChange={(v) => set('fecha_sacramento', v)} />
             <SacerdoteSelect label="SACERDOTE CELEBRANTE" sacerdotes={sacerdotes}
               value={datos.sacerdote_celebrante || null} onChange={(v) => set('sacerdote_celebrante', v)} />
             <SacerdoteSelect label="SACERDOTE QUE CERTIFICA" sacerdotes={sacerdotes}
@@ -121,14 +104,14 @@ export const BautismoFormModal: React.FC<Props> = ({
 
           <fieldset className="p-3 rounded-xl border border-blue-100 dark:border-slate-700 space-y-3">
             <legend className="px-1 text-blue-600 dark:text-blue-400">BAUTIZADO</legend>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {campoB('nombres', 'NOMBRES', true)}
               {campoB('apellido_paterno', 'APELLIDO PATERNO', true)}
               {campoB('apellido_materno', 'APELLIDO MATERNO')}
             </div>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {campoB('ci', 'CI')}
-              <div>
+              <div className="min-w-0">
                 <label className={labelCls}>SEXO *</label>
                 <select required value={datos.bautizado.sexo} onChange={(e) => setB('sexo', e.target.value)} className={inputCls}>
                   <option value="">—</option>
@@ -136,27 +119,24 @@ export const BautismoFormModal: React.FC<Props> = ({
                   <option value="F">FEMENINO</option>
                 </select>
               </div>
-              <div>
-                <label className={labelCls}>FECHA DE NACIMIENTO</label>
-                <input type="date" value={datos.bautizado.fecha_nacimiento || ''} onChange={(e) => setB('fecha_nacimiento', e.target.value)} className={inputCls} />
-              </div>
+              <CampoTexto type="date" label="FECHA DE NACIMIENTO" value={datos.bautizado.fecha_nacimiento} onChange={(v) => setB('fecha_nacimiento', v)} />
               {campoB('lugar_nacimiento', 'LUGAR DE NACIMIENTO')}
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {campoB('reg_civil_oficialia', 'OFICIALÍA REG. CIVIL')}
               {campoB('reg_civil_libro', 'LIBRO REG. CIVIL')}
               {campoB('reg_civil_partida', 'PARTIDA REG. CIVIL')}
             </div>
           </fieldset>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {ROLES.map(({ rol, label }) => (
               <NombreFieldset key={rol} label={label} value={datos[rol]} onChange={(v) => set(rol, v)} />
             ))}
           </div>
 
-          <div className="grid grid-cols-4 gap-3 items-end">
-            <div className="col-span-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div className="sm:col-span-3">
               <label className={labelCls}>NOTAS MARGINALES</label>
               <textarea rows={2} value={datos.observaciones || ''} onChange={(e) => set('observaciones', e.target.value.toUpperCase())} className={inputCls} />
             </div>
@@ -181,10 +161,11 @@ export const BautismoFormModal: React.FC<Props> = ({
               className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2"
             >
               <Save className="w-4 h-4" />
-              {guardando ? 'GUARDANDO...' : 'GUARDAR PARTIDA'}
+              {guardando ? 'GUARDANDO...' : bautismo ? 'GUARDAR CAMBIOS' : 'GUARDAR PARTIDA'}
             </button>
           </div>
         </form>
+        {pidiendoMotivo && <MotivoEdicionModal guardando={guardando} onClose={() => setPidiendoMotivo(false)} onConfirm={confirmarMotivo} />}
       </div>
     </div>
   );

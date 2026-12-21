@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type { BautismoPayload, PartidaBautismo } from '../domain/types';
-import { nombreUpper, sacerdoteUpper, up } from './partidas';
+import { motivoUpper, nombreUpper, sacerdoteUpper, up } from './partidas';
 
 const toUpperPayload = (d: BautismoPayload) => ({
   ...d,
@@ -26,6 +26,7 @@ const toUpperPayload = (d: BautismoPayload) => ({
   madre: nombreUpper(d.madre),
   padrino: nombreUpper(d.padrino),
   madrina: nombreUpper(d.madrina),
+  motivo_edicion: motivoUpper(d.motivo_edicion),
 });
 
 export const bautismosService = {

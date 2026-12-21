@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type { ContrayenteDatos, MatrimonioPayload, PartidaMatrimonio } from '../domain/types';
-import { nombreUpper, sacerdoteUpper, up } from './partidas';
+import { motivoUpper, nombreUpper, sacerdoteUpper, up } from './partidas';
 
 const contrayenteUpper = (c: ContrayenteDatos): ContrayenteDatos => ({
   nombres: up(c.nombres),
@@ -29,6 +29,14 @@ const toUpperPayload = (d: MatrimonioPayload) => ({
   reg_civil_libro: up(d.reg_civil_libro),
   reg_civil_partida: up(d.reg_civil_partida),
   reg_civil_fecha: d.reg_civil_fecha || null,
+  reg_civil_lugar: up(d.reg_civil_lugar),
+  padre_novio: nombreUpper(d.padre_novio),
+  madre_novio: nombreUpper(d.madre_novio),
+  padre_novia: nombreUpper(d.padre_novia),
+  madre_novia: nombreUpper(d.madre_novia),
+  capilla_bautismo_novio: d.capilla_bautismo_novio || null,
+  capilla_bautismo_novia: d.capilla_bautismo_novia || null,
+  motivo_edicion: motivoUpper(d.motivo_edicion),
 });
 
 export const matrimoniosService = {
