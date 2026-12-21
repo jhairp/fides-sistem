@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Bookmark, Cake, Calendar, FileText, Hash, Loader2, Search, User, Users, X } from 'lucide-react';
+import { BookOpen, Bookmark, Cake, Calendar, ChevronDown, FileText, Hash, Loader2, Search, SlidersHorizontal, User, Users, X } from 'lucide-react';
 import { filtrosVacios, type FiltrosSacramento } from '../../domain/filtrosSacramento';
 
 interface Props {
@@ -26,7 +26,11 @@ export const SacramentoFiltros: React.FC<Props> = ({
   titularLabel = 'DATOS DEL TITULAR (FELIGRÉS / CONTRAYENTES):',
 }) => {
   const [f, setF] = useState<FiltrosSacramento>(filtrosVacios);
+  const [verFiltros, setVerFiltros] = useState(false);
   const hayFiltros = Object.values(f).some(Boolean);
+  // Filtros que están ocultos y tienen valor: se indican en el botón para no olvidarlos
+  const ocultosActivos = (Object.keys(f) as (keyof FiltrosSacramento)[])
+    .filter((k) => !['nombres', 'apellido_paterno', 'apellido_materno'].includes(k) && f[k]).length;
 
   const texto = (campo: keyof FiltrosSacramento, etiqueta: string, placeholder: string) => (
     <div>
@@ -83,10 +87,16 @@ export const SacramentoFiltros: React.FC<Props> = ({
           <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           <span>{titularLabel}</span>
         </p>
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${mostrarTipo ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-3`}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {texto('nombres', 'NOMBRES:', 'EJ. EVA MARIA')}
           {texto('apellido_paterno', 'APELLIDO PATERNO:', 'EJ. FLORES')}
           {texto('apellido_materno', 'APELLIDO MATERNO:', 'EJ. MAMANI')}
+        </div>
+      </div>
+
+      {verFiltros && mostrarTipo && (
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {mostrarTipo && (
             <div>
               <span className={etiquetaCls}>SACRAMENTO:</span>
@@ -103,10 +113,11 @@ export const SacramentoFiltros: React.FC<Props> = ({
               </select>
             </div>
           )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {mostrarPadres && (
+      {verFiltros && mostrarPadres && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
           <p className={seccionCls}>
             <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -119,6 +130,7 @@ export const SacramentoFiltros: React.FC<Props> = ({
         </div>
       )}
 
+      {verFiltros && (<>
       <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
         <p className={seccionCls}>
           <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -147,8 +159,21 @@ export const SacramentoFiltros: React.FC<Props> = ({
           {rango('fecha_desde', 'fecha_hasta')}
         </div>
       </div>
+      </>)}
 
       <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => setVerFiltros((v) => !v)}
+          className="mr-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-xs font-bold uppercase transition-all cursor-pointer border border-slate-200 dark:border-slate-700"
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+          <span>{verFiltros ? 'OCULTAR FILTROS' : 'VER FILTROS'}</span>
+          {!verFiltros && ocultosActivos > 0 && (
+            <span className="px-1.5 rounded-full bg-blue-600 text-white text-[10px]">{ocultosActivos}</span>
+          )}
+          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${verFiltros ? 'rotate-180' : ''}`} />
+        </button>
         {hayFiltros && (
           <button
             type="button"
