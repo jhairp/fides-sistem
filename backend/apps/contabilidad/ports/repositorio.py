@@ -35,6 +35,14 @@ class ContabilidadRepositoryPort(ABC):
         motivo_anulacion (del último pago anulado)}"""
 
     @abstractmethod
+    def ingreso_de_impresion(self, impresion_id) -> Optional[dict]:
+        """El movimiento VALIDO del ingreso de un certificado impreso, si existe."""
+
+    @abstractmethod
+    def datos_impresion(self, impresion_id) -> dict:
+        """{capilla_id, monto, fecha, cuenta_id, detalle (tipo de certificado y nombre), glosa, recibo, usuario}"""
+
+    @abstractmethod
     def cierre(self, capilla_id, anio: int, mes: int, bloquear: bool = False) -> Optional[dict]:
         """{id, estado}"""
 

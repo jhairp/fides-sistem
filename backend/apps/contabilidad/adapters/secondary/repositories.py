@@ -39,7 +39,8 @@ class DjangoContabilidadRepository(ContabilidadRepositoryPort):
         return MovimientoContableModel.objects.create(
             capilla_id=d['capilla_id'], cuenta_id=d['cuenta_id'], tipo=d['tipo'], fecha=d['fecha'], monto=d['monto'],
             detalle=d.get('detalle', ''), glosa=d.get('glosa', ''), nro_comprobante=d.get('nro_comprobante', ''),
-            origen=d['origen'], reserva_id=d.get('reserva_id'), registrado_por=d.get('registrado_por')).pk
+            origen=d['origen'], reserva_id=d.get('reserva_id'), impresion_certificado_id=d.get('impresion_certificado_id'),
+            registrado_por=d.get('registrado_por')).pk
 
     def movimiento(self, movimiento_id, bloquear=False):
         qs = MovimientoContableModel.objects.select_for_update() if bloquear else MovimientoContableModel.objects
@@ -73,6 +74,24 @@ class DjangoContabilidadRepository(ContabilidadRepositoryPort):
             'usuario_anulacion': anulado.anulado_por if anulado else None,
         }
 
+    def ingreso_de_impresion(self, impresion_id):
+        m = MovimientoContableModel.objects.filter(impresion_certificado_id=impresion_id, estado='VALIDO').first()
+        return m and {'id': m.id, 'capilla_id': m.capilla_id, 'fecha': m.fecha}
+
+    def datos_impresion(self, impresion_id):
+        from apps.sacramentos.models import ImpresionCertificadoModel, PrecioCertificadoModel
+        i = ImpresionCertificadoModel.objects.select_related('partida__libro__capilla', 'usuario').get(pk=impresion_id)
+        p = i.partida
+        tipo = p.libro.tipo_sacramento
+        precio = PrecioCertificadoModel.objects.filter(capilla_id=p.libro.capilla_id, tipo_sacramento=tipo).first()
+        detalle = f'CERTIFICADO DE {NOMBRE_CERTIFICADO.get(tipo, tipo)} · {titulares_partida(p)}'
+        return {
+            'capilla_id': p.libro.capilla_id, 'monto': i.monto, 'fecha': timezone.localdate(i.created_at),
+            'cuenta_id': precio.cuenta_contable_id if precio else None, 'detalle': detalle[:200],
+            'glosa': f'HOJA Nº {i.numero_papel} · LIBRO {p.libro.numero_libro} FOLIO {p.numero_folio} PARTIDA {p.numero_partida}'[:300],
+            'recibo': i.numero_recibo[:100], 'usuario': i.usuario,
+        }
+
     def cierre(self, capilla_id, anio, mes, bloquear=False):
         qs = CierreMensualModel.objects.select_for_update() if bloquear else CierreMensualModel.objects
         c = qs.filter(capilla_id=capilla_id, anio=anio, mes=mes).first()
@@ -93,6 +112,25 @@ class DjangoContabilidadRepository(ContabilidadRepositoryPort):
             CierreMensualModel.objects.filter(pk=cierre_id).update(**campos)
             return cierre_id
         return CierreMensualModel.objects.create(capilla_id=d['capilla_id'], **campos).pk
+
+
+NOMBRE_CERTIFICADO = {'BAUTISMO': 'BAUTISMO', 'MATRIMONIO': 'MATRIMONIO', 'COMUNION': 'PRIMERA COMUNIÓN',
+                      'CONFIRMACION': 'CONFIRMACIÓN'}
+# Titulares de cada partida (relación de detalle -> campos de la persona)
+_TITULARES = {'BAUTISMO': ('bautismo', ('bautizado',)), 'MATRIMONIO': ('matrimonio', ('novio', 'novia')),
+              'COMUNION': ('comunion', ('comulgante',)), 'CONFIRMACION': ('confirmacion', ('confirmado',))}
+
+
+def titulares_partida(partida) -> str:
+    """Nombre completo del titular (en matrimonio, "NOVIO Y NOVIA")."""
+    relacion, campos = _TITULARES.get(partida.libro.tipo_sacramento, ('', ()))
+    detalle = getattr(partida, relacion, None) if relacion else None
+    nombres = []
+    for campo in campos:
+        persona = getattr(detalle, campo, None) if detalle else None
+        if persona:
+            nombres.append(' '.join(x for x in (persona.nombres, persona.apellido_paterno, persona.apellido_materno) if x))
+    return ' Y '.join(nombres).upper() or 'SIN NOMBRE'
 
 
 def saldo_antes(fecha: date, capilla_id=None, capillas=None) -> Decimal:

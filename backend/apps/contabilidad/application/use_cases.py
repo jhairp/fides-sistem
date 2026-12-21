@@ -99,3 +99,28 @@ class IngresoDeReservaUseCase(_Base):
             raise MesCerradoError("El ingreso de esta reserva está en un mes cerrado: no se puede anular el pago.")
         d = self.repo.datos_reserva(reserva_id)
         self.repo.anular_movimiento(m['id'], f"PAGO ANULADO: {d['motivo_anulacion']}"[:200], d['usuario_anulacion'])
+
+
+class IngresoDeCertificadoUseCase(_Base):
+    """
+    Se imprimió un certificado con su Nº de recibo: un ingreso por el precio cobrado, con la cuenta del precio
+    del certificado en la capilla. Idempotente; un certificado gratuito (precio 0) no genera ingreso.
+    """
+
+    def registrar(self, impresion_id) -> Optional[str]:
+        if self.repo.ingreso_de_impresion(impresion_id):
+            return None
+        d = self.repo.datos_impresion(impresion_id)
+        if d['monto'] <= 0:
+            return None
+        if self.repo.mes_cerrado(d['capilla_id'], d['fecha']):
+            raise MesCerradoError(f"El mes {d['fecha'].month:02d}/{d['fecha'].year} está cerrado en contabilidad: "
+                                  "no se puede registrar el ingreso del certificado.")
+        cuenta = self.repo.cuenta(d['cuenta_id']) if d['cuenta_id'] else None
+        if not cuenta or cuenta['estado'] != 'ACTIVA':
+            cuenta = self.repo.cuenta(codigo=CUENTA_INGRESO_POR_DEFECTO)
+        return self.repo.crear_movimiento({
+            'capilla_id': d['capilla_id'], 'cuenta_id': cuenta['id'], 'tipo': 'INGRESO', 'fecha': d['fecha'],
+            'monto': d['monto'], 'detalle': d['detalle'], 'glosa': d['glosa'], 'nro_comprobante': d['recibo'],
+            'origen': 'CERTIFICADO', 'impresion_certificado_id': impresion_id, 'registrado_por': d['usuario'],
+        })

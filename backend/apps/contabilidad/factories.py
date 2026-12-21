@@ -1,6 +1,6 @@
 from apps.contabilidad.adapters.secondary.repositories import DjangoContabilidadRepository, NotificadorContableDjango
 from apps.contabilidad.application.use_cases import (
-    AnularMovimientoUseCase, CerrarMesUseCase, ReabrirMesUseCase, RegistrarMovimientoUseCase,
+    AnularMovimientoUseCase, CerrarMesUseCase, IngresoDeCertificadoUseCase, ReabrirMesUseCase, RegistrarMovimientoUseCase,
 )
 
 
@@ -22,3 +22,7 @@ def get_reabrir_mes():
 
 def get_notificador_contable():
     return NotificadorContableDjango()
+
+
+def get_ingreso_de_certificado():
+    return IngresoDeCertificadoUseCase(DjangoContabilidadRepository())
