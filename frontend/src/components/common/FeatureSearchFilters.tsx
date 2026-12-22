@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search, X } from 'lucide-react';
+import { oracion } from '../../utils/texto';
 import { SelectBuscador } from './SelectBuscador';
 
 export interface SelectFilterOption {
@@ -45,16 +46,17 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
   };
 
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm">
+    <div>
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gris" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => onSearchTermChange(e.target.value.toUpperCase())}
-            placeholder={placeholder}
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-blue-50/50 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-xs font-semibold uppercase focus:outline-none focus:ring-2 focus:ring-blue-600"
+            placeholder={oracion(placeholder)}
+            aria-label={oracion(placeholder)}
+            className="w-full h-[46px] pl-10 pr-4 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm font-medium"
           />
         </div>
 
@@ -65,7 +67,7 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
               onChange={filter.onChange}
               placeholder={filter.placeholder}
               opciones={filter.options}
-              className="w-full p-2 pr-8 rounded-xl bg-blue-50/50 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold uppercase cursor-pointer outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full h-[46px] px-3 pr-8 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100 text-sm font-medium cursor-pointer"
             />
           </div>
         ))}
@@ -74,7 +76,8 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
           type="button"
           onClick={handleClear}
           title="Limpiar todos los filtros"
-          className="w-10 h-10 shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition-all shadow-sm flex items-center justify-center cursor-pointer"
+          aria-label="Limpiar todos los filtros"
+          className="w-[46px] h-[46px] shrink-0 rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>

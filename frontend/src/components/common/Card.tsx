@@ -7,7 +7,7 @@ interface CardProps {
 
 export const Card: React.FC<CardProps> = ({ children, className = '' }) => {
   return (
-    <div className={`p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors ${className}`}>
+    <div className={`p-6 rounded-xl bg-white dark:bg-slate-900 transition-colors ${className}`}>
       {children}
     </div>
   );

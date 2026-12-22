@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { oracion } from '../../utils/texto';
 
 export interface TableColumn<T> {
   header: string;
@@ -65,73 +66,70 @@ export function FeatureTable<T>({
         type="button"
         onClick={() => sp?.onOrdenar?.(key)}
         title={`Ordenar${label ? ` por ${label}` : ''}: ${!activo ? 'ascendente' : !activo.desc ? 'descendente' : 'quitar orden'}`}
-        className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded-md transition-colors cursor-pointer ${
-          activo ? 'bg-blue-600 text-white' : 'text-blue-900/50 dark:text-slate-500 hover:bg-blue-100 dark:hover:bg-slate-700'
+        className={`inline-flex items-center gap-0.5 min-h-7 px-1.5 rounded-md transition-colors cursor-pointer ${
+          activo ? 'bg-azul text-white' : 'text-gris dark:text-slate-400 hover:bg-cielo dark:hover:bg-slate-700'
         }`}
       >
-        {label && <span className="text-[9px]">{label}</span>}
-        <Icono className="w-3 h-3" />
-        {activo && (sp?.orden?.length ?? 0) > 1 && <span className="text-[9px]">{idx + 1}</span>}
+        {label && <span>{oracion(label)}</span>}
+        <Icono className="w-3.5 h-3.5" />
+        {activo && (sp?.orden?.length ?? 0) > 1 && <span>{idx + 1}</span>}
       </button>
     );
   };
 
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm space-y-3">
+    <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 space-y-3">
       {title && (
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
-            {title}
-          </h3>
-          <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-100 dark:border-slate-800">
-            TOTAL: {totalItems} REGISTROS
+          <h2 className="font-titulo text-[26px] leading-tight font-extrabold text-texto dark:text-slate-100">
+            {oracion(title)}
+          </h2>
+          <span className="text-sm text-gris dark:text-slate-400">
+            {totalItems} {totalItems === 1 ? 'registro' : 'registros'}
           </span>
         </div>
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-semibold animate-pulse flex items-center justify-center gap-2">
-          <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-600" />
-          CARGANDO EXPEDIENTES...
+        <div role="status" className="space-y-2 pt-1 animate-pulse motion-reduce:animate-none">
+          <span className="sr-only">Cargando registros</span>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-12 rounded-md bg-cielo dark:bg-slate-800" />
+          ))}
         </div>
       ) : totalItems === 0 ? (
-        <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs font-normal">
-          {emptyMessage}
+        <div className="p-8 text-center text-gris dark:text-slate-400 text-base">
+          {oracion(emptyMessage)}
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-blue-50/70 dark:bg-slate-800/80 text-blue-900 dark:text-slate-300 font-semibold uppercase tracking-wider">
+          <div className="relative overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-gris dark:text-slate-400 border-b border-linea dark:border-slate-700">
                 <tr>
                   {columns.map((col, index) => (
                     <th
                       key={index}
-                      className={`py-2.5 px-3 ${col.className || ''} ${
-                        index === 0
-                          ? 'rounded-l-xl'
-                          : index === columns.length - 1
-                          ? 'rounded-r-xl'
-                          : ''
-                      }`}
+                      scope="col"
+                      className={`py-2.5 px-3 font-semibold ${col.className || ''}`}
                     >
                       {col.sort && sp?.onOrdenar ? (
-                        <div className={`flex items-center gap-1 flex-wrap ${col.className?.includes('text-center') ? 'justify-center' : ''}`}>
-                          <span>{col.header}</span>
+                        <div className={`flex items-center gap-x-1 whitespace-nowrap ${col.sort.length > 1 ? 'flex-wrap' : ''} ${col.className?.includes('text-center') ? 'justify-center' : ''}`}>
+                          <span className={col.sort.length > 1 ? 'w-full' : ''}>{oracion(col.header)}</span>
                           {col.sort.map(botonOrden)}
                         </div>
                       ) : (
-                        col.header
+                        oracion(col.header)
                       )}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-blue-50 dark:divide-slate-800 font-medium text-slate-800 dark:text-slate-200 uppercase">
+              <tbody className="divide-y divide-cielo dark:divide-slate-800 font-medium text-texto dark:text-slate-200">
                 {paginatedData.map((item, rowIdx) => (
                   <tr
                     key={rowIdx}
-                    className="hover:bg-blue-50/40 dark:hover:bg-slate-800/40 transition-colors"
+                    className="hover:bg-bruma dark:hover:bg-slate-800/40 transition-colors"
                   >
                     {columns.map((col, colIdx) => (
                       <td key={colIdx} className={`py-2.5 px-3 ${col.className || ''}`}>
@@ -145,57 +143,59 @@ export function FeatureTable<T>({
           </div>
 
           {/* Pagination Controls */}
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-gris dark:text-slate-400">
             <div>
               {totalItems > 0 ? (
                 <span>
-                  MOSTRANDO {startIndex + 1}-{endIndex} DE {totalItems} REGISTROS
+                  {startIndex + 1} a {endIndex} de {totalItems}
                 </span>
               ) : (
-                <span>0 REGISTROS</span>
+                <span>Sin registros</span>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {/* Rows Per Page Select */}
-              <div className="flex items-center gap-1.5">
-                <span>MOSTRAR:</span>
+              <label className="flex items-center gap-2">
+                <span>Mostrar</span>
                 <select
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="p-1 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 outline-none text-[10px]"
+                  className="h-11 px-2 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-200 text-sm"
                 >
                   <option value={20}>20</option>
                   <option value={50}>50</option>
                   <option value={100}>100</option>
                   {/* ponytail: el backend limita page_size a 100, sin TODOS en modo servidor */}
-                  {!sp && <option value={totalItems}>TODOS</option>}
+                  {!sp && <option value={totalItems}>Todos</option>}
                 </select>
-              </div>
+              </label>
 
               {/* Prev/Next buttons */}
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   disabled={activePage === 1 || loading}
+                  aria-label="Página anterior"
                   onClick={() => setCurrentPage(activePage - 1)}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-11 h-11 grid place-items-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
                 <span className="px-2">
-                  PÁG. {activePage} DE {totalPages}
+                  Página {activePage} de {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={activePage === totalPages || loading}
+                  aria-label="Página siguiente"
                   onClick={() => setCurrentPage(activePage + 1)}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-11 h-11 grid place-items-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
             </div>
