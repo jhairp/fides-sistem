@@ -40,7 +40,7 @@ export const Logo: React.FC<LogoProps> = ({ variante = 'completo', alt = 'Confé
     >
       {completo && <path className={relleno} d={LETRAS} />}
       <path className={relleno} d={paloma.cuerpo} />
-      <path className={tono === 'blanco' ? 'fill-blue-200' : 'fill-blue-400 dark:fill-blue-200'} d={paloma.alaMayor} />
+      <path className={{ auto: 'fill-blue-400 dark:fill-blue-200', color: 'fill-blue-400', blanco: 'fill-blue-200' }[tono]} d={paloma.alaMayor} />
       <path className="fill-blue-300" d={paloma.alaMenor} />
     </svg>
   );
