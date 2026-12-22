@@ -1,14 +1,31 @@
 <!doctype html>
+<!--
+  Rama solo para el servicio anterior de Render (fidessystem-frontend).
+  No fusionar en feat/deploy-vercel ni en main: el sitio nuevo dejaría de cargar la aplicación.
+-->
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#2465DC" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
     <title>Confé</title>
+    <style>
+      body { margin: 0; padding: 20vh 24px 0; font: 18px/1.5 system-ui, sans-serif; text-align: center; color: #1e293b; background: #fff; }
+      a { color: #2465dc; font-weight: 600; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <p>Nos mudamos a Confé. Te estamos llevando a la nueva dirección.</p>
+    <p><a id="enlace">Ir a Confé</a></p>
+    <noscript><p>Activa JavaScript en tu navegador para continuar a Confé.</p></noscript>
+    <script>
+      const NUEVA_DIRECCION = 'https://confe-jp.onrender.com';
+      // Render envía las rutas internas a /index.html; en el sitio nuevo equivale al inicio.
+      const ruta = location.pathname === '/index.html' ? '/' : location.pathname;
+      const destino = NUEVA_DIRECCION + ruta + location.search + location.hash;
+      document.getElementById('enlace').href = destino;
+      if (location.origin !== NUEVA_DIRECCION) location.replace(destino);
+    </script>
   </body>
 </html>
