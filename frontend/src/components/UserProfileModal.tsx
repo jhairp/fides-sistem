@@ -166,7 +166,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
             className="flex items-center gap-1.5 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 uppercase cursor-pointer hover:text-amber-500 transition-colors"
           >
             <Lock className="w-3.5 h-3.5" />
-            {showChangePassword ? 'OCULTAR CAMBIAR CONTRASEÑA' : 'CAMBIAR MI CONTRASEÑA'}
+            {showChangePassword ? 'Ocultar cambiar contraseña' : 'Cambiar mi contraseña'}
           </button>
 
           {showChangePassword && (
@@ -182,8 +182,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
               {passwordMsg && (
                 <p className={`text-[10px] font-bold ${passwordSuccess ? 'text-emerald-600' : 'text-rose-600'}`}>{passwordMsg}</p>
               )}
-              <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-[10px] uppercase cursor-pointer disabled:opacity-50">
-                {saving ? 'GUARDANDO...' : 'ACTUALIZAR CONTRASEÑA'}
+              <button type="submit" disabled={saving} className="px-4 py-1.5 rounded-lg bg-azul hover:bg-azul-fuerte text-white font-semibold text-sm cursor-pointer disabled:opacity-50">
+                {saving ? 'Guardando...' : 'Actualizar contraseña'}
               </button>
             </form>
           )}
@@ -197,9 +197,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
           </div>
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-black text-xs uppercase hover:bg-slate-800 cursor-pointer"
+            className="px-5 py-2.5 rounded-lg bg-azul hover:bg-azul-fuerte text-white font-semibold text-sm cursor-pointer"
           >
-            ENTENDIDO
+            Entendido
           </button>
         </div>
       </div>

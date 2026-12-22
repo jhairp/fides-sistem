@@ -69,19 +69,19 @@ const MainLayout: React.FC = () => {
   const defaultPath = getDefaultPathForRole(userRole);
 
   return (
-    <div className="min-h-screen bg-[#E0EBFF] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors">
-      <Navbar
+    <div className="min-h-screen bg-bruma dark:bg-slate-950 text-texto dark:text-slate-100 lg:flex">
+      <Sidebar
         isMobileMenuOpen={isMobileMenuOpen}
         setIsMobileMenuOpen={setIsMobileMenuOpen}
       />
 
-      <div className="flex flex-1 items-start gap-4 pr-4 max-w-[1600px] w-full mx-auto">
-        <Sidebar
+      <div className="flex-1 min-w-0">
+        <Navbar
           isMobileMenuOpen={isMobileMenuOpen}
           setIsMobileMenuOpen={setIsMobileMenuOpen}
         />
 
-        <main className="flex-1 my-2 py-2 w-full min-w-0">
+        <main className="max-w-[1600px] px-4 sm:px-6 xl:px-10 2xl:px-12 py-6 lg:pt-10 lg:pb-12">
           <Routes>
             <Route path="/" element={<Navigate to={defaultPath} replace />} />
             

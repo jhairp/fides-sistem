@@ -10,7 +10,12 @@ export interface NotificationItem {
   leido: boolean;
 }
 
-export const NotificationCenter: React.FC = () => {
+interface NotificationCenterProps {
+  /** Clases de posición del panel; por defecto se abre debajo del botón. */
+  posicionPanel?: string;
+}
+
+export const NotificationCenter: React.FC<NotificationCenterProps> = ({ posicionPanel = 'absolute right-0 mt-3' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
@@ -28,37 +33,36 @@ export const NotificationCenter: React.FC = () => {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2.5 rounded-xl bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700 transition-all border border-blue-100 dark:border-slate-700 cursor-pointer"
-        title="Centro de Notificaciones"
+        className="relative w-11 h-11 grid place-items-center rounded-lg text-texto dark:text-slate-200 hover:bg-azul-suave dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        title="Notificaciones"
+        aria-label="Notificaciones"
+        aria-expanded={isOpen}
       >
-        <Bell className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+        <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-5 h-5 px-1 text-[10px] font-black text-white bg-rose-600 rounded-full shadow-sm animate-pulse">
+          <span className="absolute top-0 right-0 flex items-center justify-center min-w-5 h-5 px-1 text-sm font-semibold text-white bg-anulada rounded-full">
             {unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-2xl z-50 overflow-hidden space-y-0">
-          <div className="p-4 bg-gradient-to-r from-blue-700 to-blue-600 text-white flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Bell className="w-4 h-4 text-amber-300" />
-              <h3 className="text-xs font-black uppercase tracking-wider">NOTIFICACIONES</h3>
-            </div>
+        <div className={`${posicionPanel} w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-slate-900 border border-linea dark:border-slate-800 shadow-xl z-50 overflow-hidden`}>
+          <div className="p-4 border-b border-linea dark:border-slate-800 flex items-center justify-between gap-3">
+            <h2 className="font-titulo text-xl font-extrabold">Notificaciones</h2>
             <div className="flex items-center space-x-2">
               {unreadCount > 0 && (
                 <button
                   onClick={markAllAsRead}
-                  className="text-[10px] font-extrabold uppercase bg-white/20 hover:bg-white/30 text-white px-2 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                  className="min-h-9 text-sm font-semibold text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 px-2 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                 >
-                  <Check className="w-3 h-3" /> MARCAR LEÍDAS
+                  <Check className="w-3 h-3" /> Marcar leídas
                 </button>
               )}
               {notifications.length > 0 && (
                 <button
                   onClick={clearAll}
-                  className="text-[10px] font-extrabold uppercase bg-white/20 hover:bg-white/30 text-white px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                  className="min-h-9 text-sm font-semibold text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 px-2 rounded-lg transition-colors cursor-pointer"
                   title="Limpiar todas"
                 >
                   <Trash2 className="w-3 h-3" />
@@ -69,9 +73,9 @@ export const NotificationCenter: React.FC = () => {
 
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {notifications.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 dark:text-slate-500 text-xs font-bold uppercase flex flex-col items-center justify-center gap-2">
-                <CheckCircle2 className="w-7 h-7 text-emerald-500/80" />
-                <span>NO TIENES NOTIFICACIONES PENDIENTES</span>
+              <div className="p-8 text-center text-gris dark:text-slate-400 text-base flex flex-col items-center justify-center gap-2">
+                <CheckCircle2 className="w-7 h-7 text-azul" />
+                <span>No tienes notificaciones pendientes</span>
               </div>
             ) : (
               notifications.map((n) => (
@@ -89,12 +93,12 @@ export const NotificationCenter: React.FC = () => {
                   </div>
                   <div className="flex-1 text-left">
                     <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-extrabold text-slate-900 dark:text-slate-100 uppercase">
+                      <p className="text-sm font-semibold">
                         {n.titulo}
                       </p>
-                      <span className="text-[9px] font-semibold text-slate-400">{n.tiempo}</span>
+                      <span className="text-sm text-gris dark:text-slate-400">{n.tiempo}</span>
                     </div>
-                    <p className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 uppercase leading-snug">
+                    <p className="text-sm text-gris dark:text-slate-300 mt-0.5">
                       {n.descripcion}
                     </p>
                   </div>
