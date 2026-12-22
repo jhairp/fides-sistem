@@ -21,8 +21,10 @@ Al construir o modificar pantallas en el frontend de FidesSystem, está **PROHIB
 - **Colores:** usar los tokens de `frontend/src/index.css` (`azul`, `azul-fuerte`, `texto`, `gris`, `linea`, `cielo`, `bruma`, etc.). El ámbar y los degradados no se usan en tablas, indicadores ni botones. `anulada` es solo para partidas anuladas y errores.
 - **Fuentes:** `font-titulo` (Alegreya Sans) para títulos, nombres de personas y números de libro, folio y partida; Archivo para el resto. La base es de 14 px (`text-base`) y ningún texto nuevo baja de 12 px (`text-xs`).
 - **Rótulos:** títulos, etiquetas y botones con mayúscula inicial, no en mayúsculas. Los datos se siguen guardando en MAYÚSCULAS; para mostrarlos como nombre propio se usa `nombrePropio` de `utils/texto.ts`.
-- **Barra superior y menú:** `Navbar.tsx` lleva el logo, la capilla, las notificaciones, el tema y la cuenta; `Sidebar.tsx` lleva solo las opciones. En teléfono, la cuenta pasa al menú.
+- **Barra superior y menú:** `Navbar.tsx` va en `azul` con el logo en blanco, la capilla al centro (`CapillasBarra.tsx`), las notificaciones, el tema y la cuenta; `Sidebar.tsx` lleva solo las opciones. En teléfono, la cuenta pasa al menú.
 - **Logo:** siempre con `components/common/Logo.tsx`. Con la palabra, mínimo 72 px de ancho; por debajo, solo la paloma (`variante="simbolo"`).
+- **Arco:** la forma `rounded-t-full` sobre `ingreso` se reserva para el ingreso, el inicio y el perfil.
+- **Gráficos:** bautismos en `azul` y matrimonios en `celeste` (en modo oscuro, `blue-400` y `teal-600`).
 - **Libro, folio y partida:** siempre con `components/common/Signatura.tsx`.
 
 ---
