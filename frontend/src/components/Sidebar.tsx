@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown, LogOut, Moon, Sun, X } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth';
@@ -48,15 +48,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
 
   const contenido = (
     <div className="flex flex-col min-h-full px-3 py-4">
-      <div className="lg:hidden flex items-center justify-between px-2.5">
-        <Logo className="w-26" />
+      <div className="lg:hidden flex items-center gap-2 -mt-2">
         <button
           onClick={() => setIsMobileMenuOpen(false)}
           aria-label="Cerrar menú"
-          className="lg:hidden w-11 h-11 grid place-items-center rounded-lg text-azul dark:text-slate-100 hover:bg-azul-suave dark:hover:bg-slate-800 cursor-pointer"
+          className="w-10 h-10 -ml-1 grid place-items-center rounded-lg text-azul dark:text-slate-100 hover:bg-azul-suave dark:hover:bg-slate-800 cursor-pointer"
         >
           <X className="w-6 h-6" />
         </button>
+        <Link to="/" onClick={() => setIsMobileMenuOpen(false)} aria-label="Confé, ir al inicio" className="py-1 rounded-lg">
+          <Logo alt="" className="w-24 -mt-1" />
+        </Link>
       </div>
 
       {capillas.length > 0 && (

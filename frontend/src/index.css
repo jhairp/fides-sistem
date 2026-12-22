@@ -145,7 +145,6 @@ html.dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
 }
 
 /* Sobre la barra azul, el foco va en blanco */
-.barra-marca > * > :where(a, button):focus-visible,
-.barra-marca [aria-expanded]:focus-visible {
+.barra-marca :is(a, button):focus-visible {
   outline-color: #FFFFFF;
 }
