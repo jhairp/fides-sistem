@@ -10,12 +10,7 @@ export interface NotificationItem {
   leido: boolean;
 }
 
-interface NotificationCenterProps {
-  /** Clases de posición del panel; por defecto se abre debajo del botón. */
-  posicionPanel?: string;
-}
-
-export const NotificationCenter: React.FC<NotificationCenterProps> = ({ posicionPanel = 'absolute right-0 mt-3' }) => {
+export const NotificationCenter: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
@@ -33,7 +28,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ posicion
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative w-11 h-11 grid place-items-center rounded-lg text-texto dark:text-slate-200 hover:bg-azul-suave dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        className="relative w-11 h-11 lg:w-10 lg:h-10 grid place-items-center rounded-lg text-texto dark:text-slate-200 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer"
         title="Notificaciones"
         aria-label="Notificaciones"
         aria-expanded={isOpen}
@@ -47,7 +42,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ posicion
       </button>
 
       {isOpen && (
-        <div className={`${posicionPanel} w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-slate-900 border border-linea dark:border-slate-800 shadow-xl z-50 overflow-hidden`}>
+        <div className="absolute right-0 mt-3 w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-slate-900 border border-linea dark:border-slate-800 shadow-xl z-50 overflow-hidden">
           <div className="p-4 border-b border-linea dark:border-slate-800 flex items-center justify-between gap-3">
             <h2 className="font-titulo text-xl font-extrabold">Notificaciones</h2>
             <div className="flex items-center space-x-2">

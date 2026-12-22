@@ -5,9 +5,9 @@ import { ChevronDown, LogOut, Moon, Sun, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import { NAV_SECTIONS, type NavItem, type UserRole } from '../utils/navigationConfig';
+import { capillasVisibles, NOMBRE_ROL } from '../utils/cuenta';
 import { nombrePropio } from '../utils/texto';
 import { Logo } from './common/Logo';
-import { NotificationCenter } from './NotificationCenter';
 import { UserProfileModal } from './UserProfileModal';
 
 interface SidebarProps {
@@ -15,19 +15,9 @@ interface SidebarProps {
   setIsMobileMenuOpen: (open: boolean) => void;
 }
 
-const filaCls = 'w-full min-h-11 px-3 flex items-center gap-3 rounded-lg text-base font-medium text-left transition-colors cursor-pointer';
+const filaCls = 'w-full min-h-10 lg:min-h-9 px-3 flex items-center gap-2.5 rounded-lg text-base font-medium text-left transition-colors cursor-pointer';
 const reposoCls = 'text-texto dark:text-slate-300 hover:bg-azul-suave dark:hover:bg-slate-800';
 const botonPieCls = 'w-11 h-11 grid place-items-center rounded-lg text-texto dark:text-slate-200 hover:bg-azul-suave dark:hover:bg-slate-800 transition-colors cursor-pointer';
-
-const NOMBRE_ROL: Record<UserRole, string> = {
-  SUPERADMIN: 'Superadministrador',
-  ADMINISTRADOR: 'Administrador',
-  PARROCO: 'Párroco',
-  RECTOR: 'Rector',
-  SACERDOTE: 'Sacerdote',
-  SECRETARIO: 'Secretario',
-  FELIGRES: 'Feligrés',
-};
 
 export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileMenuOpen }) => {
   const { pathname } = useLocation();
@@ -42,27 +32,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
     .map((seccion) => ({ ...seccion, items: seccion.items.filter((item) => item.roles.includes(role)) }))
     .filter((seccion) => seccion.items.length > 0);
 
-  // Solo informativo: la jurisdicción la aplica el backend según las capillas asignadas
-  const capillas = user?.capillas?.length
-    ? user.capillas.map((c) => nombrePropio(c.nombre))
-    : [role === 'SUPERADMIN' || role === 'ADMINISTRADOR' ? 'Todas las capillas' : 'Sin capilla asignada'];
+  const capillas = capillasVisibles(role, user?.capillas);
 
   const enlace = ({ id, path, label, icon: Icono }: NavItem, dentroDeGrupo = false) => (
     <NavLink
       key={id}
       to={path}
       onClick={() => setIsMobileMenuOpen(false)}
-      className={({ isActive }) => `${filaCls} ${dentroDeGrupo ? 'pl-11' : ''} ${isActive ? 'bg-azul text-white' : reposoCls}`}
+      className={({ isActive }) => `${filaCls} ${dentroDeGrupo ? 'pl-10' : ''} ${isActive ? 'bg-azul text-white' : reposoCls}`}
     >
-      {!dentroDeGrupo && <Icono className="w-5 h-5 shrink-0" />}
+      {!dentroDeGrupo && <Icono className="w-4.5 h-4.5 shrink-0" />}
       <span className="min-w-0">{label}</span>
     </NavLink>
   );
 
   const contenido = (
-    <div className="flex flex-col min-h-full px-3.5 py-5">
-      <div className="flex items-center justify-between px-2.5">
-        <Logo className="w-32" />
+    <div className="flex flex-col min-h-full px-3 py-4">
+      <div className="lg:hidden flex items-center justify-between px-2.5">
+        <Logo className="w-26" />
         <button
           onClick={() => setIsMobileMenuOpen(false)}
           aria-label="Cerrar menú"
@@ -72,14 +59,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
         </button>
       </div>
 
-      {role !== 'FELIGRES' && (
-        <ul className="mt-4 px-2.5 text-sm text-gris dark:text-slate-400">
+      {capillas.length > 0 && (
+        <ul className="lg:hidden mt-4 px-2.5 text-sm text-gris dark:text-slate-400">
           {capillas.slice(0, 3).map((nombre) => <li key={nombre}>{nombre}</li>)}
           {capillas.length > 3 && <li title={capillas.slice(3).join(', ')}>y {capillas.length - 3} más</li>}
         </ul>
       )}
 
-      <nav aria-label="Principal" className="mt-4 pt-4 border-t border-linea dark:border-slate-800 space-y-0.5">
+      <nav aria-label="Principal" className="mt-4 pt-4 border-t border-linea dark:border-slate-800 lg:mt-0 lg:pt-0 lg:border-t-0 space-y-0.5">
         {secciones.map(({ label, icon: IconoGrupo, items }, i) => {
           if (!label) return <div key={i} className="space-y-0.5">{items.map((item) => enlace(item))}</div>;
           // Un grupo sin ícono no se pliega; el feligrés solo tiene dos opciones y las ve siempre
@@ -99,7 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
                 aria-expanded={abierto}
                 className={`${filaCls} ${reposoCls}`}
               >
-                <IconoGrupo className="w-5 h-5 shrink-0" />
+                <IconoGrupo className="w-4.5 h-4.5 shrink-0" />
                 <span className="flex-1">{label}</span>
                 <ChevronDown className={`w-4 h-4 transition-transform ${abierto ? 'rotate-180' : ''}`} />
               </button>
@@ -109,7 +96,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
         })}
       </nav>
 
-      <div className="mt-auto pt-6">
+      {/* En escritorio, la cuenta está en la barra superior */}
+      <div className="lg:hidden mt-auto pt-6">
         <div className="pt-3 border-t border-linea dark:border-slate-800">
           <button onClick={() => setPerfilAbierto(true)} title="Ver mi perfil" className={`${filaCls} ${reposoCls} py-1.5 px-2.5`}>
             <span className="min-w-0 leading-tight">
@@ -118,7 +106,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
             </span>
           </button>
           <div className="mt-1 flex items-center gap-1">
-            <NotificationCenter posicionPanel="fixed left-4 bottom-20" />
             <button
               onClick={toggleTheme}
               className={botonPieCls}
@@ -139,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
 
   return (
     <>
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen overflow-y-auto bg-menu dark:bg-slate-900">
+      <aside className="hidden lg:block w-56 shrink-0 sticky top-15 h-[calc(100vh-3.75rem)] overflow-y-auto bg-menu dark:bg-slate-900">
         {contenido}
       </aside>
 
