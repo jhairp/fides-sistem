@@ -11,6 +11,25 @@ RELLENOS = {'', 'NINGUNA', 'NINGUNO', 'NNGUNA', 'NIGUNA', 'SIN DATOS', 'SIN DATO
 PARTICULAS = {'DE', 'DEL', 'LA', 'LAS', 'LOS', 'VAN', 'VON', 'DER', 'DEN', 'DI', 'DA'}
 TITULOS = {'P', 'PBRO', 'PADRE', 'RP', 'R', 'HNO', 'DIAC', 'MONS', 'ARZ', 'FR', 'FRAY', 'MG'}
 ORDENES = r'\b(O\.? ?S\.? ?A|O\.? ?F\.? ?M|O\.? ?P|C\.? ?S\.? ?S\.? ?R|S\.? ?J|S\.? ?I|PASIONISTA)\b\.?'
+# Variantes del mismo sacerdote que la comparación automática no une (mismos libros y años; revisado 2026-12-22)
+ALIAS_SACERDOTES = {
+    'PABLO AGRAMON': 'PABLO AGRAMONT SANGA',
+    'PABLO AGRAMONT': 'PABLO AGRAMONT SANGA',
+    'JAIME FERNANDEZ': 'JAIME FERNANDEZ RIVEROS',
+    'MARCELO RAMIREZ': 'MARCELO RAMIREZ SIMON',
+    'TEODODO GEUTJES': 'TEODORO GEUTGES',
+    'TEODORO GUTJES': 'TEODORO GEUTGES',
+    'MARCUS MEIJER': 'MARCUS MEYER',
+    'M ARCUS MEYER': 'MARCUS MEYER',
+    'JAIME POTSMAN': 'JAIME POSTMA',
+    'LAMBERTO GELIEN': 'LAMBERTO GIELEN',
+    'J AMESZ': 'JUAN AMESZ',
+    'ARTHUR VIAMA F': 'ARTHUR VIANNA F',
+    'HECTOR ESPINO': 'HECTOR ESPINO CORO',
+    'JULIO CRUZ': 'JULIO CRUZ DURAN',
+    'JORGE SALDIAS': 'JORGE SALDIAS PEDRAZA',
+    'ENRIQUE EBBING': 'JUAN ENRIQUE EBBING',
+}
 
 _ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', '0': ''}
 _TEXTO = re.compile(r"[^'\\]*")

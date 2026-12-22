@@ -90,6 +90,13 @@ class ImportarTrinidadTests(TestCase):
         self.assertEqual(LibroSacramentalModel.objects.get().numero_libro, '5')
         self.assertEqual(PersonaModel.objects.filter(tipo_persona='SACERDOTE').count(), 1)
 
+    def test_variante_revisada_va_al_sacerdote_completo(self):
+        completo = PersonaModel.objects.create(nombres='PABLO', apellido_paterno='AGRAMONT', apellido_materno='SANGA',
+                                               tipo_persona='SACERDOTE')
+        PersonaModel.objects.create(nombres='PABLO', apellido_paterno='AGRAMONT', tipo_persona='SACERDOTE')
+        self.importar([{**BAUTISMO, 'parish_priest': 'DIAC. PABLO AGRAMON'}], [PERSONA])
+        self.assertEqual(PartidaBaseModel.objects.get().sacerdote_celebrante, completo)
+
     def test_aparta_conflictos_y_fecha_de_relleno(self):
         otra = {**PERSONA, 'id': 2, 'first_name': 'ROSA'}
         apartadas = self.importar(

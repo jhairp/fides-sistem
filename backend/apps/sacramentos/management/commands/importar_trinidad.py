@@ -7,7 +7,7 @@ Importa el backup MySQL del sistema anterior de la parroquia a su sede:
 - Las copias de una partida (mismo libro, folio, partida y titular) se unen y se conservan las notas de todas.
 - No se cargan (apartadas.csv): sin libro/folio/partida, mismo asiento con titulares distintos, o fecha de relleno.
 - Datos dudosos: se cargan con 'REVISAR: ...' en la nota interna, que no se imprime en el certificado (revisar.csv).
-- Sacerdotes: usa los ya registrados (mismo nombre o error de tipeo) y crea los que faltan (sacerdotes.csv).
+- Sacerdotes: usa los ya registrados (mismo nombre, variante o error de tipeo) y crea los que faltan (sacerdotes.csv).
 - Todo o nada (una transacción). Idempotente por legacy_source/legacy_ref. --simular hace todo y lo revierte.
 """
 import csv
@@ -25,7 +25,8 @@ from apps.sacramentos.adapters.secondary.models import (
     PartidaMatrimonioModel, PersonaModel,
 )
 from apps.sacramentos.domain.importacion_trinidad import (
-    buscar_sacerdote, clave, leer_tablas, limpiar, nombre_sacerdote, numero_libro, separar_apellidos, separar_nombre,
+    ALIAS_SACERDOTES, buscar_sacerdote, clave, leer_tablas, limpiar, nombre_sacerdote, numero_libro, separar_apellidos,
+    separar_nombre,
 )
 
 LOTE = 5000
@@ -87,18 +88,20 @@ class Command(BaseCommand):
             usos.update(n for r in datos[tabla] if (n := nombre_sacerdote(r['parish_priest'])))
         nuevos = []
         for nombre, veces in usos.most_common():
-            encontrada, motivo = buscar_sacerdote(nombre, self.sacerdotes)
+            buscado = ALIAS_SACERDOTES.get(clave(nombre), nombre)
+            encontrada, motivo = buscar_sacerdote(buscado, self.sacerdotes)
             if motivo in ('IGUAL', 'TIPEO'):
                 persona = self.sacerdotes[encontrada]
                 accion = 'YA REGISTRADO' if encontrada in self.ya_registrados else 'NUEVO'
             else:
-                nombres, paterno, materno = separar_nombre(nombre)
-                persona = self._persona(nombres, paterno, materno, 'SACERDOTE', 'st_sacerdote', clave(nombre)[:80],
+                nombres, paterno, materno = separar_nombre(buscado)
+                persona = self._persona(nombres, paterno, materno, 'SACERDOTE', 'st_sacerdote', clave(buscado)[:80],
                                         sexo='M', estado_civil='CONSAGRADO')
-                self.sacerdotes[clave(nombre)] = persona
+                self.sacerdotes[clave(buscado)] = persona
                 nuevos.append(persona)
                 accion = 'NUEVO'
-            self.cruce[nombre] = (persona, veces, accion, motivo or '', encontrada if motivo == 'POSIBLE' else '')
+            self.cruce[nombre] = (persona, veces, accion, 'VARIANTE' if buscado != nombre else motivo or '',
+                                  encontrada if motivo == 'POSIBLE' else '')
         PersonaModel.objects.bulk_create([p for p in nuevos if p._state.adding])
 
     def _sacerdote(self, texto):
