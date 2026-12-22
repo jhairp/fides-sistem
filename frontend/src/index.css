@@ -2,41 +2,127 @@
 
 @variant dark (&:where(.dark, .dark *));
 
-:root {
-  --color-primary-blue: #1D63C6;
-  --color-accent-blue: #0066FF;
-  --color-dark-navy: #0A2563;
-  --color-steel-gray: #4E6178;
-  --color-soft-ice: #E0EBFF;
-  --color-white: #FFFFFF;
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("./assets/fonts/alegreya-sans-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("./assets/fonts/alegreya-sans-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo";
+  src: url("./assets/fonts/archivo-latin-400-normal.woff2") format("woff2");
   font-weight: 400;
+  font-display: swap;
 }
 
-/* Light Theme Styling */
-html:not(.dark) body {
-  background-color: #E0EBFF;
-  color: #0A2563;
+@font-face {
+  font-family: "Archivo";
+  src: url("./assets/fonts/archivo-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
 }
 
-/* Dark Theme Styling */
+@font-face {
+  font-family: "Archivo";
+  src: url("./assets/fonts/archivo-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo";
+  src: url("./assets/fonts/archivo-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Marca Confé. Los tokens con nombre son los de la guía de diseño. */
+@theme {
+  --font-sans: "Archivo", system-ui, Arial, sans-serif;
+  --font-titulo: "Alegreya Sans", "Archivo", system-ui, sans-serif;
+
+  --color-azul: #2465DC;
+  --color-azul-fuerte: #1F5AC8;
+  --color-azul-suave: #CFE1FF;
+  --color-texto: #274472;
+  --color-gris: #51658A;
+  --color-borde-campo: #7186AB;
+  --color-linea: #CFDFF7;
+  --color-ingreso: #D6E6FF;
+  --color-cielo: #E1EDFF;
+  --color-menu: #EAF2FF;
+  --color-bruma: #F5F9FF;
+  --color-celeste: #1A9BBB;
+  --color-anulada: #9B1C1C;
+  --color-anulada-suave: #FBE4E4;
+
+  /* La escala azul de Tailwind pasa a la marca: las pantallas que ya usan blue-* la heredan */
+  --color-blue-50: #F5F9FF;
+  --color-blue-100: #E1EDFF;
+  --color-blue-200: #CFE1FF;
+  --color-blue-300: #A9CBFC;
+  --color-blue-400: #5C96F2;
+  --color-blue-500: #2D6CE0;
+  --color-blue-600: #2465DC;
+  --color-blue-700: #1F5AC8;
+  --color-blue-800: #274E94;
+  --color-blue-900: #274472;
+  --color-blue-950: #1B3157;
+
+  /* Ningún texto de interfaz baja de 14 px */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
+}
+
+/* En modo claro los grises toman el tono azul de la marca; el modo oscuro conserva los originales */
+html:not(.dark) {
+  --color-slate-50: #F5F9FF;
+  --color-slate-100: #EAF2FF;
+  --color-slate-200: #CFDFF7;
+  --color-slate-300: #A9BCDD;
+  --color-slate-400: #5F739A;
+  --color-slate-500: #51658A;
+  --color-slate-600: #44597F;
+  --color-slate-700: #35507C;
+  --color-slate-800: #2D4976;
+  --color-slate-900: #274472;
+  --color-slate-950: #223C66;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--color-bruma);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+}
+
 html.dark body {
   background-color: #050E21;
   color: #F0F6FF;
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
 #root {
   width: 100%;
   min-height: 100vh;
-  margin: 0;
-  padding: 0;
+}
+
+/* Foco visible en todo control */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-azul-fuerte);
+  outline-offset: 2px;
+}
+
+html.dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: var(--color-blue-300);
 }
