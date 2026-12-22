@@ -134,81 +134,91 @@ TEXTO_LEGAL_BAUTISMO = (
 )
 
 
+PT = 0.3528  # mm por punto: y = línea base del modelo - tamaño
+
+
+def _y(base, tam=11):
+    """Arriba de la caja a partir de la línea base medida en el modelo de Word (mm)."""
+    return round(base - tam * PT, 1)
+
+
 def base_bautismo():
-    """El formato que ya imprimía el sistema (cuerpo completo sobre la hoja membretada)."""
-    x = 25
+    """Modelo de Word "CERTIFICADO OFICIAL DE BAUTISMO" del Santuario (Arial; cuerpo sobre la hoja membretada)."""
+    x = 30
+    n = dict(negrita=True)
     e = [
         texto(15, 14, ARQUIDIOCESIS, 15, negrita=True, fuente='Times', alineacion='centro', ancho=180, imprimir=False),
-        texto(25, 31, 'CERTIFICADO OFICIAL DE BAUTISMO', 18, negrita=True, alineacion='centro', ancho=160),
-        campo(x, 46, 'capilla', 'IGLESIA PARROQUIAL DE:'),
-        campo(x, 54, 'presbitero', 'El Suscrito Presbítero:'),
-        texto(x, 62, 'CERTIFICA:', negrita=True),
-        campo(x, 70, 'libro', 'Que en el libro:'),
-        campo(70, 70, 'folio', 'De Bautismo De Este Archivo Parroquial, Página:'),
-        campo(x, 78, 'partida', 'Número:'),
-        texto(70, 78, 'se halla inscrita la partida bautismal de:', negrita=True),
-        campo(40, 88, 'titular', tamano=14, negrita=True, alineacion='centro', ancho=145, ajustar=True),
-        linea(40, 94.5, 145),
-        texto(40, 95.5, 'Apellidos y Nombres', 8, alineacion='centro', ancho=145),
-        campo(x, 104, 'fecha_sacramento', 'Fecha de bautismo:'),
-        campo(x, 112, 'lugar_nacimiento', 'Lugar de nacimiento:'),
-        campo(x, 120, 'fecha_nacimiento', 'Fecha de nacimiento:'),
-        campo(x, 128, 'padre', 'Padre:'),
-        campo(x, 136, 'madre', 'Madre:'),
-        campo(x, 144, 'padrino', 'Padrino:'),
-        campo(x, 152, 'madrina', 'Madrina:'),
-        campo(x, 160, 'reg_civil_oficialia', 'Oficialía de registro civil:'),
-        campo(110, 160, 'reg_civil_libro', 'libro:'),
-        campo(150, 160, 'reg_civil_partida', 'partida:'),
-        campo(x, 168, 'certificador', 'Certifica:'),
-        campo(x, 176, 'notas', 'Notas marginales:', tamano=10, ancho=160),
-        texto(30, 192, TEXTO_LEGAL_BAUTISMO, 9, ancho=150),
-        campo(x, 214, 'lugar_fecha_emision', tamano=12, negrita=True),
+        texto(x, _y(59.0, 22), 'CERTIFICADO OFICIAL DE BAUTISMO', 22, negrita=True, alineacion='centro', ancho=150),
+        texto(x, _y(73.3), 'IGLESIA PARROQUIAL DE:', negrita=True),
+        campo(92.5, _y(73.3), 'capilla', **n),
+        campo(x, _y(81.9), 'presbitero', 'El Suscrito Presbítero:'),
+        texto(x, _y(90.5), 'CERTIFICA:', negrita=True),
+        campo(x, _y(99.2), 'libro', 'Que en el libro:', **n),
+        campo(69, _y(99.2), 'folio', 'De Bautismo De Este Archivo Parroquial, Página:'),
+        campo(x, _y(107.8), 'partida', 'Número:', **n),
+        texto(62.1, _y(107.8), 'se halla inscrita la partida bautismal de:', negrita=True),
+        campo(43.3, _y(116.8, 12), 'titular', tamano=12, negrita=True, alineacion='centro', ancho=151.8, ajustar=True),
+        linea(43.3, 119, 151.8),
+        texto(x, _y(124.6, 8), 'Apellidos y Nombres', 8, alineacion='centro', ancho=150),
+        campo(x, _y(132.8), 'fecha_sacramento', 'Fecha de bautismo:', **n),
+        campo(x, _y(141.5), 'lugar_nacimiento', 'Lugar de nacimiento:', **n),
+        campo(x, _y(150.1), 'fecha_nacimiento', 'Fecha de nacimiento:', **n),
+        campo(x, _y(158.8), 'padre', 'Padre:', **n),
+        campo(x, _y(167.4), 'madre', 'Madre:', **n),
+        campo(x, _y(176.1), 'padrino', 'Padrino:', **n),
+        campo(x, _y(184.7), 'madrina', 'Madrina:', **n),
+        campo(x, _y(193.3), 'reg_civil_oficialia', 'Oficialía de registro civil:', **n),
+        campo(92.5, _y(193.3), 'reg_civil_libro', 'libro:', **n),
+        campo(135.5, _y(193.3), 'reg_civil_partida', 'Partida:', **n),
+        campo(x, _y(202.0), 'certificador', 'Certifica:', **n),
+        campo(x, _y(210.6), 'notas', 'Notas marginales:', ancho=150, **n),
+        texto(31.9, _y(218.6, 9), TEXTO_LEGAL_BAUTISMO, 9, ancho=129),
+        campo(x, _y(240.3, 14), 'lugar_fecha_emision', tamano=14, negrita=True),
     ]
     return _numerar(e)
 
 
 def base_matrimonio():
-    """Modelo oficial del certificado de matrimonio cristiano católico (Arquidiócesis de La Paz)."""
-    x, t = 19.7, 12
+    """Modelo de Word "CERTIFICADO OFICIAL DE MATRIMONIO CRISTIANO CATÓLICO" del Santuario (Times New Roman)."""
+    x = 20
+    n = dict(negrita=True, fuente='Times')
     e = [
         texto(15, 11.4, ARQUIDIOCESIS, 16, negrita=True, fuente='Times', alineacion='centro', ancho=180,
               imprimir=False),
         texto(148, 19.6, 'Nº ________', 14, imprimir=False),
-        texto(15, 29.5, 'CERTIFICADO OFICIAL DE MATRIMONIO CRISTIANO CATÓLICO', 15, negrita=True,
-              alineacion='centro', ancho=180),
-        texto(x, 44.8, 'IGLESIA PARROQUIAL DE:', t, negrita=True),
-        campo(80.6, 44.8, 'capilla', tamano=t, negrita=True),
-        texto(x, 53.2, 'El suscrito presbítero:', t, negrita=True),
-        campo(93.8, 53.2, 'presbitero', tamano=t, negrita=True),
-        texto(x, 61.5, 'De esta Parroquia, CERTIFICA:', t, negrita=True),
-        campo(x, 70, 'libro', 'Que en el Libro de Matrimonios Nº', tamano=t, negrita=True),
-        campo(104, 70, 'folio', 'Página:', tamano=t, negrita=True),
-        campo(145, 70, 'partida', 'Número:', tamano=t, negrita=True),
-        texto(x, 78.5, 'Se halla inscrita la siguiente Partida Matrimonial:', t, negrita=True),
-        campo(x, 86.8, 'fecha_sacramento', 'Fecha de matrimonio:', tamano=t, negrita=True),
-        campo(36, 95.4, 'novio', tamano=16, negrita=True, alineacion='centro', ancho=150, ajustar=True),
-        linea(36, 102.5, 150),
-        texto(36, 104.5, 'Apellidos y nombres del esposo', 9, alineacion='centro', ancho=150),
-        campo(x, 113.8, 'bautismo_novio', 'Bautizado en la parroquia de:', tamano=t, negrita=True),
-        campo(x, 122.2, 'padre_novio', 'Padre:', tamano=t, negrita=True),
-        campo(x, 130.6, 'madre_novio', 'Madre:', tamano=t, negrita=True),
-        campo(38, 138.7, 'novia', tamano=16, negrita=True, alineacion='centro', ancho=148, ajustar=True),
-        linea(38, 145.8, 148),
-        texto(38, 147.8, 'Apellidos y nombres de la esposa', 9, alineacion='centro', ancho=148),
-        campo(x, 157.6, 'bautismo_novia', 'Bautizada en la parroquia de:', tamano=t, negrita=True),
-        campo(x, 165.8, 'padre_novia', 'Padre:', tamano=t, negrita=True),
-        campo(x, 174.2, 'madre_novia', 'Madre:', tamano=t, negrita=True),
-        campo(x, 182.6, 'padrino', 'Padrino:', tamano=t, negrita=True),
-        campo(x, 191.1, 'madrina', 'Madrina:', tamano=t, negrita=True),
-        campo(x, 199.6, 'civil_lugar_fecha', 'Lugar y fecha de matrimonio civil:', tamano=t, negrita=True),
-        campo(x, 208, 'reg_civil_oficialia', 'Oficialía del registro civil:', tamano=t, negrita=True),
-        campo(84, 208, 'reg_civil_libro', 'libro:', tamano=t, negrita=True),
-        campo(118, 208, 'reg_civil_partida', 'partida:', tamano=t, negrita=True),
-        campo(x, 216.5, 'certificador', 'Certificado por:', tamano=t, negrita=True),
-        campo(x, 224.8, 'notas', 'Notas marginales:', tamano=t, negrita=True, ancho=172),
-        campo(x, 233.3, 'lugar_fecha_emision', tamano=t, negrita=True),
-        texto(10, 242, PIE_OFICIAL, 8, cursiva=True, ancho=190, imprimir=False),
+        texto(x, _y(46.7, 14), 'CERTIFICADO OFICIAL DE MATRIMONIO CRISTIANO CATÓLICO', 14, alineacion='centro',
+              ancho=178.4, **n),
+        texto(x, _y(60.0), 'IGLESIA PARROQUIAL DE:', **n),
+        campo(82.5, _y(60.0), 'capilla', **n),
+        texto(x, _y(68.6), 'El suscrito presbítero:', **n),
+        campo(82.5, _y(68.6), 'presbitero', **n),
+        texto(x, _y(77.3), 'De esta parroquia, CERTIFICA:', **n),
+        campo(x, _y(85.9), 'libro', 'Que en el libro de matrimonios Nº:', **n),
+        campo(101.8, _y(85.9), 'folio', 'página:', **n),
+        campo(146, _y(85.9), 'partida', 'número:', **n),
+        texto(x, _y(94.6), 'Se halla inscrita la siguiente partida matrimonial:', **n),
+        campo(106.2, _y(94.6), 'fecha_sacramento', 'Fecha de matrimonio:', **n),
+        campo(24.4, _y(104.2, 14), 'novio', tamano=14, alineacion='centro', ancho=169.6, ajustar=True, **n),
+        linea(37.4, 107.2, 153.5),
+        texto(x, _y(112.6, 9), 'Apellidos y nombres del esposo', 9, fuente='Times', alineacion='centro', ancho=178.4),
+        campo(x, _y(121.0), 'bautismo_novio', 'Bautizado en la parroquia de:', **n),
+        campo(x, _y(129.6), 'padre_novio', 'Padre:', **n),
+        campo(x, _y(138.3), 'madre_novio', 'Madre:', **n),
+        campo(24.4, _y(147.9, 14), 'novia', tamano=14, alineacion='centro', ancho=169.6, ajustar=True, **n),
+        linea(38.4, 150.5, 153.6),
+        texto(x, _y(156.3, 9), 'Apellidos y nombres de la esposa', 9, fuente='Times', alineacion='centro', ancho=178.4),
+        campo(x, _y(164.7), 'bautismo_novia', 'Bautizada en la parroquia de:', **n),
+        campo(x, _y(173.3), 'padre_novia', 'Padre:', **n),
+        campo(x, _y(182.0), 'madre_novia', 'Madre:', **n),
+        campo(x, _y(190.6), 'padrino', 'Padrino:', **n),
+        campo(x, _y(199.3), 'madrina', 'Madrina:', **n),
+        campo(x, _y(207.9), 'civil_lugar_fecha', 'Lugar y fecha de matrimonio civil:', **n),
+        campo(x, _y(216.6), 'reg_civil_oficialia', 'Oficialía del registro civil:', **n),
+        campo(95, _y(216.6), 'reg_civil_libro', 'libro:', **n),
+        campo(132.4, _y(216.6), 'reg_civil_partida', 'partida:', **n),
+        campo(x, _y(225.2), 'certificador', 'Certificado por:', **n),
+        campo(x, _y(233.8), 'notas', 'Notas marginales:', ancho=178, **n),
+        campo(x, _y(242.8, 12), 'lugar_fecha_emision', tamano=12, **n),
     ]
     return _numerar(e)
 
