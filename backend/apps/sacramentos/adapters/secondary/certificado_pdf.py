@@ -91,8 +91,8 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
                                           bool(e.get('cursiva')))
             else:
                 etiqueta, valor, fuente_et = '', str(e.get('texto') or ''), fuente
-                if e.get('ajustar') and ancho > 0:
-                    tam = self._tamano_que_cabe(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
+            if e.get('ajustar') and ancho > 0:
+                tam = self._tamano_que_cabe(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
             self._texto(c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, e.get('alineacion') or 'izquierda')
 
         c.showPage()
