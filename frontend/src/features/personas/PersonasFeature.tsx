@@ -36,15 +36,16 @@ export const PersonasFeature: React.FC = () => {
   const [editando, setEditando] = useState<Persona | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState('FIEL'); // titulares; padres y padrinos son la mayoría de las fichas
   const pag = usePaginacionServidor(20, () => setLoading(true));
   const { page, pageSize } = pag.tabla;
   const { setTotalItems } = pag;
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
   const cargar = useCallback(
-    (search: string, estado: string, pagina: number, tamano: number) =>
+    (search: string, estado: string, tipo_persona: string, pagina: number, tamano: number) =>
       personasService
-        .getPersonas({ search, estado, page: pagina, page_size: tamano })
+        .getPersonas({ search, estado, tipo_persona, page: pagina, page_size: tamano })
         .then((r) => { setPersonas(r.results); setTotal(r.count); setTotalItems(r.count); })
         .catch((err) => triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDIERON CARGAR LAS PERSONAS'), 3000))
         .finally(() => setLoading(false)),
@@ -52,13 +53,13 @@ export const PersonasFeature: React.FC = () => {
   );
 
   useEffect(() => {
-    const t = setTimeout(() => cargar(searchTerm.trim(), filtroEstado, page, pageSize), 350);
+    const t = setTimeout(() => cargar(searchTerm.trim(), filtroEstado, filtroTipo, page, pageSize), 350);
     return () => clearTimeout(t);
-  }, [searchTerm, filtroEstado, page, pageSize, cargar]);
+  }, [searchTerm, filtroEstado, filtroTipo, page, pageSize, cargar]);
 
   const recargar = () => {
     setLoading(true);
-    cargar(searchTerm.trim(), filtroEstado, page, pageSize);
+    cargar(searchTerm.trim(), filtroEstado, filtroTipo, page, pageSize);
   };
 
   const guardar = async (p: Persona) => {
@@ -161,6 +162,11 @@ export const PersonasFeature: React.FC = () => {
         onSearchTermChange={(v) => { setSearchTerm(v); pag.irAPrimera(); }}
         placeholder="BUSCAR POR NOMBRE O CI..."
         selectFilters={[{
+          value: filtroTipo,
+          onChange: (v) => { setFiltroTipo(v); pag.irAPrimera(); },
+          placeholder: 'TODOS LOS TIPOS',
+          options: Object.entries(TIPOS).map(([value, label]) => ({ label, value })),
+        }, {
           value: filtroEstado,
           onChange: (v) => { setFiltroEstado(v); pag.irAPrimera(); },
           placeholder: 'TODOS LOS ESTADOS',

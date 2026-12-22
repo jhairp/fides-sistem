@@ -32,8 +32,14 @@ export const partidasService = {
     return res.data;
   },
   getSacerdotes: async (): Promise<Persona[]> => {
-    const res = await apiClient.get('/sacramentos/personas/', { params: { tipo_persona: 'SACERDOTE', page_size: 100 } });
-    return res.data.results || res.data;
+    // La API entrega 100 por página como máximo y hay más sacerdotes que eso
+    const pagina = async (page: number) =>
+      (await apiClient.get('/sacramentos/personas/', { params: { tipo_persona: 'SACERDOTE', page, page_size: 100 } })).data;
+    const primera = await pagina(1);
+    if (!primera.results) return primera;
+    const paginas = Math.ceil(primera.count / 100);
+    const resto = await Promise.all(Array.from({ length: Math.max(paginas - 1, 0) }, (_, i) => pagina(i + 2)));
+    return [primera, ...resto].flatMap((p) => p.results);
   },
   anular: async (ruta: string, partidaId: string, motivo: string): Promise<void> => {
     await apiClient.post(`/sacramentos/${ruta}/${partidaId}/anular/`, { motivo: motivo.trim().toUpperCase() });

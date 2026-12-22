@@ -13,13 +13,14 @@ const toUpper = (p: Persona): Persona => ({
 });
 
 export const personasService = {
-  getPersonas: async (filtros: { search?: string; estado?: string; page?: number; page_size?: number }): Promise<{ count: number; results: Persona[] }> => {
+  getPersonas: async (filtros: { search?: string; estado?: string; tipo_persona?: string; page?: number; page_size?: number }): Promise<{ count: number; results: Persona[] }> => {
     const res = await apiClient.get('/sacramentos/personas/', {
       params: {
         page: filtros.page,
         page_size: filtros.page_size ?? 100,
         search: filtros.search || undefined,
         estado: filtros.estado || undefined,
+        tipo_persona: filtros.tipo_persona || undefined,
       },
     });
     return { count: res.data.count ?? res.data.length, results: res.data.results || res.data };
