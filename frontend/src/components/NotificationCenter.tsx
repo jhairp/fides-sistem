@@ -28,21 +28,21 @@ export const NotificationCenter: React.FC = () => {
     <div className="relative">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative w-11 h-11 lg:w-10 lg:h-10 grid place-items-center rounded-lg text-texto dark:text-slate-200 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        className="relative w-11 h-11 lg:w-10 lg:h-10 grid place-items-center rounded-lg text-white hover:bg-white/15 transition-colors cursor-pointer"
         title="Notificaciones"
         aria-label="Notificaciones"
         aria-expanded={isOpen}
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 flex items-center justify-center min-w-5 h-5 px-1 text-sm font-semibold text-white bg-anulada rounded-full">
+          <span className="absolute top-0 right-0 flex items-center justify-center min-w-5 h-5 px-1 text-sm font-semibold text-white bg-anulada ring-2 ring-azul rounded-full">
             {unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-slate-900 border border-linea dark:border-slate-800 shadow-xl z-50 overflow-hidden">
+        <div className="absolute right-0 mt-3 w-80 text-texto dark:text-slate-100 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-slate-900 border border-linea dark:border-slate-800 shadow-xl z-50 overflow-hidden">
           <div className="p-4 border-b border-linea dark:border-slate-800 flex items-center justify-between gap-3">
             <h2 className="font-titulo text-xl font-extrabold">Notificaciones</h2>
             <div className="flex items-center space-x-2">

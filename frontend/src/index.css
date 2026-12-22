@@ -143,3 +143,9 @@ html.dark body {
 html.dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline-color: var(--color-blue-300);
 }
+
+/* Sobre la barra azul, el foco va en blanco */
+.barra-marca > * > :where(a, button):focus-visible,
+.barra-marca [aria-expanded]:focus-visible {
+  outline-color: #FFFFFF;
+}

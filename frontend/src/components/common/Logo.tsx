@@ -5,8 +5,8 @@ interface LogoProps {
   variante?: 'completo' | 'simbolo';
   /** Texto alternativo; vacío cuando el nombre ya está escrito al lado. */
   alt?: string;
-  /** `auto` pasa a blanco en modo oscuro; `color` se queda en azul, para fondos que siempre son claros. */
-  tono?: 'auto' | 'color';
+  /** `auto` pasa a blanco en modo oscuro; `color` es siempre azul (fondos claros) y `blanco`, siempre blanco (fondo azul). */
+  tono?: 'auto' | 'color' | 'blanco';
   className?: string;
 }
 
@@ -29,7 +29,7 @@ const PALOMA_SIMBOLO = {
 export const Logo: React.FC<LogoProps> = ({ variante = 'completo', alt = 'Confé', tono = 'auto', className = '' }) => {
   const completo = variante === 'completo';
   const paloma = completo ? PALOMA_TILDE : PALOMA_SIMBOLO;
-  const oscuro = tono === 'auto' ? 'dark:fill-white' : '';
+  const relleno = { auto: 'fill-azul dark:fill-white', color: 'fill-azul', blanco: 'fill-white' }[tono];
   return (
     <svg
       viewBox={completo ? '0 -12 616 226' : '4 2 194 178'}
@@ -38,9 +38,9 @@ export const Logo: React.FC<LogoProps> = ({ variante = 'completo', alt = 'Confé
       aria-label={alt || undefined}
       aria-hidden={alt ? undefined : true}
     >
-      {completo && <path className={`fill-azul ${oscuro}`} d={LETRAS} />}
-      <path className={`fill-azul ${oscuro}`} d={paloma.cuerpo} />
-      <path className="fill-blue-400 dark:fill-blue-200" d={paloma.alaMayor} />
+      {completo && <path className={relleno} d={LETRAS} />}
+      <path className={relleno} d={paloma.cuerpo} />
+      <path className={tono === 'blanco' ? 'fill-blue-200' : 'fill-blue-400 dark:fill-blue-200'} d={paloma.alaMayor} />
       <path className="fill-blue-300" d={paloma.alaMenor} />
     </svg>
   );
