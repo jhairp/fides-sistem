@@ -100,7 +100,7 @@ Para que el sistema se sienta como un producto profesional único sin sacrificar
 - **Modales Flotantes:**
   - Fondo backdrop: `fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm`.
   - Contenedor modal: `bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl`.
-  - Botones de acción modal: Cancelar a la izquierda (gris/outline), Guardar a la derecha (amarillo/dorado del proyecto).
+  - Botones de acción modal: Cancelar a la izquierda (gris/outline), Guardar a la derecha (`azul` de la marca, ver `ui-components.md`).
 - **Manejo de Errores:** Errores de validación (HTTP 400) dentro de la modal en texto rojo/banner superior; errores 500 en alerta general.
 
 ### Elementos que PUEDEN VARIAR (con mecanismo permitido):
