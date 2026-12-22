@@ -88,7 +88,7 @@ export const AuthFeature: React.FC = () => {
         <div className="relative max-w-[185px] sm:max-w-sm lg:max-w-xl">
           <h1><Logo tono="blanco" className="w-32 sm:w-40 lg:w-48" /></h1>
           <p className="mt-2 lg:mt-6 font-titulo font-bold text-base sm:text-xl lg:text-[clamp(26px,2.5vw,36px)] leading-snug lg:leading-tight text-balance">
-            Los libros, los sacramentos y la agenda de la Parroquia Santísima Trinidad
+            Los libros, los sacramentos y la agenda de todas las capillas
           </p>
         </div>
       </section>
