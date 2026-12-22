@@ -190,11 +190,11 @@ export const MatrimonioFormModal: React.FC<Props> = ({
 
           <div className="pt-3 flex justify-end space-x-2">
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold cursor-pointer">
-              CANCELAR
+              Cancelar
             </button>
-            <button type="submit" disabled={guardando} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2">
+            <button type="submit" disabled={guardando} className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold cursor-pointer flex items-center gap-2">
               <Save className="w-4 h-4" />
-              {guardando ? 'GUARDANDO...' : matrimonio ? 'GUARDAR CAMBIOS' : 'GUARDAR PARTIDA'}
+              {guardando ? 'Guardando...' : matrimonio ? 'Guardar cambios' : 'Guardar partida'}
             </button>
           </div>
         </form>

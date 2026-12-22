@@ -141,8 +141,8 @@ export const ContabilidadFeature: React.FC = () => {
         description="Libro diario, ingresos y egresos, cuentas mensuales con cierre de mes e informes por capilla."
         action={(
           <button onClick={() => { setError(''); setModal(true); }} disabled={!capillas.length}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer">
-            <Plus className="w-4 h-4" /> REGISTRAR MOVIMIENTO
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold text-sm flex items-center gap-2 cursor-pointer">
+            <Plus className="w-4 h-4" /> Registrar movimiento
           </button>
         )}
       />
@@ -176,9 +176,9 @@ export const ContabilidadFeature: React.FC = () => {
             </button>
           )}
           <button onClick={exportarExcel} disabled={!capilla || exportando}
-            title={capilla ? 'LIBRO DIARIO EN EXCEL (UNA HOJA POR MES)' : 'ELIJA UNA CAPILLA PARA EXPORTAR'}
+            title={capilla ? 'Libro diario en Excel (una hoja por mes)' : 'Elija una capilla para exportar'}
             className="px-3 py-1.5 rounded-xl text-[11px] font-black text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-40 flex items-center gap-1.5 cursor-pointer">
-            <FileSpreadsheet className="w-4 h-4" /> {exportando ? 'EXPORTANDO...' : 'EXPORTAR EXCEL'}
+            <FileSpreadsheet className="w-4 h-4" /> {exportando ? 'Exportando...' : 'Exportar Excel'}
           </button>
           <div className="min-w-56">
             <SelectBuscador value={capilla} onChange={setCapilla} className={`w-full ${inputCls}`} placeholder="TODAS LAS CAPILLAS"

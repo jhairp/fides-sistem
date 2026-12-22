@@ -1,24 +1,45 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Church, Lock, User, AlertCircle, ArrowRight, CalendarDays } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, CalendarDays, Eye, EyeOff } from 'lucide-react';
+import { Logo } from '../components/common/Logo';
 import { useAuth } from '../hooks/useAuth';
 import { publicoService } from '../services/publico';
 import { mensajeErrorApi } from '../services/bautismos';
+import { oracion } from '../utils/texto';
 
-const campoCls = 'w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500';
-const etiquetaCls = 'text-[10px] font-black text-slate-400 uppercase block mb-1.5';
+const campoCls = 'w-full h-12 lg:h-11 px-3.5 rounded-lg bg-white border border-borde-campo text-texto text-base font-medium';
+const etiquetaCls = 'text-sm font-medium block mb-1.5';
+const pestanaCls = 'min-h-11 lg:min-h-10 rounded-md text-base font-semibold transition-colors cursor-pointer';
+
+/** Naves de la capilla en azules, con la paloma al fondo. Es solo decoración; el alto se da en `className`. */
+const Naves: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <div aria-hidden="true" className={`aspect-[600/640] ${className}`}>
+    <svg viewBox="0 0 600 640" className="w-full h-full">
+      <path d="M0 640V300a300 300 0 0 1 600 0v340z" className="fill-blue-500" />
+      <path d="M60 640V310a240 240 0 0 1 480 0v330z" className="fill-blue-400" />
+      <path d="M120 640V320a180 180 0 0 1 360 0v320z" className="fill-blue-300" />
+      <path d="M178 640V330a122 122 0 0 1 244 0v310z" className="fill-white" />
+    </svg>
+    <Logo tono="color" variante="simbolo" alt="" className="absolute left-[35.5%] top-[48%] w-[29%]" />
+  </div>
+);
 
 export const AuthFeature: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [verClave, setVerClave] = useState(false);
   const { login } = useAuth();
-  const navigate = useNavigate();
   // Registro público de feligreses (para reservar desde el calendario)
   const [registro, setRegistro] = useState(false);
   const [r, setR] = useState({ nombres: '', apellido_paterno: '', apellido_materno: '', telefono: '', email: '' });
   const setCampo = (k: keyof typeof r, v: string) => setR((x) => ({ ...x, [k]: v }));
+
+  const cambiarModo = (crear: boolean) => {
+    setRegistro(crear);
+    setError('');
+  };
 
   const registrarse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,7 +49,7 @@ export const AuthFeature: React.FC = () => {
       await publicoService.registrarse({ ...r, username: username.trim(), password });
       await login(username.trim(), password);
     } catch (err) {
-      setError(mensajeErrorApi(err, 'NO SE PUDO CREAR LA CUENTA'));
+      setError(oracion(mensajeErrorApi(err, 'No se pudo crear la cuenta. Intenta de nuevo.')));
     } finally {
       setLoading(false);
     }
@@ -43,117 +64,135 @@ export const AuthFeature: React.FC = () => {
     } catch (err) {
       setError(
         (err as { response?: { status?: number } })?.response?.status === 401
-          ? 'Credenciales inválidas. Verifica tu usuario y contraseña.'
-          : 'No se pudo conectar con el servidor o cargar tu perfil. Verifica que el backend esté iniciado e intenta de nuevo.'
+          ? 'El usuario o la contraseña no coinciden. Revísalos e intenta de nuevo.'
+          : 'No se pudo conectar con el sistema. Revisa tu conexión e intenta de nuevo.'
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const datoPersonal = (k: keyof typeof r, etiqueta: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, mayusculas = true) => (
+    <label className="block min-w-0">
+      <span className={etiquetaCls}>{etiqueta}</span>
+      <input className={campoCls} value={r[k]} onChange={(e) => setCampo(k, mayusculas ? e.target.value.toUpperCase() : e.target.value)} {...props} />
+    </label>
+  );
+
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg p-8 rounded-3xl bg-slate-900 border border-blue-900/50 shadow-2xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white font-black shadow-lg shadow-blue-600/30">
-            <Church className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-black text-white uppercase tracking-tight">
-            FIDES<span className="text-blue-500">SYSTEM</span>
-          </h1>
-          <p className="text-xs text-slate-400 font-semibold uppercase">
-            PARROQUIA SANTÍSIMA TRINIDAD — LA PAZ
+    <div className="min-h-dvh bg-white text-texto lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      {/* En teléfono es una franja; en escritorio, la mitad de la pantalla y queda fija al desplazar el registro */}
+      <section className="relative overflow-hidden bg-azul text-white h-41 sm:h-52 lg:h-dvh lg:sticky lg:top-0 px-5 sm:px-8 lg:px-14 pt-5 sm:pt-8 lg:pt-12">
+        <Naves className="absolute -right-8 -bottom-6 h-44 sm:right-8 sm:-bottom-10 sm:h-60 lg:bottom-0 lg:h-[58%] lg:right-auto lg:left-1/2 lg:-translate-x-1/2" />
+
+        <div className="relative max-w-[185px] sm:max-w-sm lg:max-w-xl">
+          <h1><Logo tono="blanco" className="w-32 sm:w-40 lg:w-48" /></h1>
+          <p className="mt-2 lg:mt-6 font-titulo font-bold text-base sm:text-xl lg:text-[clamp(26px,2.5vw,36px)] leading-snug lg:leading-tight text-balance">
+            Los libros, los sacramentos y la agenda de todas las capillas
           </p>
         </div>
+      </section>
 
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold uppercase flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
+      <section className="flex flex-col px-5 sm:px-8 lg:px-14 py-6 lg:py-10">
+        <Link to="/calendario" className="order-last lg:order-first self-center lg:self-end mt-6 lg:mt-0 lg:mb-6 min-h-11 inline-flex items-center gap-2 text-base font-semibold text-azul hover:underline underline-offset-4">
+          <CalendarDays className="w-5 h-5" />
+          Ver horarios de misas
+        </Link>
+
+        <form onSubmit={registro ? registrarse : handleSubmit} className={`w-full mx-auto lg:my-auto space-y-5 ${registro ? 'max-w-lg' : 'max-w-sm 2xl:max-w-md'}`}>
+          <div role="group" aria-label="Ingresar o crear una cuenta" className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-cielo">
+            {([[false, 'Ingresar'], [true, 'Crear cuenta']] as const).map(([crear, texto]) => (
+              <button
+                key={texto}
+                type="button"
+                aria-pressed={registro === crear}
+                onClick={() => cambiarModo(crear)}
+                className={`${pestanaCls} ${registro === crear ? 'bg-white text-azul' : 'text-gris hover:text-texto'}`}
+              >
+                {texto}
+              </button>
+            ))}
           </div>
-        )}
 
-        <form onSubmit={registro ? registrarse : handleSubmit} className="space-y-4 text-left">
-          {registro && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
-                <label className={etiquetaCls}>NOMBRES *</label>
-                <input className={campoCls} value={r.nombres} onChange={(e) => setCampo('nombres', e.target.value.toUpperCase())} required />
-              </div>
-              <div>
-                <label className={etiquetaCls}>APELLIDO PATERNO *</label>
-                <input className={campoCls} value={r.apellido_paterno} onChange={(e) => setCampo('apellido_paterno', e.target.value.toUpperCase())} required />
-              </div>
-              <div>
-                <label className={etiquetaCls}>APELLIDO MATERNO</label>
-                <input className={campoCls} value={r.apellido_materno} onChange={(e) => setCampo('apellido_materno', e.target.value.toUpperCase())} />
-              </div>
-              <div>
-                <label className={etiquetaCls}>TELÉFONO</label>
-                <input className={campoCls} value={r.telefono} onChange={(e) => setCampo('telefono', e.target.value)} inputMode="tel" />
-              </div>
-              <div>
-                <label className={etiquetaCls}>CORREO</label>
-                <input type="email" className={campoCls} value={r.email} onChange={(e) => setCampo('email', e.target.value)} />
-              </div>
+          <div className="pt-1">
+            <h2 className="font-titulo text-[28px] leading-tight font-extrabold">{registro ? 'Crea tu cuenta' : 'Ingresa a tu cuenta'}</h2>
+            <p className="mt-1 text-base text-gris">
+              {registro ? 'Es para feligreses: reserva misas y revisa tus reservas.' : 'Usa el usuario que te dio la parroquia o el que creaste.'}
+            </p>
+          </div>
+
+          {error && (
+            <div role="alert" className="p-3 rounded-lg bg-anulada-suave text-anulada text-base font-medium flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase block mb-1.5">
-              {registro ? 'NOMBRE DE USUARIO *' : 'USUARIO O CORREO ELECTRÓNICO'}
-            </label>
-            <div className="relative">
-              <User className="w-5 h-5 absolute left-3.5 top-3 text-slate-500" />
+
+          {registro && (
+            <>
+              {datoPersonal('nombres', 'Nombres', { required: true, autoComplete: 'given-name' })}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5">
+                {datoPersonal('apellido_paterno', 'Apellido paterno', { required: true, autoComplete: 'family-name' })}
+                {datoPersonal('apellido_materno', 'Apellido materno (opcional)')}
+                {datoPersonal('telefono', 'Teléfono (opcional)', { type: 'tel', autoComplete: 'tel' }, false)}
+                {datoPersonal('email', 'Correo (opcional)', { type: 'email', autoComplete: 'email' }, false)}
+              </div>
+            </>
+          )}
+
+          <div className={registro ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-5 pt-5 border-t border-linea' : 'space-y-5'}>
+            <label className="block min-w-0">
+              <span className={etiquetaCls}>{registro ? 'Nombre de usuario' : 'Usuario o correo'}</span>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="juanperez o juan@gmail.com"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={campoCls}
               />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase block mb-1.5">
-              CONTRASEÑA
             </label>
-            <div className="relative">
-              <Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-500" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
+
+            <div className="min-w-0">
+              <label htmlFor="clave" className={etiquetaCls}>Contraseña</label>
+              <div className="relative">
+                <input
+                  id="clave"
+                  type={verClave ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={registro ? 8 : undefined}
+                  autoComplete={registro ? 'new-password' : 'current-password'}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-describedby={registro ? 'clave-ayuda' : undefined}
+                  className={`${campoCls} pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setVerClave((v) => !v)}
+                  aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  className="absolute inset-y-0 right-0 w-12 grid place-items-center rounded-lg text-gris hover:text-texto cursor-pointer"
+                >
+                  {verClave ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
+              </div>
+              {registro && <p id="clave-ayuda" className="mt-1.5 text-sm text-gris">Mínimo 8 caracteres, no solo números.</p>}
             </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer mt-2"
+            className="w-full min-h-12 rounded-lg bg-azul hover:bg-azul-fuerte text-white text-lg font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <span>{loading ? 'ESPERE...' : registro ? 'CREAR MI CUENTA' : 'INGRESAR AL SISTEMA'}</span>
-            <ArrowRight className="w-4 h-4" />
+            {loading ? (registro ? 'Creando cuenta…' : 'Ingresando…') : registro ? 'Crear cuenta' : 'Ingresar'}
           </button>
         </form>
-
-        <div className="space-y-2 text-center">
-          <button type="button" onClick={() => { setRegistro(!registro); setError(''); }}
-            className="text-xs font-bold text-blue-400 hover:text-blue-300 uppercase cursor-pointer">
-            {registro ? '¿Ya tienes cuenta? Inicia sesión' : '¿Eres feligrés y no tienes cuenta? Regístrate'}
-          </button>
-          <button type="button" onClick={() => navigate('/calendario')}
-            className="w-full py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-black uppercase flex items-center justify-center gap-2 cursor-pointer">
-            <CalendarDays className="w-4 h-4" /> VER HORARIOS DE MISAS Y RESERVAR
-          </button>
-        </div>
-
-
-      </div>
+      </section>
     </div>
   );
 };

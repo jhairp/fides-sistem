@@ -1,32 +1,28 @@
 import React from 'react';
+import { oracion } from '../../utils/texto';
 
 interface FeatureHeaderProps {
   title: string;
   description: string;
-  icon: React.ComponentType<{ className?: string }>;
+  /** El encabezado ya no dibuja el ícono; se acepta para no tocar las pantallas que lo envían. */
+  icon?: React.ComponentType<{ className?: string }>;
   action?: React.ReactNode;
 }
 
-export const FeatureHeader: React.FC<FeatureHeaderProps> = ({
-  title,
-  description,
-  icon: Icon,
-  action,
-}) => {
+export const FeatureHeader: React.FC<FeatureHeaderProps> = ({ title, description, action }) => {
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
-        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-tight flex items-center gap-2">
-          <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          {title}
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
+      <div className="min-w-0">
+        <h1 className="font-titulo text-2xl lg:text-[28px] leading-tight font-extrabold tracking-tight text-texto dark:text-slate-100 text-balance">
+          {oracion(title)}
+        </h1>
+        <p className="text-base text-gris dark:text-slate-400 mt-1 max-w-[75ch]">
           {description}
         </p>
       </div>
 
       {action && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {action}
         </div>
       )}

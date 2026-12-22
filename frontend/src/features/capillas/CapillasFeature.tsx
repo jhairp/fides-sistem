@@ -90,9 +90,9 @@ export const CapillasFeature: React.FC = () => {
         action={puedeCrear ? (
           <button
             onClick={() => { setError(''); setModal({ capilla: null }); }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center gap-2 cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> NUEVA CAPILLA
+            <Plus className="w-4 h-4" /> Nueva capilla
           </button>
         ) : undefined}
       />

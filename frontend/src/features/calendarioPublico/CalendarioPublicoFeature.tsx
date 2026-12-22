@@ -121,7 +121,7 @@ export const CalendarioPublicoFeature: React.FC = () => {
     <div className="space-y-4">
       <ActionOverlay isVisible={isVisible} type={alertType} />
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
-      <FeatureHeader title="HORARIOS DE MISAS Y RESERVAS" icon={CalendarDays}
+      <FeatureHeader title="Horarios de misas" icon={CalendarDays}
         description="Elige una capilla para ver sus misas y los espacios libres. Toca un espacio libre o una misa con lugar para reservar." />
 
       <div className="flex flex-wrap items-center gap-2 p-2 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800">
@@ -131,7 +131,7 @@ export const CalendarioPublicoFeature: React.FC = () => {
         </div>
         <div className="flex items-center gap-1 text-[11px] font-black uppercase">
           <button className={navBtn} onClick={() => mover(-1)} title="ANTERIOR"><ChevronLeft className="w-4 h-4" /></button>
-          <button className="px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" onClick={() => setRef(new Date())}>HOY</button>
+          <button className="px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" onClick={() => setRef(new Date())}>Hoy</button>
           <button className={navBtn} onClick={() => mover(1)} title="SIGUIENTE"><ChevronRight className="w-4 h-4" /></button>
           <span className="px-2 text-slate-700 dark:text-slate-200">{titulo}</span>
         </div>

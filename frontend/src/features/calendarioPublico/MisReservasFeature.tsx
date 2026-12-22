@@ -53,7 +53,7 @@ export const MisReservasFeature: React.FC = () => {
       header: 'ACCIONES', className: 'text-center', render: (r) => (r.estado === 'SOLICITADA' ? (
         <button onClick={() => cancelar(r)} title="CANCELAR SOLICITUD"
           className="px-2 py-1 rounded-lg text-[10px] font-black text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1 cursor-pointer">
-          <Ban className="w-3.5 h-3.5" /> CANCELAR
+          <Ban className="w-3.5 h-3.5" /> Cancelar
         </button>
       ) : '-'),
     },

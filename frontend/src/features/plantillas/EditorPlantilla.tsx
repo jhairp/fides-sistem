@@ -209,7 +209,7 @@ export const EditorPlantilla: React.FC<Props> = ({
         <div className="flex items-center gap-1 ml-auto">
           <button onClick={deshacer} disabled={!historial.length} className={`${btnHerr()} disabled:opacity-40`} title="Deshacer (Ctrl+Z)"><Undo2 className="w-4 h-4" /></button>
           <button onClick={() => setGuias(!guias)} className={btnHerr(guias)} title="Mostrar las guías del papel">
-            {guias ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />} GUÍAS
+            {guias ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />} Guías
           </button>
           <button onClick={() => setEscala((s) => Math.max(1, s - 0.4))} className={btnHerr()} title="Alejar"><Minus className="w-4 h-4" /></button>
           <span className="w-12 text-center font-bold text-slate-500">{Math.round((escala / 3.78) * 100)}%</span>
@@ -223,8 +223,8 @@ export const EditorPlantilla: React.FC<Props> = ({
             </span>
           ) : (
             <button onClick={guardar} disabled={guardando}
-              className="h-8 px-4 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black flex items-center gap-1.5 cursor-pointer">
-              {guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} GUARDAR
+              className="h-8 px-4 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold flex items-center gap-1.5 cursor-pointer">
+              {guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
             </button>
           )}
         </div>
@@ -241,8 +241,8 @@ export const EditorPlantilla: React.FC<Props> = ({
           <div className="p-3 space-y-2 border-b border-slate-200 dark:border-slate-800">
             <p className={lbl}>AGREGAR</p>
             <div className="grid grid-cols-2 gap-1.5">
-              <button onClick={() => agregar('texto')} className={btnHerr()}><Type className="w-4 h-4" /> TEXTO</button>
-              <button onClick={() => agregar('linea')} className={btnHerr()}><Minus className="w-4 h-4" /> LÍNEA</button>
+              <button onClick={() => agregar('texto')} className={btnHerr()}><Type className="w-4 h-4" /> Texto</button>
+              <button onClick={() => agregar('linea')} className={btnHerr()}><Minus className="w-4 h-4" /> Línea</button>
             </div>
             <p className={`${lbl} pt-1`}>DATOS DE LA PARTIDA</p>
             <div className="relative">
@@ -434,14 +434,14 @@ const PropiedadesElemento: React.FC<{
       )}
 
       <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-        <button onClick={() => onCambiar({ imprimir: true })} className={`py-1.5 rounded-lg font-black cursor-pointer ${e.imprimir ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-slate-500'}`}>SE IMPRIME</button>
-        <button onClick={() => onCambiar({ imprimir: false })} className={`py-1.5 rounded-lg font-black cursor-pointer ${!e.imprimir ? 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-sm' : 'text-slate-500'}`}>SOLO GUÍA</button>
+        <button onClick={() => onCambiar({ imprimir: true })} className={`py-1.5 rounded-lg font-black cursor-pointer ${e.imprimir ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-slate-500'}`}>Se imprime</button>
+        <button onClick={() => onCambiar({ imprimir: false })} className={`py-1.5 rounded-lg font-black cursor-pointer ${!e.imprimir ? 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-sm' : 'text-slate-500'}`}>Solo guía</button>
       </div>
       {!e.imprimir && <p className="text-[10px] text-slate-400 -mt-1">Ya viene impreso en el papel: sirve para ubicar los datos y no sale en el certificado.</p>}
 
       <div className="flex gap-2 pt-1">
-        <button onClick={onDuplicar} className={`${btnHerr()} flex-1`}><Copy className="w-4 h-4" /> DUPLICAR</button>
-        <button onClick={onEliminar} className="h-8 px-2 flex-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center justify-center gap-1 cursor-pointer"><Trash2 className="w-4 h-4" /> ELIMINAR</button>
+        <button onClick={onDuplicar} className={`${btnHerr()} flex-1`}><Copy className="w-4 h-4" /> Duplicar</button>
+        <button onClick={onEliminar} className="h-8 px-2 flex-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center justify-center gap-1 cursor-pointer"><Trash2 className="w-4 h-4" /> Eliminar</button>
       </div>
     </div>
   );

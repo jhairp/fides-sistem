@@ -23,6 +23,8 @@ import { usePaginacionServidor } from '../hooks/usePaginacionServidor';
 import ActionOverlay from '../components/common/ActionOverlay';
 import TopAlert from '../components/common/TopAlert';
 import { FeatureHeader } from '../components/common/FeatureHeader';
+import { nombrePropio } from '../utils/texto';
+import { Signatura } from '../components/common/Signatura';
 import { FeatureTable, type TableColumn } from '../components/common/FeatureTable';
 import { SacramentoFiltros } from '../components/common/SacramentoFiltros';
 import { filtrosVacios, paramsDeFiltros, type FiltrosSacramento } from '../domain/filtrosSacramento';
@@ -139,28 +141,27 @@ export const BusquedaSacramentosFeature: React.FC = () => {
       render: (s) => getSacramentoBadge(s.tipo_sacramento),
     },
     {
-      header: 'Titular(es) / Feligrés',
+      header: 'Titular',
       sort: [{ key: 'titular' }],
       render: (s) => (
         <div className="space-y-0.5">
-          <p className="font-bold text-slate-900 dark:text-slate-100 uppercase text-xs flex items-center gap-1.5">
-            <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-            <span>{s.titular_principal}</span>
+          <p className="font-titulo font-bold text-lg leading-tight flex flex-wrap items-baseline gap-x-2 min-w-44">
+            <span>{nombrePropio(s.titular_principal)}</span>
           </p>
           {s.titular_ci && (
-            <p className="text-[10px] font-semibold text-slate-400 uppercase pl-5">
+            <p className="font-sans text-sm text-gris dark:text-slate-400">
               CI: {s.titular_ci}
             </p>
           )}
           {s.titular_secundario && (
-            <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 uppercase pl-5 flex items-center gap-1">
-              <Heart className="w-3 h-3" /><span>CÓNYUGE:</span>
-              <span>{s.titular_secundario}</span>
+            <p className="text-sm text-gris dark:text-slate-400">
+              <span>Cónyuge: </span>
+              <span>{nombrePropio(s.titular_secundario)}</span>
             </p>
           )}
           {s.acceso_restringido && (
             <p
-              className="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500 pl-5 flex items-center gap-1"
+              className="text-sm text-gris dark:text-slate-400 flex items-center gap-1"
               title="Registro de otra iglesia: solo se muestran los datos para ubicar la partida"
             >
               <Lock className="w-3 h-3 flex-shrink-0" />
@@ -171,57 +172,48 @@ export const BusquedaSacramentosFeature: React.FC = () => {
       ),
     },
     {
-      header: 'Fecha Nacimiento',
+      header: 'Nacimiento',
       sort: [{ key: 'fecha_nacimiento' }],
       render: (s) => (
         <div className="space-y-0.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 font-mono">
-            <Cake className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+          <span className="whitespace-nowrap tabular-nums">
             <span>{formatDateDMY(s.titular_fecha_nacimiento)}</span>
           </span>
           {s.titular_secundario_fecha_nacimiento && (
-            <p className="text-[10px] font-mono font-medium text-slate-500 dark:text-slate-400 pl-5">
-              CÓNYUGE: {formatDateDMY(s.titular_secundario_fecha_nacimiento)}
+            <p className="text-sm text-gris dark:text-slate-400 whitespace-nowrap">
+              Cónyuge: {formatDateDMY(s.titular_secundario_fecha_nacimiento)}
             </p>
           )}
         </div>
       ),
     },
     {
-      header: 'Ubicación Canónica (Libro / Página / Partida)',
-      sort: [{ key: 'libro', label: 'LIBRO' }, { key: 'folio', label: 'PÁGINA' }, { key: 'partida', label: 'PARTIDA' }],
+      header: 'Lugar en el libro',
+      sort: [{ key: 'libro', label: 'LIBRO' }, { key: 'folio', label: 'FOLIO' }, { key: 'partida', label: 'PARTIDA' }],
       render: (s) => (
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700/60 text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-            <span className="text-blue-600 dark:text-blue-400">LIBRO {s.numero_libro}</span>
-            <span className="text-slate-400 dark:text-slate-600">•</span>
-            <span className="text-amber-600 dark:text-amber-400">FOLIO {s.numero_folio}</span>
-            <span className="text-slate-400 dark:text-slate-600">•</span>
-            <span className="text-emerald-600 dark:text-emerald-400">PARTIDA {s.numero_partida}</span>
-          </div>
-          <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase flex items-center gap-1">
-            <MapPin className="w-3 h-3 text-slate-400" />
-            <span>{getDisplayCapilla(s.capilla_nombre)}</span>
+          <Signatura libro={s.numero_libro} folio={s.numero_folio} partida={s.numero_partida} />
+          <p className="text-sm text-gris dark:text-slate-400">
+            <span>{nombrePropio(getDisplayCapilla(s.capilla_nombre))}</span>
           </p>
         </div>
       ),
     },
     {
-      header: 'Fecha Celebración',
+      header: 'Celebración',
       sort: [{ key: 'fecha' }],
       render: (s) => (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 font-mono">
-          <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+        <span className="whitespace-nowrap tabular-nums">
           <span>{formatDateDMY(s.fecha_sacramento)}</span>
         </span>
       ),
     },
     {
-      header: 'Sacerdote Celebrante',
+      header: 'Celebrante',
       sort: [{ key: 'sacerdote' }],
       render: (s) => (
-        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase">
-          {s.acceso_restringido ? '—' : s.sacerdote_nombre || 'PBRO. DE TURNO'}
+        <span>
+          {s.acceso_restringido ? '—' : nombrePropio(s.sacerdote_nombre) || 'Pbro. de turno'}
         </span>
       ),
     },
@@ -232,11 +224,11 @@ export const BusquedaSacramentosFeature: React.FC = () => {
         <div className="flex items-center justify-center">
           <button
             onClick={() => handleOpenDetail(s)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-blue-700 dark:text-blue-300 text-[10px] font-bold uppercase transition-all shadow-sm cursor-pointer border border-blue-200 dark:border-slate-700"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-slate-800 hover:bg-blue-600 hover:text-white text-blue-700 dark:text-blue-300 text-sm font-semibold cursor-pointer border border-blue-200 dark:border-slate-700"
             title={s.acceso_restringido ? 'Ver ubicación del registro' : 'Ver Detalle Completo de la Partida'}
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>{s.acceso_restringido ? 'VER UBICACIÓN' : 'VER ACTA'}</span>
+            <span>{s.acceso_restringido ? 'Ver ubicación' : 'Ver acta'}</span>
           </button>
         </div>
       ),
@@ -250,7 +242,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
 
       <FeatureHeader
-        title="BÚSQUEDA GENERAL DE SACRAMENTOS"
+        title="Buscar partidas"
         description="Búsqueda en todas las iglesias por titular, padres, ubicación canónica (libro, folio, partida) y rangos de fechas. De los registros de otras iglesias solo se muestra nombres, libro, página, partida, fechas de nacimiento y celebración, e iglesia."
         icon={BookOpenCheck}
       />
@@ -591,7 +583,7 @@ export const BusquedaSacramentosFeature: React.FC = () => {
                 onClick={() => setSelectedSacramento(null)}
                 className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold text-xs uppercase tracking-wide transition-all shadow-sm cursor-pointer"
               >
-                CERRAR
+                Cerrar
               </button>
             </div>
           </div>

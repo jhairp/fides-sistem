@@ -48,8 +48,8 @@ export const PanelPermanente: React.FC<Props> = ({ franjas, misas, onNuevo, onFr
         ESTE HORARIO SE REPITE TODAS LAS SEMANAS. PARA CANCELAR UN DÍA U HORARIO CONCRETO USE "CANCELACIONES Y BLOQUEOS" O HAGA CLIC SOBRE ESE DÍA EN EL CALENDARIO.
       </p>
       <div className="flex justify-end gap-1">
-        <button onClick={() => onNuevo('franja')} className={btnNuevo}><Clock className="w-4 h-4" /><Plus className="w-3 h-3" /> FRANJA DE ATENCIÓN O DESCANSO</button>
-        <button onClick={() => onNuevo('misa')} className={btnNuevo}><Church className="w-4 h-4" /><Plus className="w-3 h-3" /> MISA FIJA</button>
+        <button onClick={() => onNuevo('franja')} className={btnNuevo}><Clock className="w-4 h-4" /><Plus className="w-3 h-3" /> Franja de atención o descanso</button>
+        <button onClick={() => onNuevo('misa')} className={btnNuevo}><Church className="w-4 h-4" /><Plus className="w-3 h-3" /> Misa fija</button>
       </div>
       <FeatureTable title="ATENCIÓN Y DESCANSOS" data={orden(franjas, (f) => f.hora_inicio)} columns={colFranjas} loading={false} emptyMessage="SIN HORARIO DE ATENCIÓN CONFIGURADO." />
       <FeatureTable title="MISAS FIJAS" data={orden(misas, (m) => m.hora)} columns={colMisas} loading={false} emptyMessage="SIN MISAS FIJAS." />

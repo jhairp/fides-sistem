@@ -139,7 +139,7 @@ export const AuditoriaFeature: React.FC = () => {
       className: 'text-center',
       render: (log) => (
         <div className="flex justify-center">
-          <button onClick={() => setDetalle(log)} title="Ver detalle" className={btnIcono('bg-blue-600')}><Eye className="w-4 h-4" /></button>
+          <button onClick={() => setDetalle(log)} title="Ver detalle" className={btnIcono}><Eye className="w-4 h-4" /></button>
         </div>
       ),
     },
@@ -149,7 +149,7 @@ export const AuditoriaFeature: React.FC = () => {
     <div className="space-y-4">
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
       <FeatureHeader
-        title="REGISTRO DE AUDITORÍA"
+        title="Auditoría"
         description={`Historial inalterable de creación, modificación, anulación e impresión de certificados de partidas (${total.toLocaleString('es-BO')} registros).`}
         icon={ClipboardList}
       />

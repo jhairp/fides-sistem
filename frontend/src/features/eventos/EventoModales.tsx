@@ -192,9 +192,9 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-          <button type="submit" disabled={guardando || !d.tipo_evento_capilla} className="px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md flex items-center gap-2 cursor-pointer">
-            <Save className="w-4 h-4" /> {guardando ? 'GUARDANDO...' : 'GUARDAR'}
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
+          <button type="submit" disabled={guardando || !d.tipo_evento_capilla} className="px-5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white flex items-center gap-2 cursor-pointer">
+            <Save className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>
       </form>
@@ -250,18 +250,18 @@ export const EventoDetalleModal: React.FC<DetalleProps> = ({ evento: e, puedeEdi
         {motivo !== null && (
           <div className="flex gap-2">
             <input autoFocus value={motivo} onChange={(ev) => setMotivo(ev.target.value.toUpperCase())} placeholder="MOTIVO DE LA CANCELACIÓN" className={inputCls} />
-            <button type="button" disabled={ocupado} onClick={() => onCancelar(motivo)} className="px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer disabled:opacity-50">CONFIRMAR</button>
+            <button type="button" disabled={ocupado} onClick={() => onCancelar(motivo)} className="px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer disabled:opacity-50">Confirmar</button>
           </div>
         )}
         <div className="flex flex-wrap justify-end gap-2">
           {programado && puedeCancelar && motivo === null && (
-            <button type="button" onClick={() => setMotivo('')} className="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1.5 cursor-pointer"><Ban className="w-4 h-4" /> CANCELAR EVENTO</button>
+            <button type="button" onClick={() => setMotivo('')} className="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-1.5 cursor-pointer"><Ban className="w-4 h-4" /> Cancelar evento</button>
           )}
           {programado && puedeEditar && yaPaso && (
-            <button type="button" disabled={ocupado} onClick={onCelebrado} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"><CheckCircle2 className="w-4 h-4" /> MARCAR CELEBRADO</button>
+            <button type="button" disabled={ocupado} onClick={onCelebrado} className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"><CheckCircle2 className="w-4 h-4" /> Marcar celebrado</button>
           )}
           {programado && puedeEditar && (
-            <button type="button" onClick={onEditar} className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 flex items-center gap-1.5 cursor-pointer"><Edit3 className="w-4 h-4" /> EDITAR</button>
+            <button type="button" onClick={onEditar} className="px-3 py-2 rounded-lg bg-azul hover:bg-azul-fuerte text-white flex items-center gap-1.5 cursor-pointer"><Edit3 className="w-4 h-4" /> Editar</button>
           )}
         </div>
       </div>

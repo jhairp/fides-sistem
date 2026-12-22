@@ -95,10 +95,10 @@ export const NotasMarginalesFeature: React.FC = () => {
         action={
           <button
             onClick={() => setFormAbierto(true)}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>NUEVA NOTA MARGINAL</span>
+            <span>Nueva nota marginal</span>
           </button>
         }
       />

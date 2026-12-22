@@ -39,11 +39,11 @@ export const AnularPartidaModal: React.FC<Props> = ({ descripcion, reactivar, gu
         />
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">
-            CANCELAR
+            Cancelar
           </button>
           <button type="submit" disabled={guardando || !motivo.trim()}
             className={`px-5 py-2 rounded-xl disabled:opacity-50 text-white font-black cursor-pointer ${color === 'emerald' ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'}`}>
-            {guardando ? 'GUARDANDO...' : 'CONFIRMAR'}
+            {guardando ? 'Guardando...' : 'Confirmar'}
           </button>
         </div>
       </form>

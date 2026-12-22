@@ -300,15 +300,15 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
             {fila && !soloLectura && (activo || !b0) && (
               <button type="button" disabled={guardando} onClick={darDeBaja}
                 className={`px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${activo ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'}`}>
-                <Power className="w-4 h-4" /> {b0 ? 'ANULAR BLOQUEO' : activo ? 'DAR DE BAJA' : 'REACTIVAR'}
+                <Power className="w-4 h-4" /> {b0 ? 'Anular bloqueo' : activo ? 'Dar de baja' : 'Reactivar'}
               </button>
             )}
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={onClose} className={btnSecundario}>CANCELAR</button>
+            <button type="button" onClick={onClose} className={btnSecundario}>Cancelar</button>
             {!soloLectura && activo && (
               <button type="submit" disabled={guardando || errores.length > 0} className={btnGuardar}>
-                <Save className="w-4 h-4" /> {guardando ? 'GUARDANDO...' : 'GUARDAR'}
+                <Save className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Guardar'}
               </button>
             )}
           </div>

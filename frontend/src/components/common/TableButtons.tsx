@@ -1,5 +1,6 @@
 import React from 'react';
-import { Edit3 } from 'lucide-react';
+import { Pencil } from 'lucide-react';
+import { oracion } from '../../utils/texto';
 
 interface StatusToggleProps {
   isActive: boolean;
@@ -17,14 +18,14 @@ export const StatusToggleButton: React.FC<StatusToggleProps> = ({
   return (
     <button
       onClick={onToggle}
-      title={isActive ? `Clic para ${inactiveText}` : `Clic para ${activeText}`}
-      className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition-all hover:scale-105 cursor-pointer ${
+      title={isActive ? `Cambiar a ${inactiveText.toLowerCase()}` : `Cambiar a ${activeText.toLowerCase()}`}
+      className={`px-2.5 py-1 rounded-md text-sm font-semibold transition-colors cursor-pointer ${
         isActive
-          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900'
-          : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900'
+          ? 'bg-cielo text-azul-fuerte hover:bg-azul-suave dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
+          : 'bg-white text-gris ring-1 ring-inset ring-borde-campo hover:bg-bruma dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-600'
       }`}
     >
-      {isActive ? activeText : inactiveText}
+      {oracion(isActive ? activeText : inactiveText)}
     </button>
   );
 };
@@ -34,14 +35,15 @@ interface EditButtonProps {
   title?: string;
 }
 
-export const EditButton: React.FC<EditButtonProps> = ({ onClick, title = 'Editar Usuario' }) => {
+export const EditButton: React.FC<EditButtonProps> = ({ onClick, title = 'Editar' }) => {
   return (
     <button
       onClick={onClick}
       title={title}
-      className="w-8 h-8 flex items-center justify-center rounded-lg bg-amber-400 text-white dark:bg-amber-500 hover:bg-slate-300 dark:hover:bg-slate-600 hover:text-slate-700 dark:hover:text-white transition-all cursor-pointer"
+      aria-label={title}
+      className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer"
     >
-      <Edit3 className="w-4 h-4" />
+      <Pencil className="w-4.5 h-4.5" />
     </button>
   );
 };

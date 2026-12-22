@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-  ArrowUpRight, BarChart3, BookMarked, BookOpen, CalendarDays, ClipboardList, FileText, Heart, LayoutDashboard, Ban, PenLine,
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Ban, BookMarked, CalendarDays, Droplet, FileText, Heart, Search } from 'lucide-react';
 import type { AuditLog, EventoLiturgico } from '../../domain/types';
 import { apiClient } from '../../services/api';
 import { eventosService } from '../../services/eventos';
 import { useAuth } from '../../hooks/useAuth';
+import { nombrePropio, oracion } from '../../utils/texto';
+import { Logo } from '../../components/common/Logo';
 import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
 import { estiloTipo, hora, sumarDias, ymd } from '../eventos/calendario';
 import { GraficoAnios, type FilaAnio } from './GraficoAnios';
@@ -18,11 +17,35 @@ interface Estadisticas {
 }
 
 const ROLES_GOBIERNO = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
-const tarjeta = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm';
-const tituloCls = 'text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2';
+const tarjeta = 'p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900';
+const tituloCls = 'font-titulo text-xl font-extrabold text-texto dark:text-slate-100';
+const enlaceCls = 'min-h-9 inline-flex items-center text-sm font-semibold text-azul dark:text-blue-300 hover:underline underline-offset-4';
+const vacioCls = 'py-8 text-center text-base text-gris dark:text-slate-400';
+
+const VERBO: Record<AuditLog['accion'], string> = {
+  CREACION: 'creó',
+  MODIFICACION: 'modificó',
+  RECTIFICACION: 'rectificó',
+  ANULACION: 'anuló',
+  IMPRESION: 'imprimió',
+};
+
+const SACRAMENTO: Record<string, string> = {
+  BAUTISMO: 'bautismo',
+  MATRIMONIO: 'matrimonio',
+  CONFIRMACION: 'confirmación',
+  COMUNION: 'primera comunión',
+};
+
+/** La API envía «CAPILLA X · LIBRO 1 · FOLIO 2 · PARTIDA 3». */
+const lugar = (ubicacion?: string) => {
+  const [capilla, ...resto] = (ubicacion || '').split(' · ');
+  return [nombrePropio(capilla), ...resto.map((r) => r.toLowerCase())].filter(Boolean).join(', ') || 'sin ubicación';
+};
+
+const saludo = (h: number) => (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches');
 
 export const DashboardFeature: React.FC = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const esGobierno = !!user && (user.is_superuser || ROLES_GOBIERNO.includes(user.role || ''));
   const esPersonal = !!user && user.role !== 'FELIGRES';
@@ -46,102 +69,130 @@ export const DashboardFeature: React.FC = () => {
 
   const t = stats?.totales;
   const fmt = (n?: number) => (n === undefined ? '—' : n.toLocaleString('es-BO'));
-  const kpis = [
-    { label: 'Bautismos', value: fmt(t?.bautismos), icon: BookOpen, color: 'from-blue-500 to-indigo-600', ruta: '/bautismos' },
-    { label: 'Matrimonios', value: fmt(t?.matrimonios), icon: Heart, color: 'from-rose-500 to-rose-600', ruta: '/matrimonios' },
-    { label: 'Notas marginales', value: fmt(t?.notas_marginales), icon: FileText, color: 'from-amber-500 to-orange-600', ruta: '/notas' },
-    { label: 'Libros abiertos', value: fmt(t?.libros_abiertos), icon: BookMarked, color: 'from-emerald-500 to-teal-600', ruta: '/libros' },
-    { label: 'Registradas este mes', value: fmt(t?.registradas_mes), icon: PenLine, color: 'from-sky-500 to-blue-600', ruta: '/busqueda-sacramentos' },
-    { label: 'Anuladas', value: fmt(t?.anuladas), icon: Ban, color: 'from-slate-500 to-slate-700', ruta: '/busqueda-sacramentos' },
+  const ahora = new Date();
+  const nombre = nombrePropio(user?.persona?.nombres) || user?.username;
+  const cifras = [
+    { rotulo: 'Bautismos', valor: t?.bautismos, icono: Droplet, ruta: '/bautismos' },
+    { rotulo: 'Matrimonios', valor: t?.matrimonios, icono: Heart, ruta: '/matrimonios' },
+    { rotulo: 'Notas marginales', valor: t?.notas_marginales, icono: FileText, ruta: '/notas' },
+    { rotulo: 'Libros abiertos', valor: t?.libros_abiertos, icono: BookMarked, ruta: '/libros' },
+    { rotulo: 'Partidas anuladas', valor: t?.anuladas, icono: Ban, ruta: '/busqueda-sacramentos' },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-900 via-blue-800 to-slate-900 text-white shadow-md">
-        <h2 className="text-sm sm:text-base font-bold flex items-center gap-2"><LayoutDashboard className="w-4 h-4" /> Bienvenido{user?.username ? `, ${user.username}` : ''}</h2>
-        <p className="text-[11px] text-blue-200/80 mt-0.5">
-          {new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · Las cifras corresponden a las capillas de su jurisdicción.
+      {/* Mismo arco y misma paloma que la pantalla de ingreso */}
+      <section className="relative overflow-hidden rounded-xl bg-ingreso dark:bg-slate-900 px-5 py-6 sm:px-8 sm:pr-64">
+        <h1 className="font-titulo text-2xl lg:text-[28px] leading-tight font-extrabold text-balance">
+          {saludo(ahora.getHours())}{nombre ? `, ${nombre}` : ''}
+        </h1>
+        <p className="mt-1 text-base">
+          Hoy es {ahora.toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.
         </p>
-      </div>
+        {esPersonal && t && (
+          <p className="mt-3 text-lg text-balance">
+            {t.registradas_mes === 0
+              ? 'Este mes todavía no se registraron partidas.'
+              : <>Este mes se {t.registradas_mes === 1 ? 'registró' : 'registraron'} <strong className="font-bold">{fmt(t.registradas_mes)} {t.registradas_mes === 1 ? 'partida' : 'partidas'}</strong>.</>}
+          </p>
+        )}
+        {esPersonal && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link to="/busqueda-sacramentos" className="min-h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-azul hover:bg-azul-fuerte text-white text-base font-semibold transition-colors">
+              <Search className="w-4 h-4" /> Buscar partidas
+            </Link>
+            <Link to="/eventos" className="min-h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-white dark:bg-slate-800 hover:bg-bruma dark:hover:bg-slate-700 text-texto dark:text-slate-100 text-base font-semibold transition-colors">
+              <CalendarDays className="w-4 h-4" /> Ver la agenda
+            </Link>
+          </div>
+        )}
+        <div aria-hidden="true" className="hidden sm:block absolute right-10 top-5 bottom-0 w-44 pt-3.5 px-3.5 rounded-t-full bg-blue-300 dark:bg-slate-800">
+          <div className="h-full grid place-items-center rounded-t-full bg-white dark:bg-slate-900">
+            <Logo variante="simbolo" alt="" className="w-20" />
+          </div>
+        </div>
+      </section>
 
       <SinCapillaAviso />
 
       {esPersonal && (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-          {kpis.map((k, i) => {
-            const Icon = k.icon;
-            return (
-              <motion.button
-                key={k.label}
-                onClick={() => navigate(k.ruta)}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-                className={`${tarjeta} text-left flex items-center justify-between hover:border-blue-400 transition-colors cursor-pointer`}
-              >
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">{k.label}</p>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">{k.value}</h3>
-                </div>
-                <div className={`p-2.5 rounded-xl bg-gradient-to-br ${k.color} text-white shadow-sm`}><Icon className="w-4 h-4" /></div>
-              </motion.button>
-            );
-          })}
-        </div>
+        <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          {cifras.map(({ rotulo, valor, icono: Icono, ruta }) => (
+            <li key={rotulo} className="max-md:last:col-span-2">
+              <Link to={ruta} className="h-full p-4 flex items-center gap-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-cielo dark:hover:bg-slate-800 transition-colors">
+                <span className="w-11 h-11 grid place-items-center shrink-0 rounded-t-full rounded-b-md bg-cielo dark:bg-slate-800 text-azul dark:text-blue-300">
+                  <Icono className="w-5 h-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-titulo text-2xl leading-none font-extrabold lining-nums">{fmt(valor)}</span>
+                  <span className="block mt-1 text-sm text-gris dark:text-slate-400">{rotulo}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {esPersonal && (
-          <div className={`${tarjeta} lg:col-span-2`}>
-            <h3 className={`${tituloCls} mb-2`}><BarChart3 className="w-3.5 h-3.5 text-blue-600" /> Partidas por año (últimos años con registros)</h3>
-            {stats ? <GraficoAnios datos={stats.por_anio} /> : <p className="py-10 text-center text-[11px] text-slate-400">Cargando...</p>}
-          </div>
+          <section className={`${tarjeta} lg:col-span-2`}>
+            <h2 className={`${tituloCls} mb-3`}>Partidas por año</h2>
+            {stats ? <GraficoAnios datos={stats.por_anio} /> : <p className={vacioCls}>Cargando…</p>}
+          </section>
         )}
 
-        <div className={tarjeta}>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className={tituloCls}><CalendarDays className="w-3.5 h-3.5 text-blue-600" /> Próximos eventos</h3>
-            <button onClick={() => navigate('/eventos')} className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 uppercase cursor-pointer">
-              Calendario <ArrowUpRight className="w-3 h-3" />
-            </button>
+        <section className={tarjeta}>
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h2 className={tituloCls}>Próximos eventos</h2>
+            <Link to="/eventos" className={enlaceCls}>Ver todos</Link>
           </div>
-          {eventos.length === 0 && <p className="py-6 text-center text-[11px] text-slate-400">Sin eventos en los próximos 14 días.</p>}
-          <div className="space-y-2">
-            {eventos.map((e) => (
-              <div key={e.id} className="flex items-center gap-2.5">
-                <span className={`w-1.5 self-stretch rounded-full ${estiloTipo(e.tipo_codigo).punto}`} />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-slate-900 dark:text-slate-100 uppercase truncate">{e.titulo}</p>
-                  <p className="text-[10px] text-slate-500">
-                    {new Date(e.fecha_hora_inicio).toLocaleDateString('es-BO', { weekday: 'short', day: 'numeric', month: 'short' })} · {hora(e.fecha_hora_inicio)} · {e.capilla_nombre}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+          {eventos.length === 0 && <p className={vacioCls}>No hay eventos en los próximos 14 días.</p>}
+          <ul className="divide-y divide-cielo dark:divide-slate-800">
+            {eventos.map((e) => {
+              const inicio = new Date(e.fecha_hora_inicio);
+              return (
+                <li key={e.id} className="py-2.5 flex items-center gap-3">
+                  <span className="w-11 py-1.5 shrink-0 rounded-lg bg-cielo dark:bg-slate-800 text-center leading-none">
+                    <span className="block font-titulo text-xl font-extrabold lining-nums">{inicio.getDate()}</span>
+                    <span className="block text-xs text-gris dark:text-slate-400">{inicio.toLocaleDateString('es-BO', { month: 'short' }).replace('.', '')}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2 text-base font-semibold">
+                      <span className={`w-2 h-2 shrink-0 rounded-full ${estiloTipo(e.tipo_codigo).punto}`} />
+                      <span className="truncate">{nombrePropio(e.titulo)}</span>
+                    </span>
+                    <span className="block truncate text-sm text-gris dark:text-slate-400">{hora(e.fecha_hora_inicio)}, {nombrePropio(e.capilla_nombre)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
 
       {esGobierno && (
-        <div className={tarjeta}>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className={tituloCls}><ClipboardList className="w-3.5 h-3.5 text-blue-600" /> Últimos movimientos</h3>
-            <button onClick={() => navigate('/auditoria')} className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 uppercase cursor-pointer">
-              Ver auditoría <ArrowUpRight className="w-3 h-3" />
-            </button>
+        <section className={tarjeta}>
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h2 className={tituloCls}>Últimos movimientos</h2>
+            <Link to="/auditoria" className={enlaceCls}>Ver auditoría</Link>
           </div>
-          {movimientos.length === 0 && <p className="py-4 text-center text-[11px] text-slate-400">Sin movimientos registrados.</p>}
-          <div className="divide-y divide-blue-50 dark:divide-slate-800">
+          {movimientos.length === 0 && <p className={vacioCls}>Sin movimientos registrados.</p>}
+          <ul className="divide-y divide-cielo dark:divide-slate-800">
             {movimientos.map((m) => (
-              <div key={m.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
-                <span className="font-mono text-slate-500">{new Date(m.created_at).toLocaleString('es-BO')}</span>
-                <span className="font-bold uppercase">{m.usuario_username}</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[9px] font-black">{m.accion}</span>
-                <span className="text-slate-600 dark:text-slate-300 uppercase truncate">{m.tipo_sacramento} · {m.ubicacion}</span>
-              </div>
+              <li key={m.id} className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-x-6 gap-y-0.5">
+                <span className="min-w-0 text-base">
+                  <strong className="font-semibold">{m.usuario_username}</strong>{' '}
+                  <span className={m.accion === 'ANULACION' ? 'text-anulada dark:text-rose-300' : ''}>{VERBO[m.accion] ?? oracion(m.accion).toLowerCase()}</span>{' '}
+                  una partida de {SACRAMENTO[m.tipo_sacramento] ?? (m.tipo_sacramento || '').toLowerCase()}
+                  <span className="text-gris dark:text-slate-400"> ({lugar(m.ubicacion)})</span>
+                </span>
+                <time dateTime={m.created_at} className="shrink-0 text-sm text-gris dark:text-slate-400">
+                  {new Date(m.created_at).toLocaleString('es-BO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </time>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   );

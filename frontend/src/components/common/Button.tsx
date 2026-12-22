@@ -13,19 +13,20 @@ export const Button: React.FC<ButtonProps> = ({
   className = '',
   ...props
 }) => {
-  const baseStyle = 'inline-flex items-center justify-center font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+  const baseStyle = 'inline-flex items-center justify-center gap-2 font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
+  const secundario = 'bg-white dark:bg-slate-800 border border-linea dark:border-slate-700 hover:bg-cielo dark:hover:bg-slate-700 text-texto dark:text-slate-100';
   const variants = {
-    primary: 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-md shadow-amber-500/20',
-    secondary: 'bg-slate-800 hover:bg-slate-700 text-white shadow-md',
-    danger: 'bg-rose-600 hover:bg-rose-500 text-white shadow-md shadow-rose-600/20',
-    outline: 'border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+    primary: 'bg-azul hover:bg-azul-fuerte text-white',
+    secondary: secundario,
+    danger: 'bg-anulada hover:bg-rose-700 text-white',
+    outline: secundario
   };
 
   const sizes = {
-    sm: 'px-3 py-1.5 text-[10px]',
-    md: 'px-5 py-2.5 text-xs',
-    lg: 'px-6 py-3 text-sm'
+    sm: 'min-h-9 px-3.5 text-sm',
+    md: 'min-h-10 px-4 text-base',
+    lg: 'min-h-11 px-5 text-base'
   };
 
   return (

@@ -89,9 +89,9 @@ const LibroModal: React.FC<{
           )}
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-          <button type="submit" disabled={guardando} className="px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md flex items-center gap-2 cursor-pointer">
-            <Save className="w-4 h-4" /> {guardando ? 'GUARDANDO...' : 'GUARDAR'}
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
+          <button type="submit" disabled={guardando} className="px-5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white flex items-center gap-2 cursor-pointer">
+            <Save className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>
       </form>
@@ -165,12 +165,12 @@ export const LibrosFeature: React.FC = () => {
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
       <SinCapillaAviso />
       <FeatureHeader
-        title="LIBROS SACRAMENTALES"
+        title="Libros"
         description="Libros de las capillas de su jurisdicción. Cerrar o archivar un libro lo hacen párroco, rector o administración."
         icon={BookMarked}
         action={capillas.length ? (
-          <button onClick={() => { setError(''); setModal({ libro: null }); }} className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-md flex items-center gap-2 cursor-pointer">
-            <Plus className="w-4 h-4" /> NUEVO LIBRO
+          <button onClick={() => { setError(''); setModal({ libro: null }); }} className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center gap-2 cursor-pointer">
+            <Plus className="w-4 h-4" /> Nuevo libro
           </button>
         ) : undefined}
       />
