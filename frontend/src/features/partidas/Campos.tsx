@@ -83,9 +83,9 @@ export const LibroSelect: React.FC<{
         type="button"
         onClick={onNuevoLibro}
         title="Crear un libro nuevo en su capilla"
-        className="shrink-0 px-3 rounded-xl bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white cursor-pointer whitespace-nowrap"
+        className="shrink-0 px-3 rounded-lg bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white cursor-pointer whitespace-nowrap"
       >
-        + LIBRO
+        + Libro
       </button>
     </div>
   </div>
@@ -175,8 +175,8 @@ export const CapillaBautismoSelect: React.FC<{
             opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
         </div>
         <button type="button" onClick={() => setCreando((v) => !v)} title="Registrar una capilla que no está en la lista (solo el nombre)"
-          className="shrink-0 px-3 rounded-xl bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white cursor-pointer whitespace-nowrap flex items-center gap-1">
-          <Plus className="w-3.5 h-3.5" /> CAPILLA
+          className="shrink-0 px-3 rounded-lg bg-blue-50 dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white cursor-pointer whitespace-nowrap flex items-center gap-1">
+          <Plus className="w-3.5 h-3.5" /> Capilla
         </button>
       </div>
       {creando && (
@@ -186,7 +186,7 @@ export const CapillaBautismoSelect: React.FC<{
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); crear(); } }}
             className={`${inputCls} flex-1 min-w-0`} />
           <button type="button" onClick={crear} disabled={guardando || !nombre.trim()}
-            className="shrink-0 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer">
+            className="shrink-0 px-3 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold cursor-pointer">
             {guardando ? '...' : 'CREAR'}
           </button>
         </div>

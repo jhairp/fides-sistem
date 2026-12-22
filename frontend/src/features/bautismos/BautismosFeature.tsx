@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Cake, Calendar, Eye, MapPin, Plus, Printer, User } from 'lucide-react';
+import { BookOpen, Eye, Plus, Printer } from 'lucide-react';
 import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
 import { partidasService, type NuevoLibro } from '../../services/partidas';
@@ -8,6 +8,8 @@ import { useAuth } from '../../hooks/useAuth';
 import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
+import { nombrePropio } from '../../utils/texto';
+import { Signatura } from '../../components/common/Signatura';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { SacramentoFiltros } from '../../components/common/SacramentoFiltros';
 import { filtrosVacios, paramsDeFiltros, type FiltrosSacramento } from '../../domain/filtrosSacramento';
@@ -145,63 +147,53 @@ export const BautismosFeature: React.FC = () => {
         const anulada = b.partida_detalle?.estado_partida === 'ANULADA';
         return (
           <div className="space-y-0.5">
-            <p className="font-bold text-slate-900 dark:text-slate-100 uppercase text-xs flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-              <span className={anulada ? 'line-through text-slate-400' : ''}>{nombreDe(b.bautizado_detalle) || '—'}</span>
-              {anulada && <span className="px-1.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-[9px]">ANULADA</span>}
+            <p className="font-titulo font-bold text-lg leading-tight flex flex-wrap items-baseline gap-x-2 min-w-44">
+              <span className={anulada ? 'line-through text-slate-400' : ''}>{nombrePropio(nombreDe(b.bautizado_detalle)) || '—'}</span>
+              {anulada && <span className="px-1.5 rounded bg-anulada-suave text-anulada dark:bg-rose-950 dark:text-rose-300 font-sans text-sm font-semibold">Anulada</span>}
             </p>
             {b.bautizado_detalle?.ci && (
-              <p className="text-[10px] font-semibold text-slate-400 uppercase pl-5">CI: {b.bautizado_detalle.ci}</p>
+              <p className="font-sans text-sm text-gris dark:text-slate-400">CI: {b.bautizado_detalle.ci}</p>
             )}
           </div>
         );
       },
     },
     {
-      header: 'Fecha Nacimiento',
+      header: 'Nacimiento',
       sort: [{ key: 'fecha_nacimiento' }],
       render: (b) => (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 font-mono">
-          <Cake className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-          <span>{fechaDMY(b.bautizado_detalle?.fecha_nacimiento) || 'NO ESPECIFICADA'}</span>
+        <span className="whitespace-nowrap tabular-nums">
+          <span>{fechaDMY(b.bautizado_detalle?.fecha_nacimiento) || 'Sin registrar'}</span>
         </span>
       ),
     },
     {
-      header: 'Ubicación Canónica (Libro / Página / Partida)',
-      sort: [{ key: 'libro', label: 'LIBRO' }, { key: 'folio', label: 'PÁGINA' }, { key: 'partida', label: 'PARTIDA' }],
+      header: 'Lugar en el libro',
+      sort: [{ key: 'libro', label: 'LIBRO' }, { key: 'folio', label: 'FOLIO' }, { key: 'partida', label: 'PARTIDA' }],
       render: (b) => (
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700/60 text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
-            <span className="text-blue-600 dark:text-blue-400">LIBRO {b.partida_detalle?.libro_numero}</span>
-            <span className="text-slate-400 dark:text-slate-600">•</span>
-            <span className="text-amber-600 dark:text-amber-400">FOLIO {b.partida_detalle?.numero_folio}</span>
-            <span className="text-slate-400 dark:text-slate-600">•</span>
-            <span className="text-emerald-600 dark:text-emerald-400">PARTIDA {b.partida_detalle?.numero_partida}</span>
-          </div>
-          <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase flex items-center gap-1">
-            <MapPin className="w-3 h-3 text-slate-400" />
-            <span>{b.partida_detalle?.capilla_nombre}</span>
+          <Signatura libro={b.partida_detalle?.libro_numero} folio={b.partida_detalle?.numero_folio} partida={b.partida_detalle?.numero_partida} />
+          <p className="text-sm text-gris dark:text-slate-400">
+            <span>{nombrePropio(b.partida_detalle?.capilla_nombre)}</span>
           </p>
         </div>
       ),
     },
     {
-      header: 'Fecha Celebración',
+      header: 'Celebración',
       sort: [{ key: 'fecha' }],
       render: (b) => (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 font-mono">
-          <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+        <span className="whitespace-nowrap tabular-nums">
           <span>{fechaDMY(b.partida_detalle?.fecha_sacramento)}</span>
         </span>
       ),
     },
     {
-      header: 'Sacerdote Celebrante',
+      header: 'Celebrante',
       sort: [{ key: 'sacerdote' }],
       render: (b) => (
-        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase">
-          {b.partida_detalle?.sacerdote_nombre || '—'}
+        <span>
+          {nombrePropio(b.partida_detalle?.sacerdote_nombre) || '—'}
         </span>
       ),
     },
@@ -213,11 +205,11 @@ export const BautismosFeature: React.FC = () => {
         return (
           <div className="flex items-center justify-center gap-1.5">
             {activa && <EditButton title="Editar partida" onClick={() => { setEditando(b); setFormAbierto(true); }} />}
-            <button onClick={() => setViendo(b)} className={btnIcono('bg-blue-600')} title="Ver acta">
+            <button onClick={() => setViendo(b)} className={btnIcono} title="Ver acta">
               <Eye className="w-4 h-4" />
             </button>
             {activa && (
-              <button onClick={() => setImprimiendo(b)} className={btnIcono('bg-emerald-600')} title="Imprimir certificado">
+              <button onClick={() => setImprimiendo(b)} className={btnIcono} title="Imprimir certificado">
                 <Printer className="w-4 h-4" />
               </button>
             )}
@@ -238,16 +230,16 @@ export const BautismosFeature: React.FC = () => {
       <SinCapillaAviso />
 
       <FeatureHeader
-        title="REGISTRO DE PARTIDAS DE BAUTISMO"
-        description="Partidas de su capilla. Para consultar todas las capillas use Búsqueda de Sacramentos."
+        title="Bautismos"
+        description="Partidas de su capilla. Para consultar todas las capillas use Buscar partidas."
         icon={BookOpen}
         action={
           <button
             onClick={() => { setEditando(null); setFormAbierto(true); }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>NUEVA PARTIDA DE BAUTISMO</span>
+            <span>Nueva partida de bautismo</span>
           </button>
         }
       />

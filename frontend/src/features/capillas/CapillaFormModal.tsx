@@ -104,9 +104,9 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
         </div>
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-          <button type="submit" disabled={guardando} className="px-5 py-2 text-sm font-bold rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white shadow-md flex items-center gap-2 cursor-pointer">
-            <Save className="w-4 h-4" /> {guardando ? 'GUARDANDO...' : 'GUARDAR'}
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
+          <button type="submit" disabled={guardando} className="px-5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white flex items-center gap-2 cursor-pointer">
+            <Save className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>
       </form>

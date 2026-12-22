@@ -145,8 +145,8 @@ export const PlantillasCertificadoFeature: React.FC = () => {
         icon={FileCog}
         action={puedeGestionar && campos ? (
           <button onClick={nueva}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-md shadow-blue-600/20 flex items-center gap-2 cursor-pointer">
-            <Plus className="w-4 h-4" /> NUEVA PLANTILLA
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center gap-2 cursor-pointer">
+            <Plus className="w-4 h-4" /> Nueva plantilla
           </button>
         ) : undefined}
       />
@@ -164,7 +164,7 @@ export const PlantillasCertificadoFeature: React.FC = () => {
           <input type="checkbox" checked={verInactivas} onChange={(e) => setVerInactivas(e.target.checked)} className="accent-blue-600" /> Ver inactivas
         </label>
         {(filtroTipo || filtroCapilla) && (
-          <button onClick={() => { setFiltroTipo(''); setFiltroCapilla(''); }} className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">LIMPIAR</button>
+          <button onClick={() => { setFiltroTipo(''); setFiltroCapilla(''); }} className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer">Limpiar</button>
         )}
         <span className="ml-auto text-[11px] font-bold text-slate-400 uppercase">{visibles.length} plantilla(s)</span>
       </div>
@@ -201,8 +201,8 @@ export const PlantillasCertificadoFeature: React.FC = () => {
                   <button onClick={() => verPdf(p)} className="h-8 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-black flex items-center gap-1 cursor-pointer" title="Ver el PDF"><Printer className="w-3.5 h-3.5" /> PDF</button>
                   {puedeGestionar && (
                     <>
-                      {!p.es_base && <button onClick={() => editar(p)} className="h-8 px-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"><Pencil className="w-3.5 h-3.5" /> EDITAR</button>}
-                      <button onClick={() => duplicar(p)} className="h-8 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-black flex items-center gap-1 cursor-pointer" title="Crear una plantilla a partir de esta"><Copy className="w-3.5 h-3.5" /> DUPLICAR</button>
+                      {!p.es_base && <button onClick={() => editar(p)} className="h-8 px-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white text-sm font-semibold flex items-center gap-1 cursor-pointer"><Pencil className="w-3.5 h-3.5" /> Editar</button>}
+                      <button onClick={() => duplicar(p)} className="h-8 px-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-black flex items-center gap-1 cursor-pointer" title="Crear una plantilla a partir de esta"><Copy className="w-3.5 h-3.5" /> Duplicar</button>
                       {!p.es_base && (
                         <button onClick={() => cambiarEstado(p)} title={p.estado === 'ACTIVA' ? 'Dar de baja' : 'Reactivar'}
                           className={`ml-auto h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer ${p.estado === 'ACTIVA' ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40' : 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'}`}>

@@ -14,7 +14,7 @@ import { SelectBuscador, SelectBuscadorMultiple } from '../components/common/Sel
 
 const ROLES = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'];
 
-const inputClass = 'w-full p-2 rounded-xl bg-blue-50/50 dark:bg-slate-800 border border-blue-100 dark:border-slate-700 text-slate-900 dark:text-slate-100';
+const inputClass = 'w-full p-2 rounded-xl bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100';
 const labelClass = 'text-[10px] text-slate-500 block mb-1 uppercase tracking-wider font-bold';
 
 // ─── Sub-componente: Modal de Crear/Editar ───────────────────────────────────
@@ -336,7 +336,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
                         CI: {selectedPersona.ci || '—'} | Tel: {selectedPersona.telefono || '—'}
                       </p>
                     </div>
-                    <button type="button" onClick={() => setSelectedPersona(null)} className="text-rose-500 text-[10px] font-bold cursor-pointer">QUITAR</button>
+                    <button type="button" onClick={() => setSelectedPersona(null)} className="text-rose-500 text-[10px] font-bold cursor-pointer">Quitar</button>
                   </div>
                 )}
 
@@ -417,14 +417,14 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
           {/* Botones */}
           <div className="pt-2 flex justify-end space-x-2">
             <button type="button" onClick={() => { resetForm(); onClose(); }} className="px-4 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer">
-              CANCELAR
+              Cancelar
             </button>
             <button
               type="submit"
               disabled={submitting || (personaMode === 'vincular' && !selectedPersona && !isEditing)}
-              className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {submitting ? 'GUARDANDO...' : isEditing ? 'ACTUALIZAR USUARIO' : 'GUARDAR USUARIO'}
+              {submitting ? 'Guardando...' : isEditing ? 'Actualizar usuario' : 'Guardar usuario'}
             </button>
           </div>
         </form>
@@ -590,16 +590,16 @@ export const UsuariosFeature: React.FC = () => {
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
 
       <FeatureHeader
-        title="GESTIÓN DE CUENTAS DE USUARIOS"
+        title="Usuarios"
         description="Administración centralizada de accesos, capillas asignadas y bajas lógicas (Soft Delete). Creación simultánea de Usuario + Persona."
         icon={Users}
         action={
           <button
             onClick={() => { setEditUser(null); setIsCreateOpen(true); }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>CREAR USUARIO</span>
+            <span>Crear usuario</span>
           </button>
         }
       />

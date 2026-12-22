@@ -106,8 +106,8 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
             <div className="h-full flex flex-col items-center justify-center gap-3 p-4 text-center text-slate-500">
               <FileText className="w-10 h-10 text-blue-600" />
               <p className="normal-case font-semibold">El certificado está listo. En el celular se abre en el visor de PDF.</p>
-              <button type="button" onClick={abrirPdf} className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black cursor-pointer flex items-center gap-2">
-                <ExternalLink className="w-4 h-4" /> VER CERTIFICADO (PDF)
+              <button type="button" onClick={abrirPdf} className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold cursor-pointer flex items-center gap-2">
+                <ExternalLink className="w-4 h-4" /> Ver certificado (PDF)
               </button>
             </div>
           ) : (
@@ -121,10 +121,10 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[10px] text-slate-400 normal-case font-semibold">Revise los datos. Se imprime solo el cuerpo sobre la hoja membretada.</p>
             <div className="flex gap-2">
-              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
+              <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
               <button type="button" disabled={!url} onClick={() => setPaso(2)}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2">
-                <Printer className="w-4 h-4" /> IMPRIMIR
+                className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold cursor-pointer flex items-center gap-2">
+                <Printer className="w-4 h-4" /> Imprimir
               </button>
             </div>
           </div>
@@ -135,9 +135,9 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={imprimirPdf} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1">
-                <Printer className="w-4 h-4" /> {enModal ? 'VOLVER A ABRIR IMPRESIÓN' : 'ABRIR PDF PARA IMPRIMIR'}
+                <Printer className="w-4 h-4" /> {enModal ? 'Volver a abrir impresión' : 'Abrir PDF para imprimir'}
               </button>
-              <button type="button" onClick={onClose} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black cursor-pointer">CERRAR</button>
+              <button type="button" onClick={onClose} className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold cursor-pointer">Cerrar</button>
             </div>
           </div>
         ) : (
@@ -179,11 +179,11 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
             {error && <p className="text-[10px] text-rose-600">{error}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => { setPaso(1); setError(''); }} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1">
-                <ArrowLeft className="w-4 h-4" /> VOLVER
+                <ArrowLeft className="w-4 h-4" /> Volver
               </button>
               <button type="submit" disabled={registrando || !listo}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black cursor-pointer flex items-center gap-2">
-                <Printer className="w-4 h-4" /> {registrando ? 'REGISTRANDO...' : 'REGISTRAR E IMPRIMIR'}
+                <Printer className="w-4 h-4" /> {registrando ? 'Registrando...' : 'Registrar e imprimir'}
               </button>
             </div>
           </form>

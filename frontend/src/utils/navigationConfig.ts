@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutDashboard,
+  House,
   Clock,
   Contact,
-  BookOpenCheck,
-  BookOpen,
+  Search,
+  Droplet,
   Heart,
   FileText,
   ScanLine,
@@ -19,7 +19,7 @@ import {
   Landmark,
   CalendarDays,
   Ticket,
-  BookHeart,
+  Wine,
   Flame,
   FileCog,
   Receipt
@@ -43,7 +43,10 @@ export interface NavItem {
 }
 
 export interface NavSection {
-  label: string;
+  /** Sin rótulo, las opciones van sueltas en el menú. */
+  label?: string;
+  /** Con ícono, el grupo es plegable. */
+  icon?: LucideIcon;
   items: NavItem[];
 }
 
@@ -74,14 +77,20 @@ const USER_MANAGERS: UserRole[] = [
 
 export const NAV_SECTIONS: NavSection[] = [
   {
-    label: 'SACRAMENTOS',
     items: [
       {
         id: 'dashboard',
         path: '/dashboard',
-        label: 'Dashboard',
-        icon: LayoutDashboard,
+        label: 'Inicio',
+        icon: House,
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE']
+      },
+      {
+        id: 'busqueda-sacramentos',
+        path: '/busqueda-sacramentos',
+        label: 'Buscar partidas',
+        icon: Search,
+        roles: ALL_STAFF
       },
       {
         id: 'personas',
@@ -89,33 +98,24 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Personas',
         icon: Contact,
         roles: ALL_STAFF
-      },
-      {
-        id: 'busqueda-sacramentos',
-        path: '/busqueda-sacramentos',
-        label: 'Búsqueda Sacramentos',
-        icon: BookOpenCheck,
-        roles: ALL_STAFF
-      },
+      }
+    ]
+  },
+  {
+    label: 'Sacramentos',
+    items: [
       {
         id: 'bautismos',
         path: '/bautismos',
         label: 'Bautismos',
-        icon: BookOpen,
-        roles: ALL_STAFF
-      },
-      {
-        id: 'matrimonios',
-        path: '/matrimonios',
-        label: 'Matrimonios',
-        icon: Heart,
+        icon: Droplet,
         roles: ALL_STAFF
       },
       {
         id: 'comuniones',
         path: '/comuniones',
-        label: 'Primera Comunión',
-        icon: BookHeart,
+        label: 'Primera comunión',
+        icon: Wine,
         roles: ALL_STAFF
       },
       {
@@ -126,23 +126,83 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ALL_STAFF
       },
       {
+        id: 'matrimonios',
+        path: '/matrimonios',
+        label: 'Matrimonios',
+        icon: Heart,
+        roles: ALL_STAFF
+      },
+      {
         id: 'notas',
         path: '/notas',
-        label: 'Notas Marginales',
+        label: 'Notas marginales',
         icon: FileText,
         roles: ALL_STAFF
       }
     ]
   },
   {
-    label: 'HERRAMIENTAS',
+    label: 'Agenda',
+    icon: CalendarDays,
     items: [
       {
-        id: 'ocr',
-        path: '/ocr',
-        label: 'OCR (IA)',
-        icon: ScanLine,
-        roles: CLERGY_AND_ADMIN
+        id: 'eventos',
+        path: '/eventos',
+        label: 'Eventos y misas',
+        icon: Calendar,
+        roles: ALL_STAFF
+      },
+      {
+        id: 'calendario',
+        path: '/calendario',
+        label: 'Horarios de misas',
+        icon: CalendarDays,
+        roles: [...ALL_STAFF, 'FELIGRES']
+      },
+      {
+        id: 'mis-reservas',
+        path: '/mis-reservas',
+        label: 'Mis reservas',
+        icon: Ticket,
+        roles: ['FELIGRES']
+      },
+      {
+        id: 'horarios',
+        path: '/horarios',
+        label: 'Horarios y bloqueos',
+        icon: Clock,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
+      },
+      {
+        id: 'tipos-evento',
+        path: '/tipos-evento',
+        label: 'Tipos de evento',
+        icon: Tags,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR']
+      }
+    ]
+  },
+  {
+    items: [
+      {
+        id: 'contabilidad',
+        path: '/contabilidad',
+        label: 'Contabilidad',
+        icon: Landmark,
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SECRETARIO']
+      }
+    ]
+  },
+  {
+    label: 'Archivo',
+    icon: BookMarked,
+    items: [
+      {
+        id: 'libros',
+        path: '/libros',
+        label: 'Libros',
+        icon: BookMarked,
+        roles: ALL_STAFF
       },
       {
         id: 'capillas',
@@ -159,72 +219,31 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO']
       },
       {
+        id: 'ocr',
+        path: '/ocr',
+        label: 'Leer acta con foto',
+        icon: ScanLine,
+        roles: CLERGY_AND_ADMIN
+      },
+      {
         id: 'plantillas-certificado',
         path: '/plantillas-certificado',
-        label: 'Plantillas de Certificado',
+        label: 'Plantillas de certificado',
         icon: FileCog,
         roles: ALL_STAFF
       },
       {
         id: 'precios-certificado',
         path: '/precios-certificado',
-        label: 'Precios de Certificados',
+        label: 'Precios de certificados',
         icon: Receipt,
         roles: ALL_STAFF
-      },
-      {
-        id: 'libros',
-        path: '/libros',
-        label: 'Libros',
-        icon: BookMarked,
-        roles: ALL_STAFF
-      },
-      {
-        id: 'eventos',
-        path: '/eventos',
-        label: 'Eventos y Misas',
-        icon: Calendar,
-        roles: ALL_STAFF
-      },
-      {
-        id: 'calendario',
-        path: '/calendario',
-        label: 'Horarios de Misas',
-        icon: CalendarDays,
-        roles: [...ALL_STAFF, 'FELIGRES']
-      },
-      {
-        id: 'mis-reservas',
-        path: '/mis-reservas',
-        label: 'Mis Reservas',
-        icon: Ticket,
-        roles: ['FELIGRES']
-      },
-      {
-        id: 'tipos-evento',
-        path: '/tipos-evento',
-        label: 'Tipos de Evento',
-        icon: Tags,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR']
-      },
-      {
-        id: 'horarios',
-        path: '/horarios',
-        label: 'Horarios y Bloqueos',
-        icon: Clock,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
-      },
-      {
-        id: 'contabilidad',
-        path: '/contabilidad',
-        label: 'Contabilidad',
-        icon: Landmark,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SECRETARIO']
       }
     ]
   },
   {
-    label: 'ADMINISTRACIÓN',
+    label: 'Administración',
+    icon: Users,
     items: [
       {
         id: 'usuarios',
@@ -236,7 +255,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: 'roles',
         path: '/roles',
-        label: 'Roles y Permisos',
+        label: 'Roles y permisos',
         icon: ShieldCheck,
         roles: ['SUPERADMIN']
       },

@@ -133,14 +133,14 @@ export const ReservaPublicaModal: React.FC<Props> = ({ capilla, espacio, enviand
         </div>
 
         <div className="flex justify-between gap-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-          <button type="submit" disabled={!listo} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black shadow-md cursor-pointer">
-            {enviando ? 'ENVIANDO...' : 'RESERVAR'}
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
+          <button type="submit" disabled={!listo} className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold cursor-pointer">
+            {enviando ? 'Enviando...' : 'Reservar'}
           </button>
         </div>
         <button type="button" disabled={!listo} onClick={() => enviar('WHATSAPP')}
           className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black shadow-md flex items-center justify-center gap-2 cursor-pointer">
-          <MessageCircle className="w-4 h-4" /> RESERVAR POR WHATSAPP
+          <MessageCircle className="w-4 h-4" /> Reservar por WhatsApp
         </button>
       </form>
     </Fondo>

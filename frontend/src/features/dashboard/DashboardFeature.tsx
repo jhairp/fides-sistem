@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ArrowUpRight, BarChart3, BookMarked, BookOpen, CalendarDays, ClipboardList, FileText, Heart, LayoutDashboard, Ban, PenLine,
+  ArrowUpRight, BarChart3, BookMarked, BookOpen, CalendarDays, ClipboardList, FileText, Heart, Ban, PenLine,
 } from 'lucide-react';
 import type { AuditLog, EventoLiturgico } from '../../domain/types';
 import { apiClient } from '../../services/api';
@@ -57,9 +57,9 @@ export const DashboardFeature: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-900 via-blue-800 to-slate-900 text-white shadow-md">
-        <h2 className="text-sm sm:text-base font-bold flex items-center gap-2"><LayoutDashboard className="w-4 h-4" /> Bienvenido{user?.username ? `, ${user.username}` : ''}</h2>
-        <p className="text-[11px] text-blue-200/80 mt-0.5">
+      <div className="p-4 sm:p-5 rounded-xl bg-azul-suave dark:bg-slate-900 text-texto dark:text-slate-100">
+        <h2 className="font-titulo text-[26px] leading-tight font-extrabold flex items-center gap-2">Bienvenido{user?.username ? `, ${user.username}` : ''}</h2>
+        <p className="text-base mt-1">
           {new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · Las cifras corresponden a las capillas de su jurisdicción.
         </p>
       </div>

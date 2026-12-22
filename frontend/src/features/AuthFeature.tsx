@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Church, Lock, User, AlertCircle, ArrowRight, CalendarDays } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, CalendarDays } from 'lucide-react';
+import { Logo } from '../components/common/Logo';
 import { useAuth } from '../hooks/useAuth';
 import { publicoService } from '../services/publico';
 import { mensajeErrorApi } from '../services/bautismos';
 
-const campoCls = 'w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500';
-const etiquetaCls = 'text-[10px] font-black text-slate-400 uppercase block mb-1.5';
+const campoCls = 'w-full h-[52px] px-3.5 rounded-lg bg-white border border-borde-campo text-texto text-base font-medium';
+const etiquetaCls = 'text-base font-medium block mb-1.5';
 
 export const AuthFeature: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -14,7 +15,6 @@ export const AuthFeature: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
-  const navigate = useNavigate();
   // Registro público de feligreses (para reservar desde el calendario)
   const [registro, setRegistro] = useState(false);
   const [r, setR] = useState({ nombres: '', apellido_paterno: '', apellido_materno: '', telefono: '', email: '' });
@@ -51,108 +51,98 @@ export const AuthFeature: React.FC = () => {
     }
   };
 
+  const datoPersonal = (k: keyof typeof r, etiqueta: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, mayusculas = true) => (
+    <label className="block min-w-0">
+      <span className={etiquetaCls}>{etiqueta}</span>
+      <input className={campoCls} value={r[k]} onChange={(e) => setCampo(k, mayusculas ? e.target.value.toUpperCase() : e.target.value)} {...props} />
+    </label>
+  );
+
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg p-8 rounded-3xl bg-slate-900 border border-blue-900/50 shadow-2xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white font-black shadow-lg shadow-blue-600/30">
-            <Church className="w-8 h-8" />
-          </div>
-          <h1 className="text-2xl font-black text-white uppercase tracking-tight">
-            FIDES<span className="text-blue-500">SYSTEM</span>
-          </h1>
-          <p className="text-xs text-slate-400 font-semibold uppercase">
-            PARROQUIA SANTÍSIMA TRINIDAD — LA PAZ
-          </p>
-        </div>
+    <div className="min-h-screen bg-ingreso text-texto flex flex-col lg:flex-row justify-center gap-x-[clamp(24px,7vw,120px)] px-4 sm:px-8 lg:px-20">
+      <div className="flex flex-col justify-center gap-5 pt-10 lg:py-12 lg:flex-1 lg:max-w-[560px]">
+        <h1><Logo tono="color" className="w-44 lg:w-full lg:max-w-[500px]" /></h1>
+        <p className="text-lg lg:text-[22px] leading-snug max-w-[24em] text-balance">
+          Los libros, los sacramentos y la agenda de la Parroquia Santísima Trinidad.
+        </p>
+        <Link to="/calendario" className="self-start min-h-12 inline-flex items-center gap-2.5 text-lg font-semibold text-azul-fuerte underline underline-offset-4">
+          <CalendarDays className="w-6 h-6" />
+          Ver horarios de misas y reservar
+        </Link>
+      </div>
 
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold uppercase flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+      {/* Portal: el arco es la entrada del templo */}
+      <div className="w-full max-w-[540px] mx-auto lg:mx-0 lg:shrink mt-8 lg:mt-14 flex rounded-t-[270px] bg-blue-300 px-4 pt-4 sm:px-10 sm:pt-10">
+        <form onSubmit={registro ? registrarse : handleSubmit} className="flex-1 min-w-0 flex flex-col gap-5 rounded-t-[230px] bg-white px-5 sm:px-12 pt-16 pb-12">
+          <Logo tono="color" variante="simbolo" alt="" className="w-24 self-center" />
+          <h2 className="mb-1 font-titulo text-[32px] leading-none font-extrabold text-center">
+            {registro ? 'Crea tu cuenta' : 'Ingresa a tu cuenta'}
+          </h2>
 
-        <form onSubmit={registro ? registrarse : handleSubmit} className="space-y-4 text-left">
-          {registro && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
-                <label className={etiquetaCls}>NOMBRES *</label>
-                <input className={campoCls} value={r.nombres} onChange={(e) => setCampo('nombres', e.target.value.toUpperCase())} required />
-              </div>
-              <div>
-                <label className={etiquetaCls}>APELLIDO PATERNO *</label>
-                <input className={campoCls} value={r.apellido_paterno} onChange={(e) => setCampo('apellido_paterno', e.target.value.toUpperCase())} required />
-              </div>
-              <div>
-                <label className={etiquetaCls}>APELLIDO MATERNO</label>
-                <input className={campoCls} value={r.apellido_materno} onChange={(e) => setCampo('apellido_materno', e.target.value.toUpperCase())} />
-              </div>
-              <div>
-                <label className={etiquetaCls}>TELÉFONO</label>
-                <input className={campoCls} value={r.telefono} onChange={(e) => setCampo('telefono', e.target.value)} inputMode="tel" />
-              </div>
-              <div>
-                <label className={etiquetaCls}>CORREO</label>
-                <input type="email" className={campoCls} value={r.email} onChange={(e) => setCampo('email', e.target.value)} />
-              </div>
+          {error && (
+            <div role="alert" className="p-3 rounded-lg bg-anulada-suave text-anulada text-base font-medium flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase block mb-1.5">
-              {registro ? 'NOMBRE DE USUARIO *' : 'USUARIO O CORREO ELECTRÓNICO'}
-            </label>
-            <div className="relative">
-              <User className="w-5 h-5 absolute left-3.5 top-3 text-slate-500" />
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="juanperez o juan@gmail.com"
-              />
-            </div>
-          </div>
 
-          <div>
-            <label className="text-[10px] font-black text-slate-400 uppercase block mb-1.5">
-              CONTRASEÑA
-            </label>
-            <div className="relative">
-              <Lock className="w-5 h-5 absolute left-3.5 top-3 text-slate-500" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-          </div>
+          {registro && (
+            <>
+              {datoPersonal('nombres', 'Nombres', { required: true, autoComplete: 'given-name' })}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-5 items-end">
+                {datoPersonal('apellido_paterno', 'Apellido paterno', { required: true })}
+                {datoPersonal('apellido_materno', 'Apellido materno (opcional)')}
+                {datoPersonal('telefono', 'Teléfono (opcional)', { inputMode: 'tel', autoComplete: 'tel' }, false)}
+                {datoPersonal('email', 'Correo (opcional)', { type: 'email', autoComplete: 'email' }, false)}
+              </div>
+            </>
+          )}
+
+          <label className="block">
+            <span className={etiquetaCls}>{registro ? 'Nombre de usuario' : 'Usuario o correo'}</span>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+              autoComplete="username"
+              autoCapitalize="none"
+              className={campoCls}
+            />
+          </label>
+
+          <label className="block">
+            <span className={etiquetaCls}>Contraseña</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete={registro ? 'new-password' : 'current-password'}
+              className={campoCls}
+            />
+          </label>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer mt-2"
+            className="mt-1 w-full min-h-[54px] rounded-lg bg-azul hover:bg-azul-fuerte text-white text-lg font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <span>{loading ? 'ESPERE...' : registro ? 'CREAR MI CUENTA' : 'INGRESAR AL SISTEMA'}</span>
-            <ArrowRight className="w-4 h-4" />
+            {loading ? (registro ? 'Creando cuenta…' : 'Ingresando…') : registro ? 'Crear cuenta' : 'Ingresar'}
           </button>
+
+          <p className="text-center text-base text-gris">
+            {registro ? '¿Ya tienes cuenta?' : '¿Eres feligrés y no tienes cuenta?'}
+            <br />
+            <button
+              type="button"
+              onClick={() => { setRegistro(!registro); setError(''); }}
+              className="min-h-11 font-semibold text-azul-fuerte underline underline-offset-4 cursor-pointer"
+            >
+              {registro ? 'Ingresa' : 'Regístrate'}
+            </button>
+          </p>
         </form>
-
-        <div className="space-y-2 text-center">
-          <button type="button" onClick={() => { setRegistro(!registro); setError(''); }}
-            className="text-xs font-bold text-blue-400 hover:text-blue-300 uppercase cursor-pointer">
-            {registro ? '¿Ya tienes cuenta? Inicia sesión' : '¿Eres feligrés y no tienes cuenta? Regístrate'}
-          </button>
-          <button type="button" onClick={() => navigate('/calendario')}
-            className="w-full py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 text-xs font-black uppercase flex items-center justify-center gap-2 cursor-pointer">
-            <CalendarDays className="w-4 h-4" /> VER HORARIOS DE MISAS Y RESERVAR
-          </button>
-        </div>
-
-
       </div>
     </div>
   );

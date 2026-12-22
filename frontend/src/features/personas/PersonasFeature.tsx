@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Cake, Plus, User, Users } from 'lucide-react';
+import { Plus, Users } from 'lucide-react';
 import type { EstadoPersona, Persona } from '../../domain/types';
 import { personasService } from '../../services/personas';
 import { mensajeErrorApi } from '../../services/bautismos';
@@ -8,6 +8,7 @@ import { useAuth } from '../../hooks/useAuth';
 import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
+import { nombrePropio } from '../../utils/texto';
 import { FeatureTable, type TableColumn } from '../../components/common/FeatureTable';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
 import { usePaginacionServidor } from '../../hooks/usePaginacionServidor';
@@ -93,24 +94,23 @@ export const PersonasFeature: React.FC = () => {
 
   const columns: TableColumn<Persona>[] = [
     {
-      header: 'Nombre Completo',
+      header: 'Nombre completo',
       render: (p) => (
-        <p className="font-bold text-slate-900 dark:text-slate-100 uppercase text-xs flex items-center gap-1.5">
-          <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-          <span>{nombreDe(p)}</span>
+        <p className="font-titulo font-bold text-lg leading-tight flex flex-wrap items-baseline gap-x-2 min-w-44">
+          <span>{nombrePropio(nombreDe(p))}</span>
         </p>
       ),
     },
-    { header: 'CI', render: (p) => <span className="text-xs font-mono">{p.ci || '—'}</span> },
+    { header: 'CI', render: (p) => <span className="tabular-nums">{p.ci || '—'}</span> },
     {
-      header: 'Fecha Nacimiento',
+      header: 'Nacimiento',
       render: (p) => (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300 font-mono">
-          <Cake className="w-3.5 h-3.5" /> {fechaDMY(p.fecha_nacimiento) || '—'}
+        <span className="whitespace-nowrap tabular-nums">
+          {fechaDMY(p.fecha_nacimiento) || '—'}
         </span>
       ),
     },
-    { header: 'Tipo', render: (p) => <span className="text-[10px] font-bold text-slate-500">{TIPOS[p.tipo_persona || ''] || p.tipo_persona}</span> },
+    { header: 'Tipo', render: (p) => <span className="text-sm">{TIPOS[p.tipo_persona || ''] || p.tipo_persona}</span> },
     {
       header: 'Estado',
       className: 'text-center',
@@ -148,10 +148,10 @@ export const PersonasFeature: React.FC = () => {
         action={
           <button
             onClick={() => { setEditando(null); setFormAbierto(true); }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>REGISTRAR PERSONA</span>
+            <span>Registrar persona</span>
           </button>
         }
       />

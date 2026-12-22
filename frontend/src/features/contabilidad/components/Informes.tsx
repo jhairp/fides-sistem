@@ -77,10 +77,10 @@ export const CuentasMensuales: React.FC<MensualProps> = ({ capilla, anio, mes, v
           </span>
         ) : <span className="text-[10px] font-black text-slate-400">ELIJA UNA CAPILLA PARA CERRAR EL MES</span>}
         {capilla && !cerrado && puedeCerrar && (
-          <button onClick={() => onCierre('cerrar')} className="px-3 py-1.5 rounded-xl text-[11px] font-black bg-slate-800 hover:bg-slate-700 text-white flex items-center gap-1.5 cursor-pointer"><Lock className="w-4 h-4" /> CERRAR MES</button>
+          <button onClick={() => onCierre('cerrar')} className="px-3 py-1.5 rounded-xl text-[11px] font-black bg-slate-800 hover:bg-slate-700 text-white flex items-center gap-1.5 cursor-pointer"><Lock className="w-4 h-4" /> Cerrar mes</button>
         )}
         {capilla && cerrado && puedeReabrir && (
-          <button onClick={() => onCierre('reabrir')} className="px-3 py-1.5 rounded-xl text-[11px] font-black text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"><LockOpen className="w-4 h-4" /> REABRIR MES</button>
+          <button onClick={() => onCierre('reabrir')} className="px-3 py-1.5 rounded-xl text-[11px] font-black text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer"><LockOpen className="w-4 h-4" /> Reabrir mes</button>
         )}
         <button onClick={exportar} className={btnCsv}><Download className="w-4 h-4" /> CSV</button>
       </div>

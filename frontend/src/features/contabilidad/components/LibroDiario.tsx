@@ -63,8 +63,8 @@ export const LibroDiario: React.FC<Props> = ({ movimientos, loading, variasCapil
               <input autoFocus required className={inputCls} value={motivo} onChange={(e) => setMotivo(e.target.value.toUpperCase())} />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAnulando(null)} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">CANCELAR</button>
-              <button type="submit" disabled={!motivo.trim()} className="px-5 py-2 text-sm font-bold rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white shadow-md cursor-pointer">ANULAR</button>
+              <button type="button" onClick={() => setAnulando(null)} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
+              <button type="submit" disabled={!motivo.trim()} className="px-5 py-2 text-sm font-bold rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white shadow-md cursor-pointer">Anular</button>
             </div>
           </form>
         </Fondo>

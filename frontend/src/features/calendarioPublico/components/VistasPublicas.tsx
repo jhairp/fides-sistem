@@ -141,8 +141,8 @@ export const VistaMesPublica: React.FC<{ datos: SemanaPublica; mes: Date; onDia:
                     {it.clase !== 'bloqueo' && <span className="font-mono">{hora(it.inicio)} </span>}{it.texto}
                   </div>
                 ))}
-                {ocupados.length > 3 && <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 px-1">+{ocupados.length - 3} MÁS</p>}
-                {libres > 0 && <p className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 px-1">{libres} {libres === 1 ? 'ESPACIO LIBRE' : 'ESPACIOS LIBRES'}</p>}
+                {ocupados.length > 3 && <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 px-1">+{ocupados.length - 3} más</p>}
+                {libres > 0 && <p className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 px-1">{libres} {libres === 1 ? 'espacio libre' : 'espacios libres'}</p>}
               </div>
             </button>
           );

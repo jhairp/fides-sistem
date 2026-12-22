@@ -110,8 +110,8 @@ export const OfertasCapillaPanel: React.FC<Props> = ({ capillas, tipos, avisar }
               {noOfrecidos.map((t) => <option key={t.id} value={t.id}>{t.nombre} ({bs(t.precio_base)})</option>)}
             </select>
             <button type="button" disabled={!nuevoTipo} onClick={habilitar}
-              className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer">
-              <Plus className="w-4 h-4" /> HABILITAR
+              className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
+              <Plus className="w-4 h-4" /> Habilitar
             </button>
           </div>
         )}

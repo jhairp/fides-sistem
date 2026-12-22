@@ -142,16 +142,16 @@ export const RolesFeature: React.FC = () => {
       <TopAlert show={isVisible} type={alertType} message={alertMessage} />
       
       <FeatureHeader
-        title="Gestión de Roles y Permisos"
+        title="Roles y permisos"
         description="Administración de los roles y niveles de acceso del sistema"
         icon={ShieldCheck}
         action={
           <button
             onClick={() => openModal()}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wide transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>NUEVO ROL</span>
+            <span>Nuevo rol</span>
           </button>
         }
       />
@@ -273,14 +273,14 @@ export const RolesFeature: React.FC = () => {
                 onClick={closeModal}
                 className="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
               >
-                CANCELAR
+                Cancelar
               </button>
               <button
                 type="submit"
                 form="rolForm"
-                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold tracking-wide cursor-pointer shadow-sm"
+                className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-azul-fuerte text-white font-semibold cursor-pointer"
               >
-                GUARDAR CAMBIOS
+                Guardar cambios
               </button>
             </div>
 

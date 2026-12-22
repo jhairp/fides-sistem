@@ -39,7 +39,7 @@ export const OCRFeature: React.FC = () => {
   return (
     <div className="space-y-4">
       <FeatureHeader
-        title="DIGITALIZACIÓN Y RECONOCIMIENTO ÓPTICO CON IA (OCR)"
+        title="Leer acta con foto"
         description="Sube la fotografía o escaneo de un libro histórico manuscrito. El motor de IA extraerá automáticamente los datos para revisión humana."
         icon={ScanLine}
       />
@@ -81,14 +81,14 @@ export const OCRFeature: React.FC = () => {
             <button
               onClick={handleSimulateOCR}
               disabled={processing}
-              className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-azul-fuerte text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               {processing ? (
-                <span>PROCESANDO IMAGEN CON MODELO DE IA...</span>
+                <span>Procesando imagen con modelo de IA...</span>
               ) : (
                 <>
                   <ScanLine className="w-4 h-4" />
-                  <span>EJECUTAR EXTRACCIÓN DE IA / OCR</span>
+                  <span>Ejecutar extracción de IA / OCR</span>
                 </>
               )}
             </button>
@@ -146,7 +146,7 @@ export const OCRFeature: React.FC = () => {
                 onClick={() => alert('¡Partida confirmada e ingresada exitosamente a la base de datos PostgreSQL!')}
                 className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 cursor-pointer"
               >
-                <span>APROBAR Y GUARDAR PARTIDA OFICIAL</span>
+                <span>Aprobar y guardar partida oficial</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
