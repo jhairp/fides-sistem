@@ -18,6 +18,8 @@ Elemento (diccionario JSON):
   grosor      (linea) en puntos
   punteada    (linea)
   ajustar     (campo, con caja) reduce la letra para que el dato quepa en una sola línea
+  alto        (campo, con caja) alto máximo en mm: reduce la letra (hasta 6 pt) para que todas
+              las líneas quepan; 0 o ausente = sin límite
   imprimir    False = solo guía: se ve en el editor (p. ej. el texto que ya trae impreso el
               papel membretado) pero no sale en el PDF del certificado.
 
@@ -103,10 +105,13 @@ def texto(x, y, contenido, tamano=11, negrita=False, cursiva=False, fuente='Helv
 
 
 def campo(x, y, clave, etiqueta='', tamano=11, negrita=False, cursiva=False, fuente='Helvetica',
-          alineacion='izquierda', ancho=0, etiqueta_negrita=True, ajustar=False, imprimir=True):
-    return {'tipo': 'campo', 'x': x, 'y': y, 'ancho': ancho, 'campo': clave, 'etiqueta': etiqueta,
-            'etiqueta_negrita': etiqueta_negrita, 'ajustar': ajustar, 'tamano': tamano, 'fuente': fuente, 'negrita': negrita,
-            'cursiva': cursiva, 'alineacion': alineacion, 'imprimir': imprimir}
+          alineacion='izquierda', ancho=0, etiqueta_negrita=True, ajustar=False, imprimir=True, alto=0):
+    e = {'tipo': 'campo', 'x': x, 'y': y, 'ancho': ancho, 'campo': clave, 'etiqueta': etiqueta,
+         'etiqueta_negrita': etiqueta_negrita, 'ajustar': ajustar, 'tamano': tamano, 'fuente': fuente, 'negrita': negrita,
+         'cursiva': cursiva, 'alineacion': alineacion, 'imprimir': imprimir}
+    if alto:
+        e['alto'] = alto
+    return e
 
 
 def linea(x, y, largo, grosor=0.5, punteada=False, imprimir=True):
@@ -171,7 +176,7 @@ def base_bautismo():
         campo(92.5, _y(193.3), 'reg_civil_libro', 'libro:', **n),
         campo(135.5, _y(193.3), 'reg_civil_partida', 'Partida:', **n),
         campo(x, _y(202.0), 'certificador', 'Certifica:', **n),
-        campo(x, _y(210.6), 'notas', 'Notas marginales:', ancho=150, **n),
+        campo(x, _y(210.6), 'notas', 'Notas marginales:', ancho=150, alto=8.2, **n),
         texto(31.9, _y(218.6, 9), TEXTO_LEGAL_BAUTISMO, 9, ancho=129),
         campo(x, _y(240.3, 14), 'lugar_fecha_emision', tamano=14, negrita=True),
     ]
@@ -217,7 +222,7 @@ def base_matrimonio():
         campo(95, _y(216.6), 'reg_civil_libro', 'libro:', **n),
         campo(132.4, _y(216.6), 'reg_civil_partida', 'partida:', **n),
         campo(x, _y(225.2), 'certificador', 'Certificado por:', **n),
-        campo(x, _y(233.8), 'notas', 'Notas marginales:', ancho=178, **n),
+        campo(x, _y(233.8), 'notas', 'Notas marginales:', ancho=178, alto=8.5, **n),
         campo(x, _y(242.8, 12), 'lugar_fecha_emision', tamano=12, **n),
     ]
     return _numerar(e)

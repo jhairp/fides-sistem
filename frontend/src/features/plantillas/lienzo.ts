@@ -36,15 +36,35 @@ export const anchoPt = (texto: string, tamano: number, fuente?: string, negrita?
   return (lienzoMedida.measureText(texto).width / 100) * tamano;
 };
 
-/** Tamaño de letra con el que etiqueta + valor caben en una línea de la caja (como en el PDF). */
+/** Líneas que ocupa un texto repartido por palabras en un ancho en puntos (como simpleSplit de reportlab). */
+const contarLineas = (valor: string, ancho: number, medir: (texto: string) => number) => {
+  let lineas = 1;
+  let actual = '';
+  for (const palabra of valor.split(/\s+/).filter(Boolean)) {
+    const junto = actual ? `${actual} ${palabra}` : palabra;
+    if (actual && medir(junto) > ancho) {
+      lineas += 1;
+      actual = palabra;
+    } else actual = junto;
+  }
+  return lineas;
+};
+
+/** Tamaño de letra con el que etiqueta + valor caben en una línea de la caja, o en su alto máximo (como en el PDF). */
 export const tamanoQueCabe = (e: ElementoPlantilla, etiqueta: string, valor: string) => {
   let tam = e.tamano || 11;
   const limite = (e.ancho || 0) / PT_A_MM;
-  if (!e.ajustar || limite <= 0) return tam;
+  if (limite <= 0) return tam;
   const prefijo = etiqueta ? `${etiqueta} ` : '';
-  const anchoDe = (t: number) =>
-    anchoPt(prefijo, t, e.fuente, e.etiqueta_negrita !== false, e.cursiva) + anchoPt(valor, t, e.fuente, e.negrita, e.cursiva);
-  while (tam > 5 && anchoDe(tam) > limite) tam -= 0.25;
+  const anchoPrefijo = (t: number) => anchoPt(prefijo, t, e.fuente, e.etiqueta_negrita !== false, e.cursiva);
+  const anchoValor = (texto: string, t: number) => anchoPt(texto, t, e.fuente, e.negrita, e.cursiva);
+  if (e.ajustar) while (tam > 5 && anchoPrefijo(tam) + anchoValor(valor, tam) > limite) tam -= 0.25;
+  const alto = (e.alto || 0) / PT_A_MM;
+  if (alto > 0) {
+    const altoDe = (t: number) =>
+      contarLineas(valor, Math.max(10, limite - anchoPrefijo(t)), (texto) => anchoValor(texto, t)) * t * INTERLINEA;
+    while (tam > 6 && altoDe(tam) > alto) tam = Math.max(6, tam - 0.25);
+  }
   return tam;
 };
 

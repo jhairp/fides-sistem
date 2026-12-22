@@ -2,13 +2,21 @@
 Primera comunión, confirmación, motivo obligatorio al editar, carnet duplicado, plantillas de
 certificado por capilla e impresiones con número de papel membretado. Solo base temporal de tests.
 """
+import io
 from datetime import date
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.test import SimpleTestCase
+from reportlab.lib.units import mm
+from reportlab.pdfgen import canvas
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.sacramentos.adapters.primary.serializers import validar_elementos
+from apps.sacramentos.adapters.secondary.certificado_pdf import INTERLINEA, ReportLabCertificadoGenerator
+from apps.sacramentos.domain.plantillas_base import elementos_base
 from apps.sacramentos.models import (
     AuditoriaPartidaModel,
     CapillaModel,
@@ -225,3 +233,40 @@ class PlantillasEImpresionesTests(APITestCase):
         # Fuera de jurisdicción: 404
         self.client.force_authenticate(usuario('otro', 'SECRETARIO', [self.otra]))
         self.assertEqual(self.client.post(url, {'numero_papel': '1'}, format='json').status_code, 404)
+
+
+class NotasMarginalesEnSuEspacioTests(SimpleTestCase):
+    """Una nota marginal larga reduce su letra en vez de imprimirse encima de lo que sigue."""
+
+    SIGUIENTE = {'BAUTISMO': lambda e: str(e.get('texto', '')).startswith('Los datos que anteceden'),
+                 'MATRIMONIO': lambda e: e.get('campo') == 'lugar_fecha_emision'}
+
+    def imprimir(self, tipo, nota):
+        """(tamaño con que se dibuja la nota, líneas a ese tamaño, líneas a tamaño normal, elemento)"""
+        elementos = elementos_base(tipo)
+        notas = next(e for e in elementos if e.get('campo') == 'notas')
+        with patch.object(ReportLabCertificadoGenerator, '_texto') as dibujar:
+            ReportLabCertificadoGenerator().generar_certificado_pdf({'elementos': [notas], 'valores': {'notas': nota}})
+        _, _, _, ancho, tam, etiqueta, fuente_et, valor, fuente, _ = dibujar.call_args.args
+        c = canvas.Canvas(io.BytesIO())
+        lineas = [len(ReportLabCertificadoGenerator._lineas(c, ancho, t, f'{etiqueta} ', fuente_et, valor, fuente))
+                  for t in (tam, notas['tamano'])]
+        return tam, lineas[0], lineas[1], notas, next(e for e in elementos if self.SIGUIENTE[tipo](e))
+
+    def test_nota_de_cuatro_lineas_cabe_antes_de_lo_que_sigue(self):
+        for tipo in ('BAUTISMO', 'MATRIMONIO'):
+            nota = 'NOTA FICTICIA'
+            while self.imprimir(tipo, nota)[2] < 4:
+                nota += ' NOTA FICTICIA'
+            tam, lineas, _, notas, siguiente = self.imprimir(tipo, nota)
+            self.assertLess(tam, notas['tamano'], tipo)
+            self.assertGreaterEqual(tam, 6, tipo)
+            self.assertLessEqual(lineas * tam * INTERLINEA, notas['alto'] * mm, tipo)
+            self.assertLess(notas['y'] + notas['alto'], siguiente['y'], tipo)
+
+    def test_nota_corta_conserva_su_tamano_y_la_letra_no_baja_de_seis(self):
+        self.assertEqual(self.imprimir('BAUTISMO', 'NINGUNA')[0], 11)
+        self.assertEqual(self.imprimir('BAUTISMO', 'NOTA FICTICIA ' * 200)[0], 6)
+
+    def test_el_editor_conserva_el_alto_maximo(self):
+        self.assertEqual(next(e for e in validar_elementos(elementos_base('BAUTISMO')) if e.get('campo') == 'notas')['alto'], 8.2)

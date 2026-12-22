@@ -130,9 +130,11 @@ def validar_elementos(elementos):
             ancho = float(e.get('ancho') or 0)
             tamano = float(e.get('tamano') or 11)
             grosor = float(e.get('grosor') or 0.5)
+            alto = float(e.get('alto') or 0)
         except (TypeError, ValueError):
             raise serializers.ValidationError(f'Elemento {i}: posición o tamaño inválidos.')
-        if not (-20 <= x <= 230 and -20 <= y <= 317 and 0 <= ancho <= 230 and 4 <= tamano <= 72 and 0 < grosor <= 5):
+        if not (-20 <= x <= 230 and -20 <= y <= 317 and 0 <= ancho <= 230 and 4 <= tamano <= 72 and 0 < grosor <= 5
+                and 0 <= alto <= 297):
             raise serializers.ValidationError(f'Elemento {i}: está fuera de la hoja o tiene un tamaño inválido.')
         limpio = {'id': str(e.get('id') or f'e{i}')[:20], 'tipo': e['tipo'], 'x': round(x, 1), 'y': round(y, 1),
                   'ancho': round(ancho, 1), 'imprimir': e.get('imprimir', True) is not False}
@@ -150,6 +152,8 @@ def validar_elementos(elementos):
                 limpio.update(campo=str(e.get('campo') or '')[:60], etiqueta=str(e.get('etiqueta') or '')[:200],
                               etiqueta_negrita=e.get('etiqueta_negrita', True) is not False,
                               ajustar=bool(e.get('ajustar')))
+                if alto:
+                    limpio['alto'] = round(alto, 1)
         limpios.append(limpio)
     return limpios
 

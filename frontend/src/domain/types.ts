@@ -83,6 +83,8 @@ export interface ElementoPlantilla {
   alineacion?: 'izquierda' | 'centro' | 'derecha';
   /** Reduce la letra para que el dato quepa en una línea */
   ajustar?: boolean;
+  /** Alto máximo de la caja en mm: reduce la letra (hasta 6 pt) para que quepan todas las líneas */
+  alto?: number;
   grosor?: number;
   punteada?: boolean;
   /** false = guía (texto que ya trae el papel): se ve en el editor, no se imprime */

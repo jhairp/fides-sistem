@@ -26,6 +26,7 @@ MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto
 
 PT_A_MM = 25.4 / 72
 INTERLINEA = 1.2  # alto de línea respecto al tamaño de letra (igual que en el editor)
+TAMANO_MINIMO_ALTO = 6  # pt: por debajo de esto una nota larga ya no se lee
 GRIS_GUIA = (0.62, 0.66, 0.72)
 
 
@@ -93,6 +94,9 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
                 etiqueta, valor, fuente_et = '', str(e.get('texto') or ''), fuente
             if e.get('ajustar') and ancho > 0:
                 tam = self._tamano_que_cabe(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
+            alto_max = _num(e.get('alto')) * mm
+            if e.get('tipo') == 'campo' and alto_max > 0 and ancho > 0:
+                tam = self._tamano_en_alto(c, ancho, alto_max, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
             self._texto(c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, e.get('alineacion') or 'izquierda')
 
         c.showPage()
@@ -106,7 +110,20 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
         return tam
 
     @staticmethod
-    def _texto(c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, alineacion):
+    def _lineas(c, ancho, tam, prefijo, fuente_et, valor, fuente):
+        disponible = max(10.0, ancho - c.stringWidth(prefijo, fuente_et, tam))
+        return simpleSplit(valor, fuente, tam, disponible) or ['']
+
+    @classmethod
+    def _tamano_en_alto(cls, c, ancho, alto, tam, prefijo, fuente_et, valor, fuente):
+        """Reduce la letra hasta que todas las líneas quepan en `alto` (pt)."""
+        while (tam > TAMANO_MINIMO_ALTO
+               and len(cls._lineas(c, ancho, tam, prefijo, fuente_et, valor, fuente)) * tam * INTERLINEA > alto):
+            tam = max(TAMANO_MINIMO_ALTO, tam - 0.25)
+        return tam
+
+    @classmethod
+    def _texto(cls, c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, alineacion):
         """Etiqueta (opcional) + valor en una línea; con caja (ancho) el valor se ajusta en varias líneas."""
         paso = tam * INTERLINEA
         base = y_top - tam  # línea base de la primera línea
@@ -114,8 +131,7 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
         ancho_prefijo = c.stringWidth(prefijo, fuente_et, tam)
 
         if ancho > 0:
-            disponible = max(10.0, ancho - ancho_prefijo)
-            lineas = simpleSplit(valor, fuente, tam, disponible) or ['']
+            lineas = cls._lineas(c, ancho, tam, prefijo, fuente_et, valor, fuente)
         else:
             lineas = [valor]
 
