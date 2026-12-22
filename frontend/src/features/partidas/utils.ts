@@ -20,4 +20,4 @@ export const fechaDMY = (iso?: string | null) => (iso ? iso.split('-').reverse()
 
 // Botones cuadrados de solo ícono, mismo tamaño que EditButton
 export const btnIcono =
-  'w-11 h-11 [&>svg]:w-5 [&>svg]:h-5 inline-flex items-center justify-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer';
+  'w-9 h-9 [&>svg]:w-4.5 [&>svg]:h-4.5 inline-flex items-center justify-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer';

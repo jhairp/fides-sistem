@@ -12,13 +12,13 @@ interface Props {
 }
 
 const inputBase =
-  'w-full h-[46px] rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-100 placeholder-slate-400 text-base font-medium';
+  'w-full h-10 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-100 placeholder-slate-400 text-base font-medium';
 const inputCls = `${inputBase} px-3`;
 const fechaCls = `${inputBase} px-3 cursor-pointer`;
 const etiquetaCls = 'text-sm font-medium text-texto dark:text-slate-300 block mb-1.5';
 const seccionCls = 'font-titulo text-xl font-extrabold text-texto dark:text-slate-100 mb-2';
 const btnSecundario =
-  'min-h-[46px] px-4 inline-flex items-center gap-2 rounded-lg bg-white dark:bg-slate-800 border border-linea dark:border-slate-700 text-texto dark:text-slate-100 text-base font-semibold hover:bg-cielo dark:hover:bg-slate-700 transition-colors cursor-pointer';
+  'min-h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-white dark:bg-slate-800 border border-linea dark:border-slate-700 text-texto dark:text-slate-100 text-base font-semibold hover:bg-cielo dark:hover:bg-slate-700 transition-colors cursor-pointer';
 
 export const SacramentoFiltros: React.FC<Props> = ({
   loading,
@@ -60,13 +60,13 @@ export const SacramentoFiltros: React.FC<Props> = ({
             type="button"
             onClick={() => onBuscar(f)}
             disabled={loading}
-            className="min-h-[46px] min-w-32 px-5 inline-flex items-center justify-center gap-2 rounded-lg bg-azul hover:bg-azul-fuerte text-white text-base font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-10 min-w-28 px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-azul hover:bg-azul-fuerte text-white text-base font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             Buscar
           </button>
           <button type="button" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} className={btnSecundario}>
-            <SlidersHorizontal className="w-5 h-5" />
+            <SlidersHorizontal className="w-4 h-4" />
             Filtros
             {!verFiltros && ocultosActivos > 0 && (
               <span className="min-w-6 px-1.5 rounded-md bg-azul text-white text-sm text-center">{ocultosActivos}</span>
@@ -82,7 +82,7 @@ export const SacramentoFiltros: React.FC<Props> = ({
               }}
               className={btnSecundario}
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
               Limpiar
             </button>
           )}

@@ -62,7 +62,7 @@ export const AuthFeature: React.FC = () => {
     <div className="min-h-screen bg-ingreso text-texto flex flex-col lg:flex-row justify-center gap-x-[clamp(24px,7vw,120px)] px-4 sm:px-8 lg:px-20">
       <div className="flex flex-col justify-center gap-5 pt-10 lg:py-12 lg:flex-1 lg:max-w-[560px]">
         <h1><Logo tono="color" className="w-44 lg:w-full lg:max-w-[500px]" /></h1>
-        <p className="text-lg lg:text-[22px] leading-snug max-w-[24em] text-balance">
+        <p className="text-lg lg:text-xl leading-snug max-w-[24em] text-balance">
           Los libros, los sacramentos y la agenda de la Parroquia Santísima Trinidad.
         </p>
         <Link to="/calendario" className="self-start min-h-12 inline-flex items-center gap-2.5 text-lg font-semibold text-azul-fuerte underline underline-offset-4">
@@ -75,7 +75,7 @@ export const AuthFeature: React.FC = () => {
       <div className="w-full max-w-[540px] mx-auto lg:mx-0 lg:shrink mt-8 lg:mt-14 flex rounded-t-[270px] bg-blue-300 px-4 pt-4 sm:px-10 sm:pt-10">
         <form onSubmit={registro ? registrarse : handleSubmit} className="flex-1 min-w-0 flex flex-col gap-5 rounded-t-[230px] bg-white px-5 sm:px-12 pt-16 pb-12">
           <Logo tono="color" variante="simbolo" alt="" className="w-24 self-center" />
-          <h2 className="mb-1 font-titulo text-[32px] leading-none font-extrabold text-center">
+          <h2 className="mb-1 font-titulo text-2xl leading-none font-extrabold text-center">
             {registro ? 'Crea tu cuenta' : 'Ingresa a tu cuenta'}
           </h2>
 
@@ -126,7 +126,7 @@ export const AuthFeature: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="mt-1 w-full min-h-[54px] rounded-lg bg-azul hover:bg-azul-fuerte text-white text-lg font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="mt-1 w-full min-h-11 rounded-lg bg-azul hover:bg-azul-fuerte text-white text-lg font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {loading ? (registro ? 'Creando cuenta…' : 'Ingresando…') : registro ? 'Crear cuenta' : 'Ingresar'}
           </button>

@@ -24,9 +24,9 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const sizes = {
-    sm: 'min-h-11 px-3.5 text-sm',
-    md: 'min-h-12 px-5 text-base',
-    lg: 'min-h-[54px] px-6 text-base'
+    sm: 'min-h-9 px-3.5 text-sm',
+    md: 'min-h-10 px-4 text-base',
+    lg: 'min-h-11 px-5 text-base'
   };
 
   return (

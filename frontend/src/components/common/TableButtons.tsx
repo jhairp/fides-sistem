@@ -41,9 +41,9 @@ export const EditButton: React.FC<EditButtonProps> = ({ onClick, title = 'Editar
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="w-11 h-11 inline-flex items-center justify-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer"
+      className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer"
     >
-      <Pencil className="w-5 h-5" />
+      <Pencil className="w-4.5 h-4.5" />
     </button>
   );
 };

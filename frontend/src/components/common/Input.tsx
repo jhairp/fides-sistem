@@ -35,7 +35,7 @@ export const Input: React.FC<InputProps> = ({
       <input
         id={campoId}
         onChange={handleChange}
-        className={`w-full h-[46px] px-3 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-100 text-base font-medium ${className}`}
+        className={`w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-100 text-base font-medium ${className}`}
         {...props}
       />
     </div>

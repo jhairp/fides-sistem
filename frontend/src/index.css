@@ -49,8 +49,8 @@
   --font-sans: "Archivo", system-ui, Arial, sans-serif;
   --font-titulo: "Alegreya Sans", "Archivo", system-ui, sans-serif;
 
-  --color-azul: #2465DC;
-  --color-azul-fuerte: #1F5AC8;
+  --color-azul: #1456EA;
+  --color-azul-fuerte: #1049CB;
   --color-azul-suave: #CFE1FF;
   --color-texto: #274472;
   --color-gris: #51658A;
@@ -69,17 +69,27 @@
   --color-blue-100: #E1EDFF;
   --color-blue-200: #CFE1FF;
   --color-blue-300: #A9CBFC;
-  --color-blue-400: #5C96F2;
-  --color-blue-500: #2D6CE0;
-  --color-blue-600: #2465DC;
-  --color-blue-700: #1F5AC8;
-  --color-blue-800: #274E94;
+  --color-blue-400: #5B93FF;
+  --color-blue-500: #155DFC;
+  --color-blue-600: #1456EA;
+  --color-blue-700: #1049CB;
+  --color-blue-800: #1D47A6;
   --color-blue-900: #274472;
   --color-blue-950: #1B3157;
 
-  /* Ningún texto de interfaz baja de 14 px */
-  --text-xs: 0.875rem;
+  /* Escala de texto compacta: 14 px de base y 12 px como mínimo */
+  --text-xs: 0.75rem;
   --text-xs--line-height: 1.4;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.25;
 }
 
 /* En modo claro los grises toman el tono azul de la marca; el modo oscuro conserva los originales */
@@ -115,6 +125,13 @@ html.dark body {
 #root {
   width: 100%;
   min-height: 100vh;
+}
+
+/* En pantallas táctiles, menos de 16 px en un campo hace que el teléfono acerque la página */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px;
+  }
 }
 
 /* Foco visible en todo control */

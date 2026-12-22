@@ -81,7 +81,7 @@ export function FeatureTable<T>({
     <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 space-y-3">
       {title && (
         <div className="flex items-center justify-between">
-          <h2 className="font-titulo text-[26px] leading-tight font-extrabold text-texto dark:text-slate-100">
+          <h2 className="font-titulo text-xl font-extrabold text-texto dark:text-slate-100">
             {oracion(title)}
           </h2>
           <span className="text-sm text-gris dark:text-slate-400">
@@ -114,7 +114,7 @@ export function FeatureTable<T>({
                       className={`py-2.5 px-3 font-semibold ${col.className || ''}`}
                     >
                       {col.sort && sp?.onOrdenar ? (
-                        <div className={`flex items-center gap-x-1 whitespace-nowrap ${col.sort.length > 1 ? 'flex-wrap' : ''} ${col.className?.includes('text-center') ? 'justify-center' : ''}`}>
+                        <div className={`flex items-center gap-x-1 whitespace-nowrap ${col.sort.length > 1 ? 'flex-wrap min-w-50' : ''} ${col.className?.includes('text-center') ? 'justify-center' : ''}`}>
                           <span className={col.sort.length > 1 ? 'w-full' : ''}>{oracion(col.header)}</span>
                           {col.sort.map(botonOrden)}
                         </div>
@@ -164,7 +164,7 @@ export function FeatureTable<T>({
                     setPageSize(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="h-11 px-2 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-200 text-sm"
+                  className="h-9 px-2 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-texto dark:text-slate-200 text-sm"
                 >
                   <option value={20}>20</option>
                   <option value={50}>50</option>
@@ -181,7 +181,7 @@ export function FeatureTable<T>({
                   disabled={activePage === 1 || loading}
                   aria-label="Página anterior"
                   onClick={() => setCurrentPage(activePage - 1)}
-                  className="w-11 h-11 grid place-items-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-9 h-9 grid place-items-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -193,7 +193,7 @@ export function FeatureTable<T>({
                   disabled={activePage === totalPages || loading}
                   aria-label="Página siguiente"
                   onClick={() => setCurrentPage(activePage + 1)}
-                  className="w-11 h-11 grid place-items-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="w-9 h-9 grid place-items-center rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>

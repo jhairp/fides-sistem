@@ -13,10 +13,10 @@ export const FeatureHeader: React.FC<FeatureHeaderProps> = ({ title, description
   return (
     <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
       <div className="min-w-0">
-        <h1 className="font-titulo text-4xl lg:text-[46px] leading-none font-extrabold tracking-tight text-texto dark:text-slate-100 text-balance">
+        <h1 className="font-titulo text-2xl lg:text-[28px] leading-tight font-extrabold tracking-tight text-texto dark:text-slate-100 text-balance">
           {oracion(title)}
         </h1>
-        <p className="text-base text-gris dark:text-slate-400 mt-2 max-w-[75ch]">
+        <p className="text-base text-gris dark:text-slate-400 mt-1 max-w-[75ch]">
           {description}
         </p>
       </div>

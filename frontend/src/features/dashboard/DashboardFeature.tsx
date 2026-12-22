@@ -58,7 +58,7 @@ export const DashboardFeature: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="p-4 sm:p-5 rounded-xl bg-azul-suave dark:bg-slate-900 text-texto dark:text-slate-100">
-        <h2 className="font-titulo text-[26px] leading-tight font-extrabold flex items-center gap-2">Bienvenido{user?.username ? `, ${user.username}` : ''}</h2>
+        <h2 className="font-titulo text-xl leading-tight font-extrabold flex items-center gap-2">Bienvenido{user?.username ? `, ${user.username}` : ''}</h2>
         <p className="text-base mt-1">
           {new Date().toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · Las cifras corresponden a las capillas de su jurisdicción.
         </p>

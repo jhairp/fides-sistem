@@ -56,7 +56,7 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
             onChange={(e) => onSearchTermChange(e.target.value.toUpperCase())}
             placeholder={oracion(placeholder)}
             aria-label={oracion(placeholder)}
-            className="w-full h-[46px] pl-10 pr-4 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm font-medium"
+            className="w-full h-10 pl-10 pr-4 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100 placeholder-slate-400 text-sm font-medium"
           />
         </div>
 
@@ -67,7 +67,7 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
               onChange={filter.onChange}
               placeholder={filter.placeholder}
               opciones={filter.options}
-              className="w-full h-[46px] px-3 pr-8 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100 text-sm font-medium cursor-pointer"
+              className="w-full h-10 px-3 pr-8 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100 text-sm font-medium cursor-pointer"
             />
           </div>
         ))}
@@ -77,7 +77,7 @@ export const FeatureSearchFilters: React.FC<FeatureSearchFiltersProps> = ({
           onClick={handleClear}
           title="Limpiar todos los filtros"
           aria-label="Limpiar todos los filtros"
-          className="w-[46px] h-[46px] shrink-0 rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
+          className="w-10 h-10 shrink-0 rounded-lg text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
