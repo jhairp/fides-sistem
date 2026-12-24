@@ -165,6 +165,10 @@ class PedirIntercambioSerializer(serializers.Serializer):
         return _mayus(valor)
 
 
+class EventosVistosSerializer(serializers.Serializer):
+    eventos = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=500)
+
+
 class IntercambioSerializer(serializers.ModelSerializer):
     """Aviso de un intercambio para cualquiera de los dos sacerdotes."""
     solicitante_nombre = serializers.StringRelatedField(source='solicitante')

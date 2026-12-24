@@ -637,6 +637,15 @@ export interface EventoAsignado {
   recibido_de: string | null;
 }
 
+export interface AvisosSacerdote {
+  /** Le piden celebrar */
+  recibidos: Intercambio[];
+  /** Respuestas a sus pedidos que aún no vio */
+  respuestas: Intercambio[];
+  /** Eventos que le asignaron y aún no vio */
+  nuevos: EventoAsignado[];
+}
+
 export interface DestinoIntercambio {
   id: string;
   nombre: string;

@@ -89,6 +89,7 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`BloqueoCalendarioModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'ANULADO'` | **Masculino** | Anulación: `estado = 'ANULADO'` |
 | **`ReservaEventoModel`** | `estado` | `CharField(20)` | `'SOLICITADA'`, `'PAGO_PARCIAL'`, `'PAGADA'`, `'CANCELADA'` | **Femenino** | Cancelación: `estado = 'CANCELADA'` (solo sin pagos válidos; el estado se deriva de los pagos) |
 | **`IntercambioEventoModel`** | `estado` | `CharField(20)` | `'PENDIENTE'`, `'ACEPTADO'`, `'RECHAZADO'`, `'RETIRADO'` | **Masculino** | Sin `DELETE` (HTTP 405): se retira (`POST /intercambios/{id}/retirar/`) |
+| **`EventoVistoModel`** | *(Sin campo)* | - | No aplica | - | Sin `DELETE`: solo registra que el sacerdote vio el aviso del evento |
 | **`CuentaContableModel`** | `estado` | `CharField(20)` | `'ACTIVA'`, `'INACTIVA'` | **Femenino** | Baja lógica: `estado = 'INACTIVA'` (plan de cuentas; código único) |
 | **`MovimientoContableModel`** | `estado` | `CharField(10)` | `'VALIDO'`, `'ANULADO'` | **Masculino** | Anulación con motivo (`DELETE` con `motivo`); los de origen `RESERVA` se anulan anulando el pago |
 | **`CierreMensualModel`** | `estado` | `CharField(10)` | `'CERRADO'`, `'REABIERTO'` | **Masculino** | Sin `DELETE`: reabrir es una acción (`POST /cierres/reabrir/`) |
