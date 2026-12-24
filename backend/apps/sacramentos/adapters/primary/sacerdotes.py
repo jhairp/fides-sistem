@@ -34,13 +34,21 @@ class SacerdoteParroquiaSerializer(serializers.ModelSerializer):
 
 
 class EnlazarSacerdoteSerializer(serializers.Serializer):
-    parroquia = serializers.PrimaryKeyRelatedField(queryset=ParroquiaModel.objects.filter(estado='ACTIVA'))
+    parroquia = serializers.PrimaryKeyRelatedField(queryset=ParroquiaModel.objects.filter(estado='ACTIVA'), required=False)
+    # Desde una partida se envía la capilla del libro: vale su parroquia
+    capilla = serializers.PrimaryKeyRelatedField(queryset=CapillaModel.objects.all(), required=False)
     vinculo = serializers.ChoiceField(choices=[PROPIO, INVITADO])
     persona = serializers.PrimaryKeyRelatedField(
         queryset=PersonaModel.objects.filter(tipo_persona='SACERDOTE').exclude(estado='INACTIVO'), required=False)
     nueva = PersonaNombreSerializer(required=False)
 
     def validate(self, attrs):
+        if not attrs.get('parroquia'):
+            capilla = attrs.get('capilla')
+            if not capilla or not capilla.parroquia_id:
+                raise serializers.ValidationError({'parroquia': ['La capilla no tiene parroquia: asígnela en Capillas.' if capilla
+                                                                 else 'Indique la parroquia.']})
+            attrs['parroquia'] = capilla.parroquia
         if bool(attrs.get('persona')) == bool(attrs.get('nueva')):
             raise serializers.ValidationError({'persona': ['Elija un sacerdote registrado o escriba el nombre de uno nuevo.']})
         nueva = attrs.get('nueva')
@@ -56,7 +64,7 @@ class EnlazarSacerdoteSerializer(serializers.Serializer):
 
 class SacerdoteParroquiaViewSet(viewsets.GenericViewSet):
     """
-    GET ?parroquia=<id>: sacerdotes propios e invitados. POST {parroquia, vinculo, persona | nueva}. DELETE = quitar (INACTIVO).
+    GET ?parroquia=<id>: sacerdotes propios e invitados. POST {parroquia | capilla, vinculo, persona | nueva}. DELETE = quitar (INACTIVO).
     Propios: SUPERADMIN, ADMINISTRADOR y PARROCO. Invitados: todo el personal. Cada uno solo en la parroquia de sus capillas.
     GET opciones/?capilla=<id>: los que se pueden elegir en una partida, nota o evento de esa capilla.
     """

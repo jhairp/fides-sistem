@@ -97,6 +97,21 @@ class SacerdotesParroquiaTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
         self.assertEqual(r.data['nombre_completo'], 'RECIÉN LLEGADO')
 
+    def test_agregar_desde_una_partida_con_la_capilla_del_libro(self):
+        self.como('SECRETARIO')
+        datos = {'capilla': str(self.santuario.pk), 'vinculo': 'INVITADO', 'nueva': {'nombres': 'LUIS', 'apellido_paterno': 'NUEVO'}}
+        r = self.client.post(URL, datos, format='json')
+        self.assertEqual((r.status_code, r.data.get('parroquia')), (status.HTTP_201_CREATED, self.trinidad.pk))
+        self.assertEqual(self.client.post(URL, {**datos, 'vinculo': 'PROPIO', 'nueva': {'nombres': 'X', 'apellido_paterno': 'Y'}},
+                                          format='json').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.post(URL, {**datos, 'capilla': str(self.capilla_vecina.pk),
+                                                'nueva': {'nombres': 'X', 'apellido_paterno': 'Y'}}, format='json').status_code,
+                         status.HTTP_403_FORBIDDEN)
+        self.como('ADMINISTRADOR')
+        for capilla in ({'capilla': str(self.sin_parroquia.pk)}, {'capilla': None}, {}):
+            r = self.client.post(URL, {'vinculo': 'INVITADO', 'persona': str(self.suelto.pk), **capilla}, format='json')
+            self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+
     def test_capillas_de_la_parroquia_comparten_sacerdotes(self):
         self.como('ADMINISTRADOR')
         for capilla in (self.sede, self.santuario):

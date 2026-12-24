@@ -3,8 +3,8 @@ import type { OpcionSacerdote } from '../../domain/types';
 import type { OpcionSelect } from '../../components/common/SelectBuscador';
 import { sacerdotesService } from '../../services/sacerdotes';
 
-/** Sacerdotes de la parroquia de la capilla (vacío mientras no haya capilla). */
-export const useSacerdotes = (capilla?: string | null): OpcionSacerdote[] => {
+/** Sacerdotes de la parroquia de la capilla (vacío mientras no haya capilla) y cómo sumar uno recién agregado. */
+export const useSacerdotes = (capilla?: string | null) => {
   const [cargado, setCargado] = useState<{ capilla: string; lista: OpcionSacerdote[] } | null>(null);
   useEffect(() => {
     if (!capilla) return;
@@ -14,7 +14,8 @@ export const useSacerdotes = (capilla?: string | null): OpcionSacerdote[] => {
       .then((lista) => { if (vigente) setCargado({ capilla, lista }); });
     return () => { vigente = false; };
   }, [capilla]);
-  return cargado && cargado.capilla === capilla ? cargado.lista : [];
+  const agregar = (s: OpcionSacerdote) => setCargado((c) => c && { ...c, lista: [...c.lista, s] });
+  return { sacerdotes: cargado && cargado.capilla === capilla ? cargado.lista : [], agregar };
 };
 
 /** Opciones del selector; el sacerdote ya elegido se muestra siempre, aunque ya no esté en la parroquia. */

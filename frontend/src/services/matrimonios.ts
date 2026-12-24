@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type { ContrayenteDatos, MatrimonioPayload, PartidaMatrimonio } from '../domain/types';
-import { motivoUpper, nombreUpper, sacerdoteUpper, up } from './partidas';
+import { motivoUpper, nombreUpper, up } from './partidas';
 
 const contrayenteUpper = (c: ContrayenteDatos): ContrayenteDatos => ({
   nombres: up(c.nombres),
@@ -17,8 +17,8 @@ const toUpperPayload = (d: MatrimonioPayload) => ({
   numero_partida: up(d.numero_partida),
   observaciones: up(d.observaciones),
   nota_interna: up(d.nota_interna),
-  sacerdote_celebrante: sacerdoteUpper(d.sacerdote_celebrante),
-  sacerdote_certificador: sacerdoteUpper(d.sacerdote_certificador),
+  sacerdote_celebrante: d.sacerdote_celebrante ?? null,
+  sacerdote_certificador: d.sacerdote_certificador ?? null,
   novio: contrayenteUpper(d.novio),
   novia: contrayenteUpper(d.novia),
   padrino: nombreUpper(d.padrino),

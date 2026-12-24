@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import type { CapillaOpcion, ImpresionCertificado, PrecioCertificadoVigente, LibroSacramental, MotivoEdicion, Persona, PersonaNombre, SacerdoteRef } from '../domain/types';
+import type { CapillaOpcion, ImpresionCertificado, PrecioCertificadoVigente, LibroSacramental, MotivoEdicion, Persona, PersonaNombre } from '../domain/types';
 
 export const up = (v?: string | null) => (v ? v.trim().toUpperCase() : '');
 
@@ -7,13 +7,6 @@ export const nombreUpper = (p?: PersonaNombre | null): PersonaNombre | null =>
   p && p.nombres.trim()
     ? { nombres: up(p.nombres), apellido_paterno: up(p.apellido_paterno), apellido_materno: up(p.apellido_materno) }
     : null;
-
-export const sacerdoteUpper = (ref?: SacerdoteRef | null): SacerdoteRef | null => {
-  if (!ref) return null;
-  if ('id' in ref) return { id: ref.id };
-  const n = nombreUpper(ref.nueva);
-  return n ? { nueva: n } : null;
-};
 
 export const motivoUpper = (m?: MotivoEdicion | null): MotivoEdicion | null =>
   m ? { tipo: m.tipo, detalle: up(m.detalle) } : null;

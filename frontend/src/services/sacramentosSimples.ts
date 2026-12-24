@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type { PartidaSimple, PartidaSimplePayload, TipoSacramentoSimple, TitularSimple } from '../domain/types';
-import { motivoUpper, nombreUpper, sacerdoteUpper, up } from './partidas';
+import { motivoUpper, nombreUpper, up } from './partidas';
 
 /** Ruta del API y nombre del titular de cada sacramento simple (primera comunión, confirmación). */
 export const CONFIG_SIMPLE: Record<TipoSacramentoSimple, { ruta: string; titular: TitularSimple }> = {
@@ -16,8 +16,8 @@ const toPayload = (tipo: TipoSacramentoSimple, d: PartidaSimplePayload) => {
     numero_partida: up(d.numero_partida),
     observaciones: up(d.observaciones),
     nota_interna: up(d.nota_interna),
-    sacerdote_celebrante: sacerdoteUpper(d.sacerdote_celebrante),
-    sacerdote_certificador: sacerdoteUpper(d.sacerdote_certificador),
+    sacerdote_celebrante: d.sacerdote_celebrante ?? null,
+    sacerdote_certificador: d.sacerdote_certificador ?? null,
     [CONFIG_SIMPLE[tipo].titular]: {
       ...titular,
       nombres: up(titular.nombres),

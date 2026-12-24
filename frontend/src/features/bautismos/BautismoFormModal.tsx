@@ -9,6 +9,7 @@ import type {
 } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio as nombre } from '../partidas/utils';
 import { CampoTexto, NombreFieldset, SacerdoteSelect, UbicacionCampos } from '../partidas/Campos';
+import { BotonesPadre } from '../partidas/AgregarPadre';
 import { useSacerdotes } from '../partidas/sacerdotes';
 import { MotivoEdicionModal } from '../partidas/MotivoEdicionModal';
 
@@ -61,7 +62,7 @@ export const BautismoFormModal: React.FC<Props> = ({
   });
 
   const capilla = libros.find((l) => l.id === datos.libro)?.capilla || p?.capilla;
-  const sacerdotes = useSacerdotes(capilla);
+  const { sacerdotes, agregar: agregarSacerdote } = useSacerdotes(capilla);
 
   const set = <K extends keyof BautismoPayload>(campo: K, valor: BautismoPayload[K]) =>
     setDatos((d) => ({ ...d, [campo]: valor }));
@@ -103,6 +104,11 @@ export const BautismoFormModal: React.FC<Props> = ({
             <SacerdoteSelect label="SACERDOTE QUE CERTIFICA" sacerdotes={sacerdotes} nombreActual={p?.sacerdote_certificador_nombre}
               value={datos.sacerdote_certificador || null} onChange={(v) => set('sacerdote_certificador', v)} />
           </div>
+          <BotonesPadre capilla={capilla} sacerdotes={sacerdotes} onAgregado={(s) => {
+            agregarSacerdote(s);
+            // Queda elegido como celebrante si aún no hay uno
+            setDatos((d) => ({ ...d, sacerdote_celebrante: d.sacerdote_celebrante || { id: s.id } }));
+          }} />
 
           <fieldset className="p-3 rounded-xl border border-blue-100 dark:border-slate-700 space-y-3">
             <legend className="px-1 text-blue-600 dark:text-blue-400">BAUTIZADO</legend>

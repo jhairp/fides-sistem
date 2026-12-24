@@ -245,7 +245,7 @@ export interface BautizadoDatos extends PersonaNombre {
 }
 
 /** Sacerdote existente (id) o nuevo explícito, para no duplicarlo en cada partida. */
-export type SacerdoteRef = { id: string } | { nueva: PersonaNombre };
+export type SacerdoteRef = { id: string };
 
 export interface BautismoPayload {
   libro: string;
