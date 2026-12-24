@@ -134,6 +134,22 @@ class PermisosInstitucionTests(APITestCase):
         r = self.client.post(url, {**base, 'username': 'rec3', 'role': 'RECTOR', 'capillas': [str(self.otra.id)]}, format='json')
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
 
+    def test_nadie_desactiva_ni_edita_cuentas_de_su_rango_o_superior(self):
+        def intentar(actor, objetivo):
+            self.client.force_authenticate(actor)
+            url = f'/api/auth/users/{objetivo.pk}/'
+            codigos = [self.client.post(f'{url}toggle_active/').status_code, self.client.delete(url).status_code,
+                       self.client.patch(url, {'email': f'n{objetivo.pk}@x.local'}, format='json').status_code]
+            objetivo.refresh_from_db()
+            return codigos, objetivo.is_active
+        otro_rector = usuario('rector2', 'RECTOR', self.capilla)
+        otro_admin = usuario('admin2', 'ADMINISTRADOR')
+        jefe = User.objects.create_superuser('jefe', password='x')
+        for actor, objetivo in ((self.rector, self.parroco), (self.rector, otro_rector), (self.admin, otro_admin), (self.admin, jefe)):
+            self.assertEqual(intentar(actor, objetivo), ([status.HTTP_403_FORBIDDEN] * 3, True), (actor, objetivo))
+        for actor, objetivo in ((self.rector, self.secretario), (self.parroco, self.rector), (self.admin, self.parroco)):
+            self.assertEqual(intentar(actor, objetivo), ([status.HTTP_200_OK] * 3, False), (actor, objetivo))
+
     def test_cuenta_de_sacerdote_pertenece_a_la_parroquia(self):
         url = '/api/auth/users/'
         ajena = ParroquiaModel.objects.create(nombre='P2')
