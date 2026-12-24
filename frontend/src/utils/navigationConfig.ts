@@ -60,6 +60,9 @@ const ALL_STAFF: UserRole[] = [
   'SECRETARIO'
 ];
 
+// Información interna de una capilla (agenda, reservas). El sacerdote pertenece a la parroquia y no la ve.
+const CAPILLA_STAFF: UserRole[] = ALL_STAFF.filter((r) => r !== 'SACERDOTE');
+
 const CLERGY_AND_ADMIN: UserRole[] = [
   'SUPERADMIN',
   'ADMINISTRADOR',
@@ -83,7 +86,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/dashboard',
         label: 'Inicio',
         icon: House,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE']
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR']
       },
       {
         id: 'busqueda-sacramentos',
@@ -150,7 +153,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/eventos',
         label: 'Eventos y misas',
         icon: Calendar,
-        roles: ALL_STAFF
+        roles: CAPILLA_STAFF
       },
       {
         id: 'calendario',
@@ -287,7 +290,7 @@ export const getRouteRoles = (pathOrId: string): UserRole[] => {
 };
 
 export const getDefaultPathForRole = (role?: string): string => {
-  if (role === 'SECRETARIO') {
+  if (role === 'SECRETARIO' || role === 'SACERDOTE') {
     return '/busqueda-sacramentos';
   }
   // El feligrés no tiene dashboard: entra directo al calendario

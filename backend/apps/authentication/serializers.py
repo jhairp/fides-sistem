@@ -2,7 +2,8 @@ from rest_framework import serializers
 from django.db import transaction
 from django.contrib.auth.models import Group
 from apps.authentication.models import User
-from apps.sacramentos.models import PersonaModel, CapillaModel
+from apps.sacramentos.adapters.secondary.sacerdotes import existe_sacerdote
+from apps.sacramentos.models import CapillaModel, ParroquiaModel, PersonaModel, SacerdoteParroquiaModel
 
 
 class PersonaMinimalSerializer(serializers.ModelSerializer):
@@ -25,12 +26,13 @@ class UserSerializer(serializers.ModelSerializer):
     persona = PersonaMinimalSerializer(read_only=True)
     role = serializers.SerializerMethodField()
     capillas = serializers.SerializerMethodField()
+    parroquia = serializers.SerializerMethodField(help_text='Solo SACERDOTE: su parroquia (no tiene capillas asignadas)')
 
     class Meta:
         model = User
         fields = [
             'id', 'username', 'email', 'persona',
-            'role', 'capillas', 'foto_url',
+            'role', 'capillas', 'parroquia', 'foto_url',
             'is_staff', 'is_superuser', 'is_active', 'date_joined'
         ]
 
@@ -40,6 +42,10 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_capillas(self, obj):
         return [{"id": c.id, "nombre": c.nombre} for c in obj.capillas.all()]
+
+    def get_parroquia(self, obj):
+        p = obj.parroquia_sacerdote if self.get_role(obj) == 'SACERDOTE' else None
+        return {"id": p.id, "nombre": p.nombre} if p else None
 
 
 class UserCreateUpdateSerializer(serializers.ModelSerializer):
@@ -62,6 +68,9 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
         many=True,
         required=False
     )
+    parroquia = serializers.PrimaryKeyRelatedField(
+        queryset=ParroquiaModel.objects.filter(estado='ACTIVA'), required=False, allow_null=True, write_only=True,
+        help_text='Solo SACERDOTE: parroquia a la que pertenece')
     password = serializers.CharField(write_only=True, required=False)
 
     class Meta:
@@ -70,7 +79,7 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
             'id', 'username', 'email', 'password', 'persona_id',
             'nombres', 'apellido_paterno', 'apellido_materno', 'ci',
             'fecha_nacimiento', 'sexo', 'telefono', 'role',
-            'capillas', 'foto_url', 'is_active'
+            'capillas', 'parroquia', 'foto_url', 'is_active'
         ]
 
     def validate(self, attrs):
@@ -158,7 +167,18 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
         if role == 'FELIGRES' and capillas:
             raise serializers.ValidationError({"capillas": "Un feligrés no tiene capilla asignada."})
 
-        # El secretario trabaja en una sola capilla; párroco, rector y sacerdote pueden tener varias
+        # El rector siempre pertenece a una capilla; el sacerdote, a la parroquia (decisión 2026-12-24)
+        if role == 'RECTOR' and not (capillas if 'capillas' in attrs else self.instance and self.instance.capillas.exists()):
+            raise serializers.ValidationError({"capillas": "Un rector debe tener una capilla asignada."})
+        if role == 'SACERDOTE':
+            if capillas:
+                raise serializers.ValidationError({
+                    "capillas": "Un sacerdote pertenece a la parroquia, no a una capilla. Si dirige una capilla, su rol es Rector."})
+            self._validar_parroquia(attrs)
+        else:
+            attrs.pop('parroquia', None)
+
+        # El secretario trabaja en una sola capilla; párroco y rector pueden tener varias
         if role == 'SECRETARIO' and len(capillas) > 1:
             raise serializers.ValidationError({"capillas": "Un secretario solo puede tener una capilla asignada."})
 
@@ -173,7 +193,46 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
 
         return attrs
 
+    def _validar_parroquia(self, attrs):
+        """La cuenta del sacerdote se conecta con su parroquia por el vínculo PROPIO de su persona."""
+        pedida = attrs.get('parroquia')
+        if attrs.get('persona_id'):
+            persona = PersonaModel.objects.filter(pk=attrs['persona_id']).first()
+        else:
+            persona = self.instance.persona if self.instance else None
+            nombre = ' '.join(filter(None, (attrs.get(c) for c in ('nombres', 'apellido_paterno', 'apellido_materno'))))
+            if not persona and existe_sacerdote(nombre):
+                raise serializers.ValidationError({"nombres": "Ese sacerdote ya está registrado: use «Vincular existente»."})
+        actual = User(persona=persona).parroquia_sacerdote
+        if actual and pedida and pedida != actual:
+            raise serializers.ValidationError({
+                "parroquia": f"{persona} pertenece a {actual}. Para cambiarlo, quítelo antes de esa parroquia en Parroquias."})
+        # Una edición que no toca el rol ni la parroquia no exige asignarla
+        if not actual and not pedida and (not self.instance or attrs.get('role') or 'parroquia' in attrs):
+            raise serializers.ValidationError({"parroquia": "Indique la parroquia a la que pertenece el sacerdote."})
+        request = self.context.get('request')
+        parroquia = actual or pedida
+        if request and parroquia:
+            from apps.authentication.permissions import capillas_en_jurisdiccion
+            ids = capillas_en_jurisdiccion(request.user)
+            if ids is not None and not parroquia.capillas.filter(id__in=ids).exists():
+                raise serializers.ValidationError({"parroquia": f"No tiene jurisdicción sobre {parroquia}."})
+
+    def _conectar_sacerdote(self, user, parroquia):
+        """Deja a la persona como sacerdote propio de `parroquia` (None = ya lo era) y a la cuenta sin capillas."""
+        user.capillas.clear()
+        persona = user.persona
+        if persona and persona.tipo_persona != 'SACERDOTE':
+            persona.tipo_persona = 'SACERDOTE'
+            persona.save(update_fields=['tipo_persona'])
+        if persona and parroquia:
+            request = self.context.get('request')
+            SacerdoteParroquiaModel.objects.update_or_create(
+                persona=persona, parroquia=parroquia,
+                defaults={'vinculo': 'PROPIO', 'estado': 'ACTIVO', 'registrado_por': request.user if request else None})
+
     def create(self, validated_data):
+        parroquia = validated_data.pop('parroquia', None)
         persona_id = validated_data.pop('persona_id', None)
         nombres = validated_data.pop('nombres', None)
         apellido_paterno = validated_data.pop('apellido_paterno', None)
@@ -243,10 +302,13 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
                 if role == 'SUPERADMIN':
                     user.is_superuser = True
             user.save()
+            if role == 'SACERDOTE':
+                self._conectar_sacerdote(user, parroquia)
 
             return user
 
     def update(self, instance, validated_data):
+        parroquia = validated_data.pop('parroquia', None)
         persona_id = validated_data.pop('persona_id', None)
         nombres = validated_data.pop('nombres', None)
         apellido_paterno = validated_data.pop('apellido_paterno', None)
@@ -314,6 +376,8 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
                     instance.is_superuser = False
 
             instance.save()
+            if role == 'SACERDOTE' or parroquia:
+                self._conectar_sacerdote(instance, parroquia)
             return instance
 
 

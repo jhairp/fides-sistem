@@ -22,6 +22,7 @@ class EstadisticasDashboardTests(APITestCase):
         self.admin = User.objects.create_superuser('jefe', password='x')
         self.sacerdote = self._usuario('sac', 'SACERDOTE')
         self.secretario = self._usuario('sec', 'SECRETARIO')
+        self.rector = self._usuario('rec', 'RECTOR')
         self.n = 0
 
     def _usuario(self, nombre, rol):
@@ -91,20 +92,19 @@ class EstadisticasDashboardTests(APITestCase):
         self.assertEqual(f['meses'][4], {'mes': 5, 'ingresos': 130, 'egresos': 0})
         self.assertEqual(f['ingresos_por_grupo'], {'MISAS': 100, 'SACRAMENTOS': 0, 'CERTIFICADOS': 30, 'OTROS': 0})
 
-    def test_sacerdote_no_ve_finanzas(self):
+    def test_sacerdote_sin_dashboard_y_rector_ve_las_cifras_de_su_capilla(self):
         self._movimiento('1.1.1', '100', date(2015, 5, 2))
-        d = self._get(self.sacerdote).data
-        self.assertIsNone(d['finanzas'])
-        self.assertNotIn(2015, d['anios'])
+        self.assertEqual(self._get(self.sacerdote).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._get(self.rector, anio=2015).data['finanzas']['ingresos'], 100)
 
     def test_capilla_y_anio(self):
         self._partida(date(2020, 3, 1))
         self._partida(date(2020, 3, 1), capilla=self.ajena)
         self.assertEqual(self._get(self.admin).data['totales']['bautismos'], 2)
         self.assertEqual(self._get(self.admin, capilla=str(self.ajena.id)).data['totales']['bautismos'], 1)
-        d = self._get(self.sacerdote).data
+        d = self._get(self.rector).data
         self.assertEqual(d['totales']['bautismos'], 1)
         self.assertEqual([c['id'] for c in d['capillas']], [self.propia.id])
-        self.assertEqual(self._get(self.sacerdote, capilla=str(self.ajena.id)).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self._get(self.rector, capilla=str(self.ajena.id)).status_code, status.HTTP_403_FORBIDDEN)
         for malo in ({'capilla': 'x'}, {'anio': 'x'}, {'anio': self.anio + 1}, {'anio': 1800}):
             self.assertEqual(self._get(self.admin, **malo).status_code, status.HTTP_400_BAD_REQUEST, malo)

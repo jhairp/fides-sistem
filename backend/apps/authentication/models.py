@@ -31,5 +31,13 @@ class User(AbstractUser):
         verbose_name = 'Usuario'
         verbose_name_plural = 'Usuarios'
 
+    @property
+    def parroquia_sacerdote(self):
+        """Parroquia de la que su persona es sacerdote propio (None si no lo es)."""
+        if not self.persona_id:
+            return None
+        return next((v.parroquia for v in self.persona.parroquias_sacerdote.all()
+                     if v.vinculo == 'PROPIO' and v.estado == 'ACTIVO'), None)
+
     def __str__(self):
         return f"{self.username} ({self.email})"

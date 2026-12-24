@@ -121,16 +121,59 @@ class PermisosInstitucionTests(APITestCase):
                                    'capillas': [str(self.capilla.id), str(self.otra.id)]}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         # parroco no asigna capillas fuera de su jurisdiccion
-        r = self.client.post(url, {**base, 'username': 'sac1', 'role': 'SACERDOTE',
+        r = self.client.post(url, {**base, 'username': 'rec1', 'role': 'RECTOR',
                                    'capillas': [str(self.otra.id)]}, format='json')
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('capillas', r.data)
-        # admin: sacerdote con varias capillas
+        # el rector siempre tiene capilla: ni se crea sin ella ni se le quita
         self.client.force_authenticate(self.admin)
-        r = self.client.post(url, {**base, 'username': 'sac2', 'role': 'SACERDOTE',
-                                   'capillas': [str(self.capilla.id), str(self.otra.id)]}, format='json')
+        r = self.client.post(url, {**base, 'username': 'rec2', 'role': 'RECTOR'}, format='json')
+        self.assertEqual((r.status_code, list(r.data)), (status.HTTP_400_BAD_REQUEST, ['capillas']))
+        r = self.client.patch(f'{url}{self.rector.id}/', {'capillas': []}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post(url, {**base, 'username': 'rec3', 'role': 'RECTOR', 'capillas': [str(self.otra.id)]}, format='json')
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
-        self.assertEqual(User.objects.get(username='sac2').capillas.count(), 2)
+
+    def test_cuenta_de_sacerdote_pertenece_a_la_parroquia(self):
+        url = '/api/auth/users/'
+        ajena = ParroquiaModel.objects.create(nombre='P2')
+        base = {'password': 'Clave-Segura-123', 'nombres': 'ANA', 'apellido_paterno': 'LOPEZ', 'role': 'SACERDOTE'}
+        crear = lambda n, **extra: self.client.post(url, {**base, 'username': n, 'email': f'{n}@x.local', **extra}, format='json')  # noqa: E731
+        self.client.force_authenticate(self.parroco)
+        for extra, campo in (({}, 'parroquia'), ({'parroquia': str(ajena.id)}, 'parroquia'),
+                             ({'parroquia': str(self.parroquia.id), 'capillas': [str(self.capilla.id)]}, 'capillas')):
+            r = crear('s1', **extra)
+            self.assertEqual((r.status_code, list(r.data)), (status.HTTP_400_BAD_REQUEST, [campo]))
+        r = crear('s1', parroquia=str(self.parroquia.id))
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        sac = User.objects.get(username='s1')
+        self.assertEqual((sac.parroquia_sacerdote, sac.persona.tipo_persona), (self.parroquia, 'SACERDOTE'))
+        fila = next(u for u in self.client.get(url).data['results'] if u['username'] == 's1')
+        self.assertEqual((fila['parroquia']['nombre'], fila['capillas']), ('P1', []))
+        self.assertEqual(crear('s2', parroquia=str(self.parroquia.id)).status_code, status.HTTP_400_BAD_REQUEST)  # ya registrado
+
+        # registros de todas las capillas de la parroquia; nada interno de una capilla
+        self.client.force_authenticate(User.objects.get(pk=sac.pk))
+        capillas = self.client.get('/api/sacramentos/capillas/', {'all': 'true'}).data
+        self.assertEqual({c['nombre'] for c in capillas}, {'C1', 'C2'})
+        self.assertEqual(self.client.get('/api/sacramentos/partidas/').data['count'], 1)
+        for ruta in ('sacramentos/estadisticas', 'liturgia/eventos', 'liturgia/reservas', 'liturgia/pagos', 'liturgia/bloqueos',
+                     'liturgia/horarios-atencion', 'liturgia/horarios-misa', 'liturgia/tipos-evento-capilla',
+                     'contabilidad/movimientos'):
+            self.assertEqual(self.client.get(f'/api/{ruta}/').status_code, status.HTTP_403_FORBIDDEN, ruta)
+
+        # si pasa a rector, trabaja solo en su capilla y ve su información interna
+        self.client.force_authenticate(self.admin)
+        r = self.client.patch(f'{url}{sac.pk}/', {'role': 'RECTOR', 'capillas': [str(self.otra.id)]}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.client.force_authenticate(User.objects.get(pk=sac.pk))
+        self.assertEqual(self.client.get('/api/sacramentos/estadisticas/').data['totales']['bautismos'], 1)
+        for ruta in ('liturgia/eventos', 'liturgia/reservas', 'contabilidad/movimientos'):
+            self.assertEqual(self.client.get(f'/api/{ruta}/').status_code, status.HTTP_200_OK, ruta)
+        # y al volver a sacerdote pierde la capilla
+        self.client.force_authenticate(self.admin)
+        r = self.client.patch(f'{url}{sac.pk}/', {'role': 'SACERDOTE'}, format='json')
+        self.assertEqual((r.status_code, sac.capillas.count()), (status.HTTP_200_OK, 0))
 
     def test_estadisticas_por_jurisdiccion(self):
         self.client.force_authenticate(self.admin)

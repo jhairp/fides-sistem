@@ -42,8 +42,8 @@ const PERMISOS: Record<UserRole, string[]> = {
     'Emitir certificados impresos con código QR',
   ],
   SACERDOTE: [
-    'Consultar la agenda de misas e intenciones',
-    'Verificar requisitos sacramentales',
+    'Inscribir y buscar partidas de todas las capillas de su parroquia',
+    'Consultar los horarios de misas',
   ],
   FELIGRES: [
     'Solicitar intenciones en línea',
@@ -67,12 +67,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
 
   const role = (user.role || (user.is_superuser ? 'SUPERADMIN' : 'FELIGRES')) as UserRole;
   const nombre = nombrePropio(user.persona?.nombre_completo) || user.username;
-  const capillas = capillasVisibles(role, user.capillas);
+  const capillas = capillasVisibles(role, user);
   const permisos = PERMISOS[role] ?? PERMISOS.FELIGRES;
   const datos = [
     { icono: User, rotulo: 'Usuario', valor: user.username },
     { icono: Mail, rotulo: 'Correo', valor: user.email || 'Sin correo registrado' },
-    ...(capillas.length ? [{ icono: Church, rotulo: capillas.length > 1 ? 'Capillas' : 'Capilla', valor: capillas.join(', ') }] : []),
+    ...(capillas.length ? [{ icono: Church, rotulo: role === 'SACERDOTE' ? 'Parroquia' : capillas.length > 1 ? 'Capillas' : 'Capilla', valor: capillas.join(', ') }] : []),
   ];
 
   const handleChangePassword = async (e: React.FormEvent) => {

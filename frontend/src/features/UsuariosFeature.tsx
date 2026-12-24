@@ -51,6 +51,11 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
   const [password, setPassword] = useState('');
   const [role, setRole] = useState(availableRoles[0] || 'SECRETARIO');
   const [selectedCapillas, setSelectedCapillas] = useState<string[]>([]);
+  // El sacerdote pertenece a la parroquia (se ofrecen las de las capillas que administra quien crea la cuenta)
+  const [parroquiaElegida, setParroquiaElegida] = useState('');
+  const parroquias = [...new Map(capillas.filter((c) => c.parroquia)
+    .map((c) => [c.parroquia!, { value: c.parroquia!, label: c.parroquia_nombre || '' }])).values()];
+  const parroquia = parroquiaElegida || (parroquias.length === 1 ? parroquias[0].value : '');
 
   // Campos de persona nueva
   const [nombres, setNombres] = useState('');
@@ -76,6 +81,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
       setEmail(editUser.email);
       setRole(editUser.role || 'SECRETARIO');
       setSelectedCapillas(editUser.capillas ? editUser.capillas.map(c => c.id) : []);
+      setParroquiaElegida(editUser.parroquia?.id || '');
       setPassword('');
       if (editUser.persona) {
         setNombres(editUser.persona.nombres || '');
@@ -97,6 +103,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
     setPassword('');
     setRole(availableRoles[0] || 'SECRETARIO');
     setSelectedCapillas([]);
+    setParroquiaElegida('');
     setNombres('');
     setApellidoPaterno('');
     setApellidoMaterno('');
@@ -133,8 +140,10 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
         username: username.trim(),
         email: email.trim(),
         role,
-        capillas: role === 'FELIGRES' ? [] : role === 'SECRETARIO' ? selectedCapillas.slice(0, 1) : selectedCapillas,
+        capillas: role === 'FELIGRES' || role === 'SACERDOTE' ? [] : role === 'SECRETARIO' ? selectedCapillas.slice(0, 1) : selectedCapillas,
       };
+
+      if (role === 'SACERDOTE') payload.parroquia = parroquia || null;
 
       if (isEditing) {
         // Editar: incluir datos de persona
@@ -189,6 +198,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
               apellido_paterno: 'Apellido Paterno',
               password: 'Contraseña',
               capillas: 'Capilla Asignada',
+              parroquia: 'Parroquia',
               persona: 'Persona Vinculada',
             };
             const messages = Object.entries(dataObj)
@@ -405,9 +415,19 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
                 </div>
               )}
             </div>
-            {role !== 'FELIGRES' && role !== 'SECRETARIO' && (
+            {role === 'SACERDOTE' && (
               <div className="mt-3">
-                <label className={labelClass}>Capillas Asignadas (puede marcar varias)</label>
+                <label className={labelClass}>Parroquia *</label>
+                <SelectBuscador required value={parroquia} onChange={setParroquiaElegida} className={`${inputClass} font-bold`}
+                  placeholder="ELIJA UNA PARROQUIA" opciones={parroquias} />
+                <p className="mt-1 text-xs font-normal text-gris dark:text-slate-400">
+                  Trabaja con los registros de todas las capillas de la parroquia, sin ver los ingresos, egresos ni eventos de cada una. Si dirige una capilla, elija el rol RECTOR.
+                </p>
+              </div>
+            )}
+            {role !== 'FELIGRES' && role !== 'SECRETARIO' && role !== 'SACERDOTE' && (
+              <div className="mt-3">
+                <label className={labelClass}>Capillas Asignadas (puede marcar varias){role === 'RECTOR' && ' *'}</label>
                 <SelectBuscadorMultiple values={selectedCapillas} onChange={setSelectedCapillas} className={inputClass}
                   placeholder="SIN CAPILLAS ASIGNADAS" opciones={capillas.map((c) => ({ value: c.id, label: c.nombre }))} />
               </div>
@@ -538,12 +558,12 @@ export const UsuariosFeature: React.FC = () => {
       ),
     },
     {
-      header: 'Capillas Asignadas',
+      header: 'Capillas o parroquia',
       render: (u: UserAccount) => (
         <span className="text-xs">
           {u.capillas && u.capillas.length > 0 
             ? u.capillas.map(c => c.nombre).join(', ') 
-            : '—'}
+            : u.parroquia?.nombre || '—'}
         </span>
       ),
     },

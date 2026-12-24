@@ -24,7 +24,7 @@ class CriterioTests(UnitTestCase):
                     'coordenadas_gps': '', 'clero': 1}
         self.assertEqual(faltantes_calendario(completa), [])
         self.assertEqual(faltantes_calendario({**completa, 'whatsapp': ' ', 'clero': 0}),
-                         ['WHATSAPP', 'UN PÁRROCO, RECTOR O SACERDOTE ASIGNADO'])
+                         ['WHATSAPP', 'UN PÁRROCO O RECTOR ASIGNADO'])
         self.assertEqual(faltantes_calendario({**completa, 'direccion': '', 'coordenadas_gps': '-16.5,-68.1'}), [])
         self.assertTrue(faltantes_calendario({**completa, 'legacy_source': 'ACCESS'}))
 
@@ -38,8 +38,8 @@ class CalendarioPublicoTests(APITestCase):
         cls.sin_whatsapp = CapillaModel.objects.create(nombre='SIN WHATSAPP', **{**datos, 'whatsapp': None})
         cls.sin_clero = CapillaModel.objects.create(nombre='SIN CLERO', **datos)
         catalogo()
-        usuario('cura', 'SACERDOTE', cls.completa)
-        usuario('cura2', 'SACERDOTE', cls.sin_whatsapp)
+        usuario('cura', 'RECTOR', cls.completa)
+        usuario('cura2', 'RECTOR', cls.sin_whatsapp)
         usuario('secre', 'SECRETARIO', cls.sin_clero)  # un secretario no basta
         cls.staff = usuario('secretario', 'SECRETARIO', cls.completa)
         cls.dia = dia_libre()
