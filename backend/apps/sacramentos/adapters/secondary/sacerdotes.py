@@ -1,4 +1,7 @@
-"""Consultas del vínculo sacerdote-parroquia. Las capillas de una parroquia comparten sus sacerdotes."""
+"""
+Consultas del vínculo sacerdote-parroquia. Las capillas de una parroquia comparten sus sacerdotes.
+El estado de la persona (ACTIVO, INACTIVO, FALLECIDO) no limita los registros sacramentales: solo el ACTIVO recibe eventos.
+"""
 from collections import Counter, defaultdict
 
 from django.db.models import Count
@@ -22,7 +25,7 @@ def vinculos_de_capilla(capilla_id):
 def sacerdotes_de_capilla(capilla_id):
     """[(PersonaModel, vínculo)] que se pueden elegir en la capilla, por nombre."""
     vinculos = vinculos_de_capilla(capilla_id)
-    qs = PersonaModel.objects.filter(tipo_persona='SACERDOTE').exclude(estado='INACTIVO').order_by('nombres', 'apellido_paterno')
+    qs = PersonaModel.objects.filter(tipo_persona='SACERDOTE').order_by('nombres', 'apellido_paterno')
     if vinculos is not None:
         qs = qs.filter(pk__in=vinculos)
     return [(p, vinculos[str(p.pk)] if vinculos is not None else PROPIO) for p in qs]
@@ -30,7 +33,7 @@ def sacerdotes_de_capilla(capilla_id):
 
 def vinculo_sacerdote(capilla_id, persona_id):
     """Vínculo del sacerdote con la parroquia de la capilla, o None si no está enlazado (o no es sacerdote)."""
-    if not PersonaModel.objects.filter(pk=persona_id, tipo_persona='SACERDOTE').exclude(estado='INACTIVO').exists():
+    if not PersonaModel.objects.filter(pk=persona_id, tipo_persona='SACERDOTE').exists():
         return None
     vinculos = vinculos_de_capilla(capilla_id)
     return PROPIO if vinculos is None else vinculos.get(str(persona_id))
@@ -40,7 +43,7 @@ def existe_sacerdote(nombre):
     """¿Hay otro sacerdote registrado con ese nombre completo (en cualquier parroquia)?"""
     buscado = nombre_comparable(nombre)
     return any(nombre_comparable(str(p)) == buscado
-               for p in PersonaModel.objects.filter(tipo_persona='SACERDOTE').exclude(estado='INACTIVO'))
+               for p in PersonaModel.objects.filter(tipo_persona='SACERDOTE'))
 
 
 def enlazar_segun_partidas(Partida, Vinculo):

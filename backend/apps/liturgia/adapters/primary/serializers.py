@@ -122,6 +122,24 @@ class EventoPublicoSerializer(EventoSerializer):
                   'estado_pago']
 
 
+class EventoAsignadoSerializer(EventoSerializer):
+    """Para el sacerdote que celebra: cuándo, dónde y por quién se ofrece; sin solicitantes, teléfonos ni montos."""
+    intenciones = serializers.SerializerMethodField()
+    por_confirmar = serializers.SerializerMethodField()
+
+    def get_intenciones(self, obj):
+        return [{'intencion': r.intencion, 'cantidad': r.cantidad} for r in self._vivas(obj)]
+
+    def get_por_confirmar(self, obj):
+        """Solicitud sin pago: todavía no aparta el horario (misma regla que `ocupan`)."""
+        vivas = self._vivas(obj)
+        return any(r.creo_evento for r in vivas) and all(r.estado == 'SOLICITADA' for r in vivas)
+
+    class Meta(EventoSerializer.Meta):
+        fields = ['id', 'capilla', 'capilla_nombre', 'tipo_codigo', 'tipo_nombre', 'titulo', 'fecha_hora_inicio',
+                  'fecha_hora_fin', 'estado', 'intenciones', 'por_confirmar']
+
+
 class EventoEscrituraSerializer(serializers.Serializer):
     capilla = serializers.PrimaryKeyRelatedField(queryset=CapillaModel.objects.filter(estado='ACTIVA'))
     # Que el tipo esté activo y ofrecido en esa capilla lo valida el caso de uso

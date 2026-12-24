@@ -3,6 +3,7 @@ from django.db import transaction
 from django.contrib.auth.models import Group
 from apps.authentication.models import User
 from apps.authentication.permissions import ROLES_ADMINISTRABLES
+from apps.liturgia.domain.publico import ROLES_CLERO
 from apps.sacramentos.adapters.secondary.sacerdotes import existe_sacerdote
 from apps.sacramentos.models import CapillaModel, ParroquiaModel, PersonaModel, SacerdoteParroquiaModel
 
@@ -202,7 +203,7 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
         actual = User(persona=persona).parroquia_sacerdote
         if actual and pedida and pedida != actual:
             raise serializers.ValidationError({
-                "parroquia": f"{persona} pertenece a {actual}. Para cambiarlo, quítelo antes de esa parroquia en Parroquias."})
+                "parroquia": f"{persona} pertenece a {actual}. Para cambiarlo, quítelo antes de esa parroquia en Sacerdotes."})
         # Una edición que no toca el rol ni la parroquia no exige asignarla
         if not actual and not pedida and (not self.instance or attrs.get('role') or 'parroquia' in attrs):
             raise serializers.ValidationError({"parroquia": "Indique la parroquia a la que pertenece el sacerdote."})
@@ -214,9 +215,14 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
             if ids is not None and not parroquia.capillas.filter(id__in=ids).exists():
                 raise serializers.ValidationError({"parroquia": f"No tiene jurisdicción sobre {parroquia}."})
 
+    def _conectar_clero(self, user):
+        """Párroco y rector también son sacerdotes: quien no pertenece a una parroquia queda en la de su capilla."""
+        capilla = user.capillas.filter(parroquia__isnull=False).order_by('nombre').first()
+        if user.persona and capilla:
+            self._conectar_sacerdote(user, None if user.parroquia_sacerdote else capilla.parroquia)
+
     def _conectar_sacerdote(self, user, parroquia):
-        """Deja a la persona como sacerdote propio de `parroquia` (None = ya lo era) y a la cuenta sin capillas."""
-        user.capillas.clear()
+        """Deja a la persona como sacerdote propio de `parroquia` (None = ya lo era)."""
         persona = user.persona
         if persona and persona.tipo_persona != 'SACERDOTE':
             persona.tipo_persona = 'SACERDOTE'
@@ -300,6 +306,8 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
             user.save()
             if role == 'SACERDOTE':
                 self._conectar_sacerdote(user, parroquia)
+            elif role in ROLES_CLERO:
+                self._conectar_clero(user)
 
             return user
 
@@ -373,7 +381,10 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
 
             instance.save()
             if role == 'SACERDOTE' or parroquia:
+                instance.capillas.clear()
                 self._conectar_sacerdote(instance, parroquia)
+            elif instance.groups.filter(name__in=ROLES_CLERO).exists():
+                self._conectar_clero(instance)
             return instance
 
 

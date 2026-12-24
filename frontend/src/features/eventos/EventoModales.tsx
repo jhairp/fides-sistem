@@ -141,7 +141,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
           </div>
           <div>
             <label className={labelCls}>SACERDOTE</label>
-            <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder="— SIN ASIGNAR —" opciones={opcionesSacerdote(sacerdotes, d.sacerdote, d.sacerdote === evento?.sacerdote ? evento?.sacerdote_nombre : null)} />
+            <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder={evento ? '— SIN ASIGNAR —' : 'AL RECTOR O PÁRROCO'} opciones={opcionesSacerdote(sacerdotes.filter((s) => s.estado === 'ACTIVO'), d.sacerdote, d.sacerdote === evento?.sacerdote ? evento?.sacerdote_nombre : null)} />
           </div>
         </div>
         <div>

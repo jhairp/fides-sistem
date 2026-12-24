@@ -45,7 +45,7 @@ def resolver_sacerdote(repo: PartidaRepositoryPort, ref: Optional[Dict[str, Any]
     nombre = ' '.join(filter(None, (ref['nueva'].get(k) for k in ('nombres', 'apellido_paterno', 'apellido_materno'))))
     if repo.existe_sacerdote(nombre):
         raise DatosInvalidosError(f"{nombre} ya está registrado. Elíjalo de la lista; si es de otra parroquia, "
-                                  "agréguelo como padre invitado en Parroquias.")
+                                  "agréguelo como padre invitado en Sacerdotes.")
     return repo.crear_sacerdote(ref['nueva'], capilla_id, vinculo, usuario_id)
 
 
