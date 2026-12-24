@@ -5,7 +5,7 @@ Cada nota se audita como MODIFICACION de la partida de bautismo anotada.
 """
 from typing import Any, Dict, Optional, Set
 
-from apps.sacramentos.application.use_cases.partida_use_cases import _verificar_jurisdiccion
+from apps.sacramentos.application.use_cases.partida_use_cases import _verificar_jurisdiccion, resolver_sacerdote
 from apps.sacramentos.domain.exceptions import DatosInvalidosError, NoEncontradoError, PartidaAnuladaError
 from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 
@@ -16,8 +16,8 @@ class RegistrarNotaMarginalUseCase:
     def __init__(self, repo: PartidaRepositoryPort):
         self.repo = repo
 
-    def execute(self, datos: Dict[str, Any], usuario_id: Any,
-                capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
+    def execute(self, datos: Dict[str, Any], usuario_id: Any, capillas_permitidas: Optional[Set[str]] = None,
+                ip_origen: Optional[str] = None, celebrante_id: Optional[str] = None) -> str:
         bautismo_id = str(datos['partida_bautismo'])
         bautismo = self.repo.obtener_partida('BAUTISMO', bautismo_id)
         if not bautismo:
@@ -34,12 +34,10 @@ class RegistrarNotaMarginalUseCase:
         ref = datos.get('autorizado_por')
         if not ref:
             raise DatosInvalidosError("Indique el sacerdote que autoriza la nota.")
-        if ref.get('id'):
-            if not self.repo.existe_persona(str(ref['id'])):
-                raise DatosInvalidosError("El sacerdote seleccionado no existe.")
-            autorizado_por = str(ref['id'])
-        else:
-            autorizado_por = self.repo.crear_persona(ref['nueva'], 'SACERDOTE')
+        # La nota de matrimonio la autoriza quien lo celebró, que puede ser de otra parroquia
+        autorizado_por = resolver_sacerdote(
+            self.repo, ref, bautismo['capilla_id'], usuario_id, admite_invitado=False,
+            puede_enlazar_propios=bool(datos.get('puede_enlazar_propios')), anterior_id=celebrante_id)
 
         nota = {
             'partida_bautismo': bautismo_id,
@@ -97,5 +95,5 @@ class RegistrarMatrimonioConNotasUseCase:
                 'fecha_decreto': datos['fecha_sacramento'],
                 'autorizado_por': {'id': sacerdote},
                 'partida_origen': partida_id,
-            }, usuario_id, capillas_permitidas, ip_origen)
+            }, usuario_id, capillas_permitidas, ip_origen, celebrante_id=sacerdote)
         return partida_id

@@ -22,8 +22,9 @@ from django.db import transaction
 
 from apps.sacramentos.adapters.secondary.models import (
     CapillaModel, LibroSacramentalModel, PartidaBaseModel, PartidaBautismoModel, PartidaConfirmacionModel,
-    PartidaMatrimonioModel, PersonaModel,
+    PartidaMatrimonioModel, PersonaModel, SacerdoteParroquiaModel,
 )
+from apps.sacramentos.adapters.secondary.sacerdotes import enlazar_segun_partidas
 from apps.sacramentos.domain.importacion_trinidad import (
     ALIAS_SACERDOTES, buscar_sacerdote, clave, leer_tablas, limpiar, nombre_sacerdote, numero_libro, separar_apellidos,
     separar_nombre,
@@ -76,6 +77,8 @@ class Command(BaseCommand):
             self._preparar_sacerdotes(datos)
             for tabla, prefijo, tipo, titulares in SACRAMENTOS:
                 self._importar(datos[tabla], prefijo, tipo, titulares)
+            # Los sacerdotes nuevos quedan en la parroquia de sus partidas: si no, no se podrían elegir
+            enlazar_segun_partidas(PartidaBaseModel, SacerdoteParroquiaModel)
             if simular:
                 transaction.set_rollback(True)
         self._informar(ruta.parent, simular)

@@ -44,7 +44,6 @@ export const SacramentoSimpleFeature: React.FC<{ tipo: TipoSacramentoSimple }> =
 
   const [partidas, setPartidas] = useState<PartidaSimple[]>([]);
   const [libros, setLibros] = useState<LibroSacramental[]>([]);
-  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [formAbierto, setFormAbierto] = useState(false);
@@ -58,11 +57,8 @@ export const SacramentoSimpleFeature: React.FC<{ tipo: TipoSacramentoSimple }> =
   const pag = usePaginacionServidor(20, () => setLoading(true));
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
-  const cargarSacerdotes = () => partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
-
   useEffect(() => {
     partidasService.getLibros(tipo).then(setLibros).catch(() => setLibros([]));
-    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, [tipo]);
 
   useEffect(() => {
@@ -105,7 +101,6 @@ export const SacramentoSimpleFeature: React.FC<{ tipo: TipoSacramentoSimple }> =
       }
       cerrarForm();
       recargar();
-      cargarSacerdotes();
     } catch (err) {
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL GUARDAR LA PARTIDA'), 3500);
     } finally {
@@ -284,7 +279,6 @@ export const SacramentoSimpleFeature: React.FC<{ tipo: TipoSacramentoSimple }> =
           key={editando?.partida || 'nueva'}
           textos={textos}
           libros={libros}
-          sacerdotes={sacerdotes}
           partida={editando}
           titular={editando ? titularDe(editando) : null}
           guardando={guardando}

@@ -13,6 +13,7 @@ import {
   CampoTexto, CapillaBautismoSelect, NombreFieldset, SacerdoteSelect, UbicacionCampos,
 } from '../partidas/Campos';
 import { useCapillasBautismo } from '../partidas/useCapillasBautismo';
+import { useSacerdotes } from '../partidas/sacerdotes';
 import { MotivoEdicionModal } from '../partidas/MotivoEdicionModal';
 import type { TextosSimple } from './textos';
 
@@ -27,7 +28,6 @@ const ROLES: { rol: Rol; label: string }[] = [
 interface Props {
   textos: TextosSimple;
   libros: LibroSacramental[];
-  sacerdotes: Persona[];
   partida?: PartidaSimple | null; // presente = edición
   titular?: Persona | null;
   guardando: boolean;
@@ -38,7 +38,7 @@ interface Props {
 
 /** Primera comunión y confirmación: mismo formulario que bautismo, con la parroquia donde fue bautizado. */
 export const SacramentoSimpleFormModal: React.FC<Props> = ({
-  textos, libros, sacerdotes, partida, titular, guardando, onClose, onSubmit, onNuevoLibro,
+  textos, libros, partida, titular, guardando, onClose, onSubmit, onNuevoLibro,
 }) => {
   const p = partida?.partida_detalle;
   const t = titular;
@@ -67,6 +67,9 @@ export const SacramentoSimpleFormModal: React.FC<Props> = ({
     madrina: nombre(partida?.madrina_detalle),
     capilla_bautismo: partida?.capilla_bautismo || null,
   });
+
+  const capilla = libros.find((l) => l.id === datos.libro)?.capilla || p?.capilla;
+  const sacerdotes = useSacerdotes(capilla);
 
   const set = <K extends keyof PartidaSimplePayload>(campo: K, valor: PartidaSimplePayload[K]) =>
     setDatos((d) => ({ ...d, [campo]: valor }));
@@ -98,9 +101,9 @@ export const SacramentoSimpleFormModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <CampoTexto type="date" label={`FECHA DE ${textos.nombre}`} required value={datos.fecha_sacramento} onChange={(v) => set('fecha_sacramento', v)} />
-            <SacerdoteSelect label="SACERDOTE CELEBRANTE" sacerdotes={sacerdotes}
+            <SacerdoteSelect label="SACERDOTE CELEBRANTE" admiteInvitado sacerdotes={sacerdotes} nombreActual={p?.sacerdote_nombre}
               value={datos.sacerdote_celebrante || null} onChange={(v) => set('sacerdote_celebrante', v)} />
-            <SacerdoteSelect label="SACERDOTE QUE CERTIFICA" sacerdotes={sacerdotes}
+            <SacerdoteSelect label="SACERDOTE QUE CERTIFICA" sacerdotes={sacerdotes} nombreActual={p?.sacerdote_certificador_nombre}
               value={datos.sacerdote_certificador || null} onChange={(v) => set('sacerdote_certificador', v)} />
           </div>
 

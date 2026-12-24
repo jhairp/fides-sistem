@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.authentication.permissions import capillas_en_jurisdiccion
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
@@ -20,9 +21,18 @@ from apps.sacramentos.domain.tipos_sacramento import MOTIVOS_EDICION
 
 
 class ParroquiaSerializer(serializers.ModelSerializer):
+    en_jurisdiccion = serializers.SerializerMethodField(help_text='El usuario trabaja en alguna de sus capillas')
+
     class Meta:
         model = ParroquiaModel
         fields = '__all__'
+
+    def get_en_jurisdiccion(self, obj):
+        request = self.context.get('request')
+        if not request:
+            return False
+        ids = capillas_en_jurisdiccion(request.user)
+        return ids is None or obj.capillas.filter(id__in=ids).exists()
 
 
 class CapillaSerializer(serializers.ModelSerializer):
@@ -280,6 +290,7 @@ class PartidaBaseSerializer(serializers.ModelSerializer):
     sacerdote_certificador_nombre = serializers.StringRelatedField(source='sacerdote_certificador')
     libro_numero = serializers.ReadOnlyField(source='libro.numero_libro')
     tipo_sacramento = serializers.ReadOnlyField(source='libro.tipo_sacramento')
+    capilla = serializers.ReadOnlyField(source='libro.capilla_id')
     capilla_nombre = serializers.ReadOnlyField(source='libro.capilla.nombre')
 
     class Meta:

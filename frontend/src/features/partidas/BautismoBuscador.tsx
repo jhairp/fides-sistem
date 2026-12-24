@@ -14,7 +14,7 @@ export const BautismoBuscador: React.FC<{
   label: string;
   required?: boolean;
   value: string | null;
-  onChange: (id: string | null) => void;
+  onChange: (id: string | null, bautismo?: PartidaBautismo) => void;
 }> = ({ label, required, value, onChange }) => {
   const [texto, setTexto] = useState('');
   const [resultados, setResultados] = useState<PartidaBautismo[]>([]);
@@ -66,7 +66,7 @@ export const BautismoBuscador: React.FC<{
             <li key={b.partida}>
               <button
                 type="button"
-                onClick={() => { onChange(b.partida); setElegido(etiqueta(b)); setTexto(''); setResultados([]); }}
+                onClick={() => { onChange(b.partida, b); setElegido(etiqueta(b)); setTexto(''); setResultados([]); }}
                 className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {etiqueta(b)}

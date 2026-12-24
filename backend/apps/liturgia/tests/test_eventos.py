@@ -40,6 +40,7 @@ class EventoTests(APITestCase):
         cls.parroco = usuario('parroco', 'PARROCO', cls.capilla)
         cls.feligres = usuario('feligres', 'FELIGRES')
         cls.padre = PersonaModel.objects.create(nombres='JUAN', apellido_paterno='CURA', tipo_persona='SACERDOTE')
+        cls.padre.parroquias_sacerdote.create(parroquia=parroquia, vinculo='INVITADO')
 
     def payload(self, **extra):
         capilla = extra.get('capilla', str(self.capilla.id))
@@ -75,6 +76,17 @@ class EventoTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         # justo al terminar no choca
         self.assertEqual(self.crear(fecha_hora_inicio=manana(9).isoformat()).status_code, status.HTTP_201_CREATED)
+
+    def test_sacerdote_de_otra_parroquia_se_rechaza_y_el_ya_asignado_se_conserva(self):
+        self.client.force_authenticate(self.secretario)
+        ajeno = PersonaModel.objects.create(nombres='OTRO', apellido_paterno='CURA', tipo_persona='SACERDOTE')
+        r = self.crear(sacerdote=str(ajeno.id))
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('no pertenece a la parroquia', r.data['detail'])
+        eid = self.crear().data['id']
+        self.padre.parroquias_sacerdote.update(estado='INACTIVO')
+        r = self.client.patch(f'{URL}{eid}/', {'titulo': 'OTRO TÍTULO'}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
 
     def test_no_celebrar_evento_futuro_y_validacion_400(self):
         self.client.force_authenticate(self.secretario)

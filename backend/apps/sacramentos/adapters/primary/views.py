@@ -11,7 +11,7 @@ from apps.common.pagination import SacramentoPagination
 from django.db import transaction
 from apps.authentication.permissions import (
     CanManageSacramentosPermission, RolRequeridoPermission, ROLES_GOBIERNO, capillas_en_jurisdiccion,
-    exigir_roles_de_baja,
+    exigir_roles_de_baja, puede_enlazar_propios,
 )
 from apps.sacramentos.domain.exceptions import NoEncontradoError, SacramentoError, SinJurisdiccionError
 from apps.sacramentos.domain.tipos_sacramento import BAUTISMO, COMUNION, CONFIRMACION, MATRIMONIO
@@ -419,18 +419,21 @@ class _PartidaSacramentoViewSet(viewsets.ReadOnlyModelViewSet):
         except SacramentoError as exc:
             return None, _error_http(exc)
 
+    def _datos(self, entrada):
+        return {**entrada.validated_data, 'puede_enlazar_propios': puede_enlazar_propios(self.request.user)}
+
     def create(self, request, *args, **kwargs):
         entrada = self.escritura_serializer_class(data=request.data)
         entrada.is_valid(raise_exception=True)
         partida_id, error = self._ejecutar(
-            lambda: self.registrar_factory(self.TIPO).execute(entrada.validated_data, **self._contexto(request)))
+            lambda: self.registrar_factory(self.TIPO).execute(self._datos(entrada), **self._contexto(request)))
         return error or self._respuesta(partida_id, status.HTTP_201_CREATED)
 
     def update(self, request, pk=None, *args, **kwargs):
         entrada = self.escritura_serializer_class(data=request.data)
         entrada.is_valid(raise_exception=True)
         _, error = self._ejecutar(
-            lambda: self.editar_factory(self.TIPO).execute(pk, entrada.validated_data, **self._contexto(request)))
+            lambda: self.editar_factory(self.TIPO).execute(pk, self._datos(entrada), **self._contexto(request)))
         return error or self._respuesta(pk, status.HTTP_200_OK)
 
     partial_update = update
@@ -724,7 +727,7 @@ class NotaMarginalViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             with transaction.atomic():
                 nota_id = self.registrar_factory().execute(
-                    entrada.validated_data,
+                    {**entrada.validated_data, 'puede_enlazar_propios': puede_enlazar_propios(request.user)},
                     usuario_id=request.user.pk,
                     capillas_permitidas=capillas_en_jurisdiccion(request.user),
                     ip_origen=request.META.get('REMOTE_ADDR'),

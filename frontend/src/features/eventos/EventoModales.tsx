@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Ban, CalendarPlus, CheckCircle2, Clock, Edit3, MapPin, Save, User, X } from 'lucide-react';
-import type { Capilla, EventoLiturgico, EventoPayload, MetodoPago, Persona, TipoEventoCapilla } from '../../domain/types';
+import type { Capilla, EventoLiturgico, EventoPayload, MetodoPago, TipoEventoCapilla } from '../../domain/types';
 import { ReservasPanel } from './components/ReservasPanel';
 import { tiposEventoService } from '../../services/eventos';
 import { inputCls, labelCls } from '../partidas/utils';
+import { opcionesSacerdote, useSacerdotes } from '../partidas/sacerdotes';
 import { CAJA_MODAL, bs, estiloTipo, hora, ymd } from './calendario';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
 
@@ -16,7 +17,6 @@ interface FormProps {
   evento: EventoLiturgico | null; // null = nuevo
   dia: Date;
   capillas: Capilla[];
-  sacerdotes: Persona[];
   guardando: boolean;
   error: string;
   onClose: () => void;
@@ -34,7 +34,7 @@ export interface ReservaInicial {
   nro_recibo: string;
 }
 
-export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sacerdotes, guardando, error, onClose, onSubmit }) => {
+export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, guardando, error, onClose, onSubmit }) => {
   const [d, setD] = useState({
     capilla: evento?.capilla || capillas[0]?.id || '',
     tipo_evento_capilla: evento?.tipo_evento_capilla || '',
@@ -45,6 +45,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
     sacerdote: evento?.sacerdote || '',
     observaciones: evento?.observaciones || '',
   });
+  const sacerdotes = useSacerdotes(d.capilla);
   const set = (k: keyof typeof d, v: string | number) => setD((x) => ({ ...x, [k]: v }));
   const [ini, setIni] = useState<ReservaInicial>({ solicitante_nombre: '', solicitante_telefono: '', intencion: '', cantidad: 1, monto: '', metodo: '', nro_recibo: '' });
   const setI = (k: keyof ReservaInicial, v: string | number) => setIni((x) => ({ ...x, [k]: v }));
@@ -140,7 +141,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, sa
           </div>
           <div>
             <label className={labelCls}>SACERDOTE</label>
-            <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder="— SIN ASIGNAR —" opciones={sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || `${s.nombres} ${s.apellido_paterno}` }))} />
+            <SelectBuscador value={d.sacerdote} onChange={(v) => set('sacerdote', v)} className={inputCls} placeholder="— SIN ASIGNAR —" opciones={opcionesSacerdote(sacerdotes, d.sacerdote, d.sacerdote === evento?.sacerdote ? evento?.sacerdote_nombre : null)} />
           </div>
         </div>
         <div>

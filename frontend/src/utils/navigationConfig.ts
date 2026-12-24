@@ -216,7 +216,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/parroquias',
         label: 'Parroquias',
         icon: Church,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO']
+        roles: ALL_STAFF
       },
       {
         id: 'ocr',

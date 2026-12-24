@@ -149,6 +149,26 @@ export interface Parroquia {
   telefono?: string;
   direccion?: string;
   estado: string;
+  /** El usuario trabaja en alguna de sus capillas (o es administración) */
+  en_jurisdiccion?: boolean;
+}
+
+/** PROPIO: sacerdote de la parroquia. INVITADO: de otra; celebra, pero no certifica ni autoriza notas. */
+export type VinculoSacerdote = 'PROPIO' | 'INVITADO';
+
+export interface SacerdoteParroquia {
+  id: string;
+  persona: string;
+  nombre_completo: string;
+  parroquia: string;
+  vinculo: VinculoSacerdote;
+  parroquia_origen: string | null;
+}
+
+export interface OpcionSacerdote {
+  id: string;
+  nombre_completo: string;
+  vinculo: VinculoSacerdote;
 }
 
 export interface LibroSacramental {
@@ -166,6 +186,7 @@ export interface LibroSacramental {
 export interface PartidaBase {
   id: string;
   libro: string;
+  capilla?: string;
   libro_numero?: string;
   capilla_nombre?: string;
   numero_folio: string;

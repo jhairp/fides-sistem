@@ -13,6 +13,10 @@ class EventoRepositoryPort(ABC):
         """Tipo ofrecido por una capilla: {'capilla_id', 'activo', 'nombre', 'duracion_minutos', 'admite_varias'} o None."""
 
     @abstractmethod
+    def vinculo_sacerdote(self, capilla_id: str, sacerdote_id: str) -> Optional[str]:
+        """'PROPIO' o 'INVITADO' en la parroquia de la capilla; None si no está enlazado."""
+
+    @abstractmethod
     def cruces(self, capilla_id: str, sacerdote_id: Optional[str], inicio: datetime, fin: datetime,
                excluir_id: Optional[str], mismo_grupo: Optional[tuple] = None) -> list[str]:
         """

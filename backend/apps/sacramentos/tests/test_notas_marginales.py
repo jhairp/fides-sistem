@@ -29,6 +29,7 @@ class NotaMarginalTests(APITestCase):
         capilla_b = CapillaModel.objects.create(parroquia=parroquia, nombre='CAPILLA B')
         cls.secretario = User.objects.create_user(username='secretario', password='x-no-usada')
         cls.sacerdote = PersonaModel.objects.create(nombres='P. PRUEBA', apellido_paterno='X', tipo_persona='SACERDOTE')
+        cls.sacerdote.parroquias_sacerdote.create(parroquia=parroquia, vinculo='PROPIO')
 
         def bautismo(capilla, numero):
             libro = LibroSacramentalModel.objects.create(

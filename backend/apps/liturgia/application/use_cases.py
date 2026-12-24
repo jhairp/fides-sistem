@@ -29,7 +29,7 @@ class _BaseEventoUseCase:
         return actual
 
     def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None, tipo_anterior=None,
-                 validar_horario=True) -> str:
+                 validar_horario=True, validar_sacerdote=True) -> str:
         self._verificar_jurisdiccion(datos['capilla_id'], capillas_usuario)
         tipo_id = datos.get('tipo_evento_capilla_id')
         oferta = self.repo.oferta_tipo(tipo_id) if tipo_id else None
@@ -43,6 +43,10 @@ class _BaseEventoUseCase:
             estado=datos.get('estado') or 'PROGRAMADO', sacerdote_id=datos.get('sacerdote_id'),
         )
         evento.validar(self.reloj())
+        if (validar_sacerdote and evento.sacerdote_id
+                and not self.repo.vinculo_sacerdote(evento.capilla_id, evento.sacerdote_id)):
+            raise EventoError("El sacerdote no pertenece a la parroquia de esta capilla. "
+                              "Agréguelo como padre invitado en Parroquias.")
         if evento.estado != 'CANCELADO':
             if validar_horario:
                 r = self.repo.restricciones(evento.capilla_id, evento.inicio, evento.fin)
@@ -70,8 +74,10 @@ class EditarEventoUseCase(_BaseEventoUseCase):
         nuevo = {**actual, **cambios}
         # Los horarios solo se revalidan si cambia cuándo o dónde es el evento
         movido = any(str(nuevo.get(k)) != str(actual.get(k)) for k in ('inicio', 'duracion_minutos', 'capilla_id'))
+        # El sacerdote ya asignado se conserva aunque después se lo haya quitado de la parroquia
+        otro = any(str(nuevo.get(k)) != str(actual.get(k)) for k in ('sacerdote_id', 'capilla_id'))
         return self._guardar(nuevo, usuario, capillas_usuario, evento_id,
-                             tipo_anterior=actual['tipo_evento_capilla_id'], validar_horario=movido)
+                             tipo_anterior=actual['tipo_evento_capilla_id'], validar_horario=movido, validar_sacerdote=otro)
 
 
 class CancelarEventoUseCase(_BaseEventoUseCase):

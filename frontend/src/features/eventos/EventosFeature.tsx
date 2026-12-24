@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, ChevronLeft, ChevronRight, Inbox, Plus } from 'lucide-react';
-import type { BloqueoCalendario, Capilla, EventoLiturgico, EventoPayload, MetodoPago, Persona, Reserva } from '../../domain/types';
+import type { BloqueoCalendario, Capilla, EventoLiturgico, EventoPayload, MetodoPago, Reserva } from '../../domain/types';
 import { eventosService, horariosService, reservasService } from '../../services/eventos';
 import { institucionService } from '../../services/institucion';
-import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
 import { useActionAlert } from '../../hooks/useActionAlert';
 import { useAuth } from '../../hooks/useAuth';
@@ -43,7 +42,6 @@ export const EventosFeature: React.FC = () => {
   const [solicitudes, setSolicitudes] = useState<Reserva[]>([]);
   const [verSolicitudes, setVerSolicitudes] = useState(false);
   const [capillas, setCapillas] = useState<Capilla[]>([]);
-  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [filtroCapilla, setFiltroCapilla] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
   const [loading, setLoading] = useState(true);
@@ -75,7 +73,6 @@ export const EventosFeature: React.FC = () => {
   useEffect(() => {
     if (!puedeEscribir) return;
     institucionService.getCapillas().then((c) => setCapillas(c.filter((x) => x.estado === 'ACTIVA'))).catch(() => setCapillas([]));
-    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, [puedeEscribir]);
 
   const visibles = useMemo(() => (filtroTipo ? eventos.filter((e) => e.tipo_codigo === filtroTipo) : eventos), [eventos, filtroTipo]);
@@ -216,7 +213,7 @@ export const EventosFeature: React.FC = () => {
         />
       )}
       {form && (
-        <EventoFormModal evento={form.evento} dia={form.dia} capillas={capillas} sacerdotes={sacerdotes} guardando={guardando} error={error} onClose={() => setForm(null)} onSubmit={guardar} />
+        <EventoFormModal evento={form.evento} dia={form.dia} capillas={capillas} guardando={guardando} error={error} onClose={() => setForm(null)} onSubmit={guardar} />
       )}
     </div>
   );
