@@ -15,8 +15,8 @@ from .adapters.primary.views import (
     NotaMarginalViewSet,
     AuditoriaPartidaViewSet,
     BusquedaSacramentosViewSet,
-    EstadisticasViewSet,
 )
+from .adapters.primary.estadisticas import EstadisticasViewSet
 
 router = DefaultRouter()
 router.register(r'parroquias', ParroquiaViewSet, basename='parroquias')
