@@ -26,7 +26,7 @@ export const TopAlert: React.FC<TopAlertProps> = ({ show, type = 'creado', messa
     },
     info: {
       icon: <Edit3 size={20} />,
-      className: 'bg-indigo-600 text-white',
+      className: 'bg-blue-600 text-white',
     },
     eliminado: {
       icon: <AlertCircle size={20} />,
@@ -54,7 +54,7 @@ export const TopAlert: React.FC<TopAlertProps> = ({ show, type = 'creado', messa
     },
     desasignado: {
       icon: <Users size={20} />,
-      className: 'bg-indigo-900 text-white shadow-lg shadow-indigo-500/40',
+      className: 'bg-blue-900 text-white shadow-lg shadow-blue-500/40',
     },
   };
 

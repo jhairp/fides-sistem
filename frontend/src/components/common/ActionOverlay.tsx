@@ -60,12 +60,12 @@ export const ActionOverlay: React.FC<ActionOverlayProps> = ({ isVisible, type = 
     asignado: {
       bg: 'bg-blue-600/20',
       icon: <Users size={180} className="text-blue-500" strokeWidth={2.5} />,
-      glow: 'shadow-[0_0_150px_rgba(37,99,235,0.5)]',
+      glow: 'shadow-[0_0_150px_rgba(143,92,56,0.5)]',
     },
     desasignado: {
-      bg: 'bg-indigo-900/30',
-      icon: <Users size={180} className="text-indigo-400" strokeWidth={2.5} />,
-      glow: 'shadow-[0_0_150px_rgba(79,70,229,0.4)]',
+      bg: 'bg-blue-900/30',
+      icon: <Users size={180} className="text-blue-400" strokeWidth={2.5} />,
+      glow: 'shadow-[0_0_150px_rgba(143,92,56,0.4)]',
     },
   };
 
