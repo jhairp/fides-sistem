@@ -1,4 +1,6 @@
 """Intercambio de eventos entre sacerdotes: uno pide y el otro confirma. Base temporal de tests."""
+from datetime import timedelta
+
 from rest_framework import status
 
 from apps.liturgia.models import EventoLiturgicoModel, IntercambioEventoModel
@@ -58,6 +60,39 @@ class IntercambiosTests(CleroTestCase):
         self.client.post(f'{URL}vistos/')
         self.assertEqual(self.avisos(self.rector)['respuestas'], [])
         self.assertEqual(self.responder(self.sacerdote, 'aceptar').status_code, status.HTTP_400_BAD_REQUEST)
+
+    def nuevos(self, quien):
+        return [e['id'] for e in self.avisos(quien)['nuevos']]
+
+    def ver(self, quien, *ids):
+        self.client.force_authenticate(quien)
+        return self.client.post(f'{URL}eventos-vistos/', {'eventos': list(ids)}, format='json').status_code
+
+    def test_evento_registrado_avisa_al_sacerdote_asignado_hasta_que_lo_ve(self):
+        self.assertEqual(self.nuevos(self.rector), [self.evento])
+        self.assertEqual(self.nuevos(self.parroco), [])
+        self.ver(self.parroco, self.evento)  # ajeno: no cambia nada
+        self.assertEqual(self.nuevos(self.rector), [self.evento])
+        self.assertEqual([self.ver(self.rector, self.evento) for _ in range(2)], [status.HTTP_204_NO_CONTENT] * 2)
+        self.assertEqual(self.nuevos(self.rector), [])
+        self.assertEqual(self.ver(self.rector), status.HTTP_400_BAD_REQUEST)
+        # Si el personal lo reasigna, se avisa al nuevo; quien lo acepta por intercambio ya lo sabe
+        EventoLiturgicoModel.objects.filter(pk=self.evento).update(sacerdote=self.parroco.persona)
+        self.assertEqual(self.nuevos(self.parroco), [self.evento])
+        self.pedir(self.sacerdote, quien=self.parroco)
+        self.responder(self.sacerdote, 'aceptar')
+        self.assertEqual((self.nuevos(self.parroco), self.nuevos(self.sacerdote)), ([], []))
+
+    def test_no_avisa_lo_propio_lo_cancelado_ni_lo_pasado(self):
+        eventos = EventoLiturgicoModel.objects.filter(pk=self.evento)
+        original = eventos.values('registrado_por', 'estado', 'fecha_hora_inicio', 'fecha_hora_fin').get()
+        ayer = original['fecha_hora_inicio'] - timedelta(days=3)
+        for cambio in ({'registrado_por': self.rector}, {'estado': 'CANCELADO'},
+                       {'fecha_hora_inicio': ayer, 'fecha_hora_fin': ayer + timedelta(hours=1)}):
+            eventos.update(**cambio)
+            self.assertEqual(self.nuevos(self.rector), [], cambio)
+            eventos.update(**original)
+        self.assertEqual(self.nuevos(self.rector), [self.evento])
 
     def test_rechazar_y_retirar_no_cambian_nada(self):
         self.pedir(self.sacerdote)

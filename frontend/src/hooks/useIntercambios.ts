@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Intercambio } from '../domain/types';
+import type { AvisosSacerdote } from '../domain/types';
 import { eventosService } from '../services/eventos';
 
+const VACIO: AvisosSacerdote = { recibidos: [], respuestas: [], nuevos: [] };
 const CAMBIO = 'intercambios-cambio';
 const CADA_MS = 60_000;
 
-/** Pedidos de intercambio del sacerdote. La campana y la pantalla se mantienen iguales: al cambiar una, avisa a la otra. */
+/** Avisos del sacerdote: eventos nuevos e intercambios. La campana y la pantalla se mantienen iguales: al cambiar una, avisa a la otra. */
 export const useIntercambios = (activo: boolean) => {
-  const [avisos, setAvisos] = useState<{ recibidos: Intercambio[]; respuestas: Intercambio[] }>({ recibidos: [], respuestas: [] });
+  const [avisos, setAvisos] = useState(VACIO);
   useEffect(() => {
     if (!activo) return;
     // Si falla, quedan los avisos anteriores y se reintenta en la próxima vuelta
@@ -24,5 +25,6 @@ export const useIntercambios = (activo: boolean) => {
   }, [activo]);
   const actualizar = useCallback(() => { window.dispatchEvent(new Event(CAMBIO)); }, []);
   const marcarVistas = useCallback(() => eventosService.intercambiosVistos().then(actualizar).catch(() => undefined), [actualizar]);
-  return { ...(activo ? avisos : { recibidos: [], respuestas: [] }), actualizar, marcarVistas };
+  const marcarEventos = useCallback((ids: string[]) => eventosService.eventosVistos(ids).then(actualizar).catch(() => undefined), [actualizar]);
+  return { ...(activo ? avisos : VACIO), actualizar, marcarVistas, marcarEventos };
 };

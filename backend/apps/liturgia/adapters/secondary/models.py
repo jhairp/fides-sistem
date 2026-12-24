@@ -160,6 +160,18 @@ class IntercambioEventoModel(BaseModel):
                                                name='uq_intercambio_pendiente')]
 
 
+class EventoVistoModel(BaseModel):
+    """El sacerdote ya vio el aviso de este evento. Va por sacerdote: si lo reasignan, el nuevo también recibe el aviso."""
+    evento = models.ForeignKey(EventoLiturgicoModel, on_delete=models.RESTRICT, related_name='vistos')
+    sacerdote = models.ForeignKey('sacramentos.PersonaModel', on_delete=models.RESTRICT, related_name='eventos_vistos')
+
+    class Meta:
+        db_table = 'eventos_vistos'
+        verbose_name = 'Evento Visto'
+        verbose_name_plural = 'Eventos Vistos'
+        constraints = [models.UniqueConstraint(fields=['evento', 'sacerdote'], name='uq_evento_visto')]
+
+
 class ReservaEventoModel(BaseModel):
     """
     Intención o solicitud sobre un evento (una misa admite varias). El monto se congela al crear.

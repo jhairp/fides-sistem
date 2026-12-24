@@ -14,7 +14,7 @@ from apps.authentication.permissions import (
     ROLES_GOBIERNO, RolRequeridoPermission, capillas_en_jurisdiccion, exigir_roles_de_baja,
 )
 from apps.liturgia.adapters.secondary.intercambios import (
-    ROLES_CELEBRANTES, DjangoIntercambioRepository, intercambios_vigentes,
+    ROLES_CELEBRANTES, DjangoIntercambioRepository, eventos_nuevos, intercambios_vigentes, marcar_eventos_vistos,
 )
 from apps.liturgia.adapters.secondary.repositories import capillas_publicas, ofrecer_tipos
 from apps.liturgia.domain.evento import EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError
@@ -35,7 +35,7 @@ from apps.sacramentos.models import CapillaModel
 from .serializers import (
     CancelarEventoSerializer, EventoAsignadoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
     TipoEventoCapillaSerializer, TipoEventoSerializer, BloqueoSerializer, HorarioAtencionSerializer, HorarioMisaSerializer,
-    IntercambioSerializer, PedirIntercambioSerializer, AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
+    EventosVistosSerializer, IntercambioSerializer, PedirIntercambioSerializer, AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
     ReservaSerializer,
 )
 
@@ -208,7 +208,8 @@ class EventosAsignadosViewSet(viewsets.GenericViewSet):
 class IntercambiosViewSet(viewsets.GenericViewSet):
     """
     Avisos de la campana del sacerdote. GET: {'recibidos': le piden celebrar, 'respuestas': respondieron a sus pedidos y no
-    lo ha visto}. POST {id}/aceptar/ y {id}/rechazar/ (el que recibe), {id}/retirar/ (el que pidió), vistos/.
+    lo ha visto, 'nuevos': eventos que le asignaron y no ha visto}. POST {id}/aceptar/ y {id}/rechazar/ (el que recibe), {id}/retirar/ (el que pidió), vistos/
+    (respuestas) y eventos-vistos/ {eventos: [ids]}.
     """
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
     roles_lectura = roles_escritura = ROLES_CELEBRANTES
@@ -219,12 +220,15 @@ class IntercambiosViewSet(viewsets.GenericViewSet):
     def list(self, request):
         persona = request.user.persona_id
         if not persona:
-            return Response({'recibidos': [], 'respuestas': []})
+            return Response({'recibidos': [], 'respuestas': [], 'nuevos': []})
         con_datos = lambda qs: self.get_serializer(  # noqa: E731
             qs.select_related('solicitante', 'destino').prefetch_related(Prefetch('evento', _eventos_asignados())), many=True).data
         return Response({
             'recibidos': con_datos(intercambios_vigentes().filter(destino_id=persona)),
             'respuestas': con_datos(self._respuestas(persona).order_by('-updated_at')[:20]),
+            'nuevos': EventoAsignadoSerializer(
+                _eventos_asignados().filter(pk__in=eventos_nuevos(persona).values('pk')).order_by('fecha_hora_inicio'),
+                many=True).data,
         })
 
     @staticmethod
@@ -255,6 +259,14 @@ class IntercambiosViewSet(viewsets.GenericViewSet):
     def vistos(self, request):
         if request.user.persona_id:
             self._respuestas(request.user.persona_id).update(visto=True)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=['post'], url_path='eventos-vistos')
+    def eventos_vistos(self, request):
+        s = EventosVistosSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        if request.user.persona_id:
+            marcar_eventos_vistos(request.user.persona_id, s.validated_data['eventos'])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

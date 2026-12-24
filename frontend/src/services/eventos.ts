@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type {
-  BloqueoCalendario, DestinoIntercambio, Disponibilidad, EventoAsignado, Intercambio, EventoLiturgico, PagoPayload, PagoReserva, Reserva, ReservaPayload, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
+  AvisosSacerdote, BloqueoCalendario, DestinoIntercambio, Disponibilidad, EventoAsignado, EventoLiturgico, PagoPayload, PagoReserva, Reserva, ReservaPayload, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
 } from '../domain/types';
 
 const BASE = '/liturgia/eventos/';
@@ -17,13 +17,14 @@ export const eventosService = {
   pedirIntercambio: async (evento: string, sacerdote: string, mensaje: string): Promise<void> => {
     await apiClient.post(`/liturgia/eventos-asignados/${evento}/intercambiar/`, { sacerdote, mensaje });
   },
-  /** Pedidos que esperan su respuesta y respuestas a los suyos que aún no vio */
-  intercambios: async (): Promise<{ recibidos: Intercambio[]; respuestas: Intercambio[] }> =>
+  /** Lo que muestra la campana del sacerdote */
+  intercambios: async (): Promise<AvisosSacerdote> =>
     (await apiClient.get('/liturgia/intercambios/')).data,
   responderIntercambio: async (id: string, accion: 'aceptar' | 'rechazar' | 'retirar'): Promise<void> => {
     await apiClient.post(`/liturgia/intercambios/${id}/${accion}/`);
   },
   intercambiosVistos: async (): Promise<void> => { await apiClient.post('/liturgia/intercambios/vistos/'); },
+  eventosVistos: async (eventos: string[]): Promise<void> => { await apiClient.post('/liturgia/intercambios/eventos-vistos/', { eventos }); },
   crear: async (p: EventoPayload): Promise<EventoLiturgico> => (await apiClient.post(BASE, p)).data,
   editar: async (id: string, p: Partial<EventoPayload>): Promise<EventoLiturgico> =>
     (await apiClient.patch(`${BASE}${id}/`, p)).data,
