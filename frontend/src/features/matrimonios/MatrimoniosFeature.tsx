@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, Heart, Plus, Printer } from 'lucide-react';
-import type { LibroSacramental, MatrimonioPayload, PartidaMatrimonio, Persona } from '../../domain/types';
+import type { LibroSacramental, MatrimonioPayload, PartidaMatrimonio } from '../../domain/types';
 import { matrimoniosService } from '../../services/matrimonios';
 import { mensajeErrorApi } from '../../services/bautismos';
 import { partidasService, type NuevoLibro } from '../../services/partidas';
@@ -67,7 +67,6 @@ export const MatrimoniosFeature: React.FC = () => {
 
   const [matrimonios, setMatrimonios] = useState<PartidaMatrimonio[]>([]);
   const [libros, setLibros] = useState<LibroSacramental[]>([]);
-  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [formAbierto, setFormAbierto] = useState(false);
@@ -81,11 +80,8 @@ export const MatrimoniosFeature: React.FC = () => {
   const pag = usePaginacionServidor(20, () => setLoading(true));
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
-  const cargarSacerdotes = () => partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
-
   useEffect(() => {
     partidasService.getLibros('MATRIMONIO').then(setLibros).catch(() => setLibros([]));
-    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, []);
 
   // Página actual con los filtros aplicados; el indicador de carga lo enciende quien cambia página o filtros
@@ -129,7 +125,6 @@ export const MatrimoniosFeature: React.FC = () => {
       }
       cerrarForm();
       recargar();
-      cargarSacerdotes();
     } catch (err) {
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL GUARDAR LA PARTIDA'), 3500);
     } finally {
@@ -277,7 +272,6 @@ export const MatrimoniosFeature: React.FC = () => {
       {formAbierto && (
         <MatrimonioFormModal
           libros={libros}
-          sacerdotes={sacerdotes}
           matrimonio={editando}
           guardando={guardando}
           onClose={cerrarForm}

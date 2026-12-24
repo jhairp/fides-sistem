@@ -2,6 +2,8 @@ import uuid
 from django.db import models
 from django.conf import settings
 
+from apps.common.models import BaseModel
+
 
 class ParroquiaModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -117,6 +119,29 @@ class PersonaModel(models.Model):
     def __str__(self):
         mat = f" {self.apellido_materno}" if self.apellido_materno else ""
         return f"{self.nombres} {self.apellido_paterno}{mat}"
+
+
+class SacerdoteParroquiaModel(BaseModel):
+    """Sacerdotes que celebran en las capillas de una parroquia: propios o invitados de otra."""
+    persona = models.ForeignKey(PersonaModel, on_delete=models.PROTECT, related_name='parroquias_sacerdote')
+    parroquia = models.ForeignKey(ParroquiaModel, on_delete=models.PROTECT, related_name='sacerdotes')
+    vinculo = models.CharField(max_length=10, choices=[('PROPIO', 'Propio'), ('INVITADO', 'Invitado')])
+    estado = models.CharField(max_length=20, default='ACTIVO', choices=[('ACTIVO', 'Activo'), ('INACTIVO', 'Inactivo')])
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                       related_name='+', help_text='Vacío = enlazado según sus partidas')
+
+    class Meta:
+        db_table = 'sacerdotes_parroquia'
+        verbose_name = 'Sacerdote de la parroquia'
+        verbose_name_plural = 'Sacerdotes de la parroquia'
+        constraints = [
+            models.UniqueConstraint(fields=['persona', 'parroquia'], name='unique_sacerdote_parroquia'),
+            models.UniqueConstraint(fields=['persona'], condition=models.Q(vinculo='PROPIO', estado='ACTIVO'),
+                                    name='unique_sacerdote_propio_activo'),
+        ]
+
+    def __str__(self):
+        return f"{self.persona} ({self.parroquia})"
 
 
 class LibroSacramentalModel(models.Model):

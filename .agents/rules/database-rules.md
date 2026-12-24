@@ -78,6 +78,7 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`PartidaMatrimonioModel`** | `partida.estado_partida` | Vía `PartidaBase` | `'ACTIVA'`, `'RECTIFICADA'`, `'ANULADA'` | **Femenino** | Anulación: `partida.estado_partida = 'ANULADA'` |
 | **`User`** | `is_active` | `BooleanField` | `True`, `False` | **Booleano** | Baja lógica: `is_active = False` |
 | **`PersonaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'`, `'FALLECIDO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (solo roles de gobierno) |
+| **`SacerdoteParroquiaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (deja de ofrecerse; las partidas y eventos lo conservan) |
 | **`NotaMarginalModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`AuditoriaPartidaModel`** | *(Sin campo)* | - | Registro histórico inmutable | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`RolModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |

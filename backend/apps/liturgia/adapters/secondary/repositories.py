@@ -9,6 +9,7 @@ from apps.liturgia.domain.publico import ROLES_CLERO, faltantes_calendario
 from apps.liturgia.domain.reservas import ESTADOS_CON_PAGO
 from apps.liturgia.ports.evento_repository_port import EventoRepositoryPort
 from apps.liturgia.ports.reserva_ports import NotificadorContablePort, ReservaRepositoryPort
+from apps.sacramentos.adapters.secondary.sacerdotes import vinculo_sacerdote
 from .models import (
     BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
     ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
@@ -50,6 +51,9 @@ class DjangoEventoRepository(EventoRepositoryPort):
         return {'capilla_id': str(f.capilla_id), 'nombre': f.tipo_evento.nombre, 'duracion_minutos': f.duracion_efectiva,
                 'activo': f.estado == 'ACTIVO' and f.tipo_evento.estado == 'ACTIVO',
                 'admite_varias': f.tipo_evento.admite_varias_intenciones}
+
+    def vinculo_sacerdote(self, capilla_id, sacerdote_id):
+        return vinculo_sacerdote(capilla_id, sacerdote_id)
 
     def cruces(self, capilla_id, sacerdote_id, inicio, fin, excluir_id, mismo_grupo=None):
         mismo = Q(capilla_id=capilla_id)

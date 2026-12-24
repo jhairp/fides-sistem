@@ -17,3 +17,7 @@ export const capillasVisibles = (role: UserRole, capillas?: { nombre: string }[]
   if (capillas?.length) return capillas.map((c) => nombrePropio(c.nombre));
   return [role === 'SUPERADMIN' || role === 'ADMINISTRADOR' ? 'Todas las capillas' : 'Sin capilla asignada'];
 };
+
+/** Enlazar sacerdotes propios de una parroquia (solo ergonomía: el backend lo valida). */
+export const puedeEnlazarPropios = (user?: { is_superuser?: boolean; role?: string } | null): boolean =>
+  !!user && (!!user.is_superuser || ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'].includes(user.role || ''));

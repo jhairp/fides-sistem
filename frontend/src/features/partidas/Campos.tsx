@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
-import type { CapillaOpcion, LibroSacramental, Persona, PersonaNombre, SacerdoteRef } from '../../domain/types';
+import type { CapillaOpcion, LibroSacramental, OpcionSacerdote, PersonaNombre, SacerdoteRef } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio } from './utils';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
+import { useAuth } from '../../hooks/useAuth';
+import { puedeEnlazarPropios } from '../../utils/cuenta';
+import { opcionesSacerdote } from './sacerdotes';
 import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
 
@@ -27,13 +30,20 @@ export const CampoTexto: React.FC<{
   </div>
 );
 
-/** Sacerdote de la lista o nuevo (solo nombre): evita duplicarlo en cada partida. */
+/**
+ * Sacerdote de la parroquia (`sacerdotes`, ver useSacerdotes) o nuevo, solo con el nombre. El nuevo queda como propio si
+ * lo registra la administración o el párroco y como invitado si lo registra otro; los invitados celebran, no certifican.
+ */
 export const SacerdoteSelect: React.FC<{
   label: string;
-  sacerdotes: Persona[];
+  sacerdotes: OpcionSacerdote[];
   value: SacerdoteRef | null;
+  /** Nombre del que la partida ya tiene, por si ya no está en la parroquia */
+  nombreActual?: string | null;
+  admiteInvitado?: boolean;
   onChange: (v: SacerdoteRef | null) => void;
-}> = ({ label, sacerdotes, value, onChange }) => {
+}> = ({ label, sacerdotes, value, nombreActual, admiteInvitado = false, onChange }) => {
+  const enlazaPropios = puedeEnlazarPropios(useAuth().user);
   const nuevo = !!value && 'nueva' in value;
   const actual = value && 'id' in value ? value.id : nuevo ? '__nuevo' : '';
   return (
@@ -45,8 +55,9 @@ export const SacerdoteSelect: React.FC<{
         className={inputCls}
         placeholder="— SIN REGISTRAR —"
         opciones={[
-          ...sacerdotes.map((s) => ({ value: s.id || '', label: s.nombre_completo || '' })),
-          { value: '__nuevo', label: '+ REGISTRAR NUEVO SACERDOTE' },
+          ...opcionesSacerdote(sacerdotes, nuevo ? '' : actual, nombreActual, admiteInvitado),
+          ...(enlazaPropios ? [{ value: '__nuevo', label: '+ REGISTRAR NUEVO SACERDOTE' }]
+            : admiteInvitado ? [{ value: '__nuevo', label: '+ AGREGAR PADRE INVITADO' }] : []),
         ]}
       />
       {nuevo && (

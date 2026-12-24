@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Eye, Plus, Printer } from 'lucide-react';
-import type { BautismoPayload, LibroSacramental, PartidaBautismo, Persona } from '../../domain/types';
+import type { BautismoPayload, LibroSacramental, PartidaBautismo } from '../../domain/types';
 import { bautismosService, mensajeErrorApi } from '../../services/bautismos';
 import { partidasService, type NuevoLibro } from '../../services/partidas';
 import { useActionAlert } from '../../hooks/useActionAlert';
@@ -37,7 +37,6 @@ export const BautismosFeature: React.FC = () => {
 
   const [bautismos, setBautismos] = useState<PartidaBautismo[]>([]);
   const [libros, setLibros] = useState<LibroSacramental[]>([]);
-  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [formAbierto, setFormAbierto] = useState(false);
@@ -51,11 +50,8 @@ export const BautismosFeature: React.FC = () => {
   const pag = usePaginacionServidor(20, () => setLoading(true));
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
 
-  const cargarSacerdotes = () => partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
-
   useEffect(() => {
     partidasService.getLibros('BAUTISMO').then(setLibros).catch(() => setLibros([]));
-    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
   }, []);
 
   // Búsqueda en el backend (todas las partidas de su capilla), con espera breve al escribir
@@ -100,7 +96,6 @@ export const BautismosFeature: React.FC = () => {
       }
       cerrarForm();
       recargar();
-      cargarSacerdotes(); // por si se registró un sacerdote nuevo
     } catch (err) {
       // El modal sigue abierto para no perder lo digitado
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL GUARDAR LA PARTIDA'), 3500);
@@ -258,7 +253,6 @@ export const BautismosFeature: React.FC = () => {
       {formAbierto && (
         <BautismoFormModal
           libros={libros}
-          sacerdotes={sacerdotes}
           bautismo={editando}
           guardando={guardando}
           onClose={cerrarForm}

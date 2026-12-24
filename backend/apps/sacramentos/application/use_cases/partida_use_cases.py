@@ -17,6 +17,7 @@ from apps.sacramentos.domain.exceptions import (
     PartidaDuplicadaError,
     SinJurisdiccionError,
 )
+from apps.sacramentos.domain.sacerdotes import INVITADO, PROPIO, validar_vinculo
 from apps.sacramentos.domain.value_objects.ubicacion_fisica import UbicacionFisica
 from apps.sacramentos.domain.tipos_sacramento import MOTIVOS_EDICION, TipoSacramento
 from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
@@ -24,6 +25,28 @@ from apps.sacramentos.ports.partida_repository_port import PartidaRepositoryPort
 def _verificar_jurisdiccion(capilla_id: str, capillas_permitidas: Optional[Set[str]]) -> None:
     if capillas_permitidas is not None and str(capilla_id) not in capillas_permitidas:
         raise SinJurisdiccionError("No tiene jurisdicción sobre la capilla de este libro.")
+
+
+def resolver_sacerdote(repo: PartidaRepositoryPort, ref: Optional[Dict[str, Any]], capilla_id: str, usuario_id: Any,
+                       admite_invitado: bool, puede_enlazar_propios: bool, anterior_id: Optional[str] = None) -> Optional[str]:
+    """
+    Sacerdote de la parroquia de la capilla por id, o nuevo explícito: queda propio si lo registra quien puede
+    enlazarlos y, si no, invitado. `anterior_id` = el que la partida ya tenía: se conserva aunque ya no esté enlazado.
+    """
+    if not ref:
+        return None
+    if ref.get('id'):
+        elegido = str(ref['id'])
+        if elegido != anterior_id:
+            validar_vinculo(repo.vinculo_sacerdote(capilla_id, elegido), admite_invitado)
+        return elegido
+    vinculo = PROPIO if puede_enlazar_propios else INVITADO
+    validar_vinculo(vinculo, admite_invitado)
+    nombre = ' '.join(filter(None, (ref['nueva'].get(k) for k in ('nombres', 'apellido_paterno', 'apellido_materno'))))
+    if repo.existe_sacerdote(nombre):
+        raise DatosInvalidosError(f"{nombre} ya está registrado. Elíjalo de la lista; si es de otra parroquia, "
+                                  "agréguelo como padre invitado en Parroquias.")
+    return repo.crear_sacerdote(ref['nueva'], capilla_id, vinculo, usuario_id)
 
 
 class _BasePartidaUseCase:
@@ -37,7 +60,7 @@ class _BasePartidaUseCase:
             raise NoEncontradoError(f"La partida de {self.tipo.nombre} no existe.")
         return actual
 
-    def _preparar(self, datos: Dict[str, Any], capillas_permitidas, anterior: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _preparar(self, datos: Dict[str, Any], usuario_id, capillas_permitidas, anterior: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Valida libro, jurisdicción y ubicación única; guarda personas. Devuelve datos listos para persistir."""
         anterior = anterior or {}
         libro = self.repo.obtener_libro(str(datos['libro']))
@@ -56,6 +79,12 @@ class _BasePartidaUseCase:
             raise PartidaDuplicadaError(f"Ya existe una partida registrada en {ubicacion}.")
         self._verificar_ci(datos, anterior.get('id'))
 
+        def sacerdote(campo, admite_invitado):
+            return resolver_sacerdote(
+                self.repo, datos.get(campo), libro['capilla_id'], usuario_id, admite_invitado,
+                bool(datos.get('puede_enlazar_propios')),
+                anterior.get(campo) if anterior.get('capilla_id') == libro['capilla_id'] else None)
+
         listos = {
             'libro': libro['id'],
             'numero_folio': ubicacion.numero_folio,
@@ -63,8 +92,8 @@ class _BasePartidaUseCase:
             'fecha_sacramento': datos['fecha_sacramento'],
             'observaciones': datos.get('observaciones'),
             'nota_interna': datos.get('nota_interna'),
-            'sacerdote_celebrante': self._resolver_sacerdote(datos.get('sacerdote_celebrante')),
-            'sacerdote_certificador': self._resolver_sacerdote(datos.get('sacerdote_certificador')),
+            'sacerdote_celebrante': sacerdote('sacerdote_celebrante', admite_invitado=True),
+            'sacerdote_certificador': sacerdote('sacerdote_certificador', admite_invitado=False),
         }
         listos.update({campo: datos.get(campo) for campo in self.tipo.campos if campo in datos})
         for rol, tipo_persona in self.tipo.roles.items():
@@ -93,16 +122,6 @@ class _BasePartidaUseCase:
                 raise PartidaDuplicadaError(
                     f"Ya existe una partida de {self.tipo.nombre} registrada con el carnet {ci}.")
 
-    def _resolver_sacerdote(self, ref: Optional[Dict[str, Any]]) -> Optional[str]:
-        """Sacerdote existente por id o nuevo explícito (tipo SACERDOTE)."""
-        if not ref:
-            return None
-        if ref.get('id'):
-            if not self.repo.existe_persona(str(ref['id'])):
-                raise DatosInvalidosError("El sacerdote seleccionado no existe.")
-            return str(ref['id'])
-        return self.repo.crear_persona(ref['nueva'], 'SACERDOTE')
-
     def _guardar_persona(self, datos_persona: Optional[Dict[str, Any]], tipo: str,
                          actual_id: Optional[str]) -> Optional[str]:
         """
@@ -129,7 +148,7 @@ def _norm(valor) -> str:
 class RegistrarPartidaUseCase(_BasePartidaUseCase):
     def execute(self, datos: Dict[str, Any], usuario_id: Any,
                 capillas_permitidas: Optional[Set[str]] = None, ip_origen: Optional[str] = None) -> str:
-        listos = self._preparar(datos, capillas_permitidas)
+        listos = self._preparar(datos, usuario_id, capillas_permitidas)
         partida_id = self.repo.crear_partida(self.tipo.codigo, listos, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'CREACION', None,
                                       self.repo.obtener_partida(self.tipo.codigo, partida_id), ip_origen=ip_origen)
@@ -152,7 +171,7 @@ class EditarPartidaUseCase(_BasePartidaUseCase):
         _verificar_jurisdiccion(anterior['capilla_id'], capillas_permitidas)
         if anterior['estado_partida'] == 'ANULADA':
             raise PartidaAnuladaError("No se puede editar una partida ANULADA.")
-        listos = self._preparar(datos, capillas_permitidas, anterior={**anterior, 'id': partida_id})
+        listos = self._preparar(datos, usuario_id, capillas_permitidas, anterior={**anterior, 'id': partida_id})
         self.repo.actualizar_partida(self.tipo.codigo, partida_id, listos, usuario_id)
         self.repo.registrar_auditoria(partida_id, usuario_id, 'MODIFICACION', anterior,
                                       self.repo.obtener_partida(self.tipo.codigo, partida_id),

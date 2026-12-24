@@ -49,6 +49,11 @@ class CanManageSacramentosPermission(permissions.BasePermission):
         return _tiene_rol(user, roles)
 
 
+def puede_enlazar_propios(user):
+    """Enlazar sacerdotes propios de una parroquia; el resto del personal solo agrega invitados (decisión 2026-12-24)."""
+    return user.is_superuser or _tiene_rol(user, {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'})
+
+
 ROLES_GOBIERNO = {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'}
 
 

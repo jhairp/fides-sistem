@@ -16,7 +16,8 @@ from django.utils import timezone
 from apps.liturgia.domain.evento import EventoError
 from apps.liturgia.factories import get_crear_reserva, get_programar_evento, get_registrar_pago
 from apps.liturgia.models import EventoLiturgicoModel, ReservaEventoModel, TipoEventoCapillaModel
-from apps.sacramentos.models import CapillaModel, PersonaModel
+from apps.sacramentos.adapters.secondary.sacerdotes import sacerdotes_de_capilla
+from apps.sacramentos.models import CapillaModel
 
 MARCA = 'EVENTO DE EJEMPLO'
 
@@ -54,7 +55,7 @@ class Command(BaseCommand):
                         .annotate(n_usuarios=Count('usuarios_asignados')).order_by('-n_usuarios', '-es_sede_principal', 'nombre')[:4])
         if not capillas:
             raise CommandError('No hay capillas activas.')
-        sacerdotes = list(PersonaModel.objects.filter(tipo_persona='SACERDOTE').order_by('id')[:4])
+        sacerdotes = {c.id: [p for p, _ in sacerdotes_de_capilla(c.id)][:4] for c in capillas}
 
         hoy = timezone.localdate()
         inicio_mes = hoy.replace(day=1)
@@ -71,7 +72,7 @@ class Command(BaseCommand):
                 if dia.weekday() != dow or creados >= opts['maximo']:
                     continue
                 capilla = capillas[n % len(capillas)]
-                sacerdote = sacerdotes[n % len(sacerdotes)] if sacerdotes else None
+                sacerdote = sacerdotes[capilla.id][n % len(sacerdotes[capilla.id])] if sacerdotes[capilla.id] else None
                 n += 1
                 oferta = ofertas.get((str(capilla.id), tipo))
                 if not oferta:

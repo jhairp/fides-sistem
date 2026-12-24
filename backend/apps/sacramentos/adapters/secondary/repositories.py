@@ -15,7 +15,9 @@ from .models import (
     PartidaConfirmacionModel,
     PartidaMatrimonioModel,
     PersonaModel,
+    SacerdoteParroquiaModel,
 )
+from .sacerdotes import existe_sacerdote, vinculo_sacerdote
 
 # Modelo de detalle y configuración por tipo de sacramento
 DETALLE = {
@@ -74,6 +76,20 @@ class DjangoSacramentoRepository(PartidaRepositoryPort):
 
     def existe_persona(self, persona_id):
         return PersonaModel.objects.filter(pk=persona_id).exists()
+
+    def vinculo_sacerdote(self, capilla_id, persona_id):
+        return vinculo_sacerdote(capilla_id, persona_id)
+
+    def existe_sacerdote(self, nombre):
+        return existe_sacerdote(nombre)
+
+    def crear_sacerdote(self, datos, capilla_id, vinculo, usuario_id):
+        persona_id = self.crear_persona(datos, 'SACERDOTE')
+        parroquia_id = CapillaModel.objects.values_list('parroquia_id', flat=True).get(pk=capilla_id)
+        if parroquia_id:
+            SacerdoteParroquiaModel.objects.create(persona_id=persona_id, parroquia_id=parroquia_id, vinculo=vinculo,
+                                                   registrado_por_id=usuario_id)
+        return persona_id
 
     def crear_persona(self, datos, tipo_persona):
         campos = {k: datos.get(k) for k in CAMPOS_PERSONA if datos.get(k) not in (None, '')}

@@ -17,9 +17,11 @@ from .adapters.primary.views import (
     BusquedaSacramentosViewSet,
 )
 from .adapters.primary.estadisticas import EstadisticasViewSet
+from .adapters.primary.sacerdotes import SacerdoteParroquiaViewSet
 
 router = DefaultRouter()
 router.register(r'parroquias', ParroquiaViewSet, basename='parroquias')
+router.register(r'sacerdotes-parroquia', SacerdoteParroquiaViewSet, basename='sacerdotes-parroquia')
 router.register(r'capillas', CapillaViewSet, basename='capillas')
 router.register(r'personas', PersonaViewSet, basename='personas')
 router.register(r'libros', LibroSacramentalViewSet, basename='libros')

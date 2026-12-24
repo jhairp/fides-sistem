@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Save, StickyNote } from 'lucide-react';
-import type { NotaMarginalPayload, Persona, TipoAnotacion } from '../../domain/types';
+import type { NotaMarginalPayload, TipoAnotacion } from '../../domain/types';
 import { inputCls, labelCls } from '../partidas/utils';
 import { SacerdoteSelect } from '../partidas/Campos';
+import { useSacerdotes } from '../partidas/sacerdotes';
 import { BautismoBuscador } from '../partidas/BautismoBuscador';
 
 const TIPOS: { value: TipoAnotacion; label: string }[] = [
@@ -14,13 +15,12 @@ const TIPOS: { value: TipoAnotacion; label: string }[] = [
 ];
 
 interface Props {
-  sacerdotes: Persona[];
   guardando: boolean;
   onClose: () => void;
   onSubmit: (data: NotaMarginalPayload) => void;
 }
 
-export const NotaMarginalFormModal: React.FC<Props> = ({ sacerdotes, guardando, onClose, onSubmit }) => {
+export const NotaMarginalFormModal: React.FC<Props> = ({ guardando, onClose, onSubmit }) => {
   const [datos, setDatos] = useState<NotaMarginalPayload>({
     partida_bautismo: '',
     tipo_anotacion: 'CONFIRMACION',
@@ -28,6 +28,9 @@ export const NotaMarginalFormModal: React.FC<Props> = ({ sacerdotes, guardando, 
     fecha_decreto: new Date().toISOString().split('T')[0],
     autorizado_por: null,
   });
+  // Autoriza un sacerdote de la parroquia donde está el bautismo
+  const [capilla, setCapilla] = useState<string | undefined>();
+  const sacerdotes = useSacerdotes(capilla);
   const set = <K extends keyof NotaMarginalPayload>(k: K, v: NotaMarginalPayload[K]) => setDatos((d) => ({ ...d, [k]: v }));
 
   return (
@@ -40,7 +43,7 @@ export const NotaMarginalFormModal: React.FC<Props> = ({ sacerdotes, guardando, 
           <StickyNote className="w-4 h-4 text-blue-600" /> NUEVA NOTA MARGINAL
         </h3>
         <BautismoBuscador label="PARTIDA DE BAUTISMO" required value={datos.partida_bautismo || null}
-          onChange={(id) => set('partida_bautismo', id || '')} />
+          onChange={(id, b) => { set('partida_bautismo', id || ''); set('autorizado_por', null); setCapilla(b?.partida_detalle?.capilla); }} />
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className={labelCls}>TIPO DE ANOTACIÓN *</label>

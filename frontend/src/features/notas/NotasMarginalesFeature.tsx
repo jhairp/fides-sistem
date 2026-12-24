@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, StickyNote } from 'lucide-react';
-import type { NotaMarginal, NotaMarginalPayload, Persona } from '../../domain/types';
+import type { NotaMarginal, NotaMarginalPayload } from '../../domain/types';
 import { notasMarginalesService } from '../../services/notasMarginales';
-import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
 import { useActionAlert } from '../../hooks/useActionAlert';
 import ActionOverlay from '../../components/common/ActionOverlay';
@@ -17,7 +16,6 @@ import { fechaDMY } from '../partidas/utils';
 
 export const NotasMarginalesFeature: React.FC = () => {
   const [notas, setNotas] = useState<NotaMarginal[]>([]);
-  const [sacerdotes, setSacerdotes] = useState<Persona[]>([]);
   const [loading, setLoading] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [formAbierto, setFormAbierto] = useState(false);
@@ -38,10 +36,6 @@ export const NotasMarginalesFeature: React.FC = () => {
   );
 
   useEffect(() => {
-    partidasService.getSacerdotes().then(setSacerdotes).catch(() => setSacerdotes([]));
-  }, []);
-
-  useEffect(() => {
     const t = setTimeout(() => cargar(searchTerm.trim(), page, pageSize), 350);
     return () => clearTimeout(t);
   }, [searchTerm, page, pageSize, cargar]);
@@ -54,7 +48,6 @@ export const NotasMarginalesFeature: React.FC = () => {
       setFormAbierto(false);
       setLoading(true);
       cargar(searchTerm.trim(), page, pageSize);
-      partidasService.getSacerdotes().then(setSacerdotes).catch(() => undefined);
     } catch (err) {
       triggerAlert('error', mensajeErrorApi(err, 'ERROR AL EMITIR LA NOTA'), 3500);
     } finally {
@@ -115,7 +108,7 @@ export const NotasMarginalesFeature: React.FC = () => {
       />
 
       {formAbierto && (
-        <NotaMarginalFormModal sacerdotes={sacerdotes} guardando={guardando} onClose={() => setFormAbierto(false)} onSubmit={guardar} />
+        <NotaMarginalFormModal guardando={guardando} onClose={() => setFormAbierto(false)} onSubmit={guardar} />
       )}
     </div>
   );

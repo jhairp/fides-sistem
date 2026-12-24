@@ -32,6 +32,18 @@ class PartidaRepositoryPort(ABC):
         pass
 
     @abstractmethod
+    def vinculo_sacerdote(self, capilla_id: str, persona_id: str) -> Optional[str]:
+        """'PROPIO' o 'INVITADO' en la parroquia de la capilla; None si no está enlazado. Sin parroquia: 'PROPIO'."""
+
+    @abstractmethod
+    def existe_sacerdote(self, nombre: str) -> bool:
+        """¿Hay un sacerdote registrado con ese nombre completo, en cualquier parroquia?"""
+
+    @abstractmethod
+    def crear_sacerdote(self, datos: Dict[str, Any], capilla_id: str, vinculo: str, usuario_id: Any) -> str:
+        """Crea el sacerdote, lo enlaza a la parroquia de la capilla (si tiene) y devuelve su id."""
+
+    @abstractmethod
     def crear_persona(self, datos: Dict[str, Any], tipo_persona: str) -> str:
         """Crea una persona nueva y devuelve su id."""
 

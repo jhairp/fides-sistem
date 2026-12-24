@@ -30,6 +30,7 @@ class BautismoEscrituraTests(APITestCase):
         cls.libro_b = LibroSacramentalModel.objects.create(
             capilla=cls.capilla_b, tipo_sacramento='BAUTISMO', numero_libro='1', fecha_apertura=date(2020, 1, 1))
         cls.sacerdote = PersonaModel.objects.create(nombres='P. PRUEBA', apellido_paterno='X', tipo_persona='SACERDOTE')
+        cls.sacerdote.parroquias_sacerdote.create(parroquia=parroquia, vinculo='PROPIO')
 
         def usuario(nombre, rol, capillas=()):
             u = User.objects.create_user(username=nombre, password='x-no-usada')
