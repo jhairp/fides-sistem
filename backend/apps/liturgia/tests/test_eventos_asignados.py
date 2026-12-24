@@ -11,7 +11,9 @@ ASIGNADOS = '/api/liturgia/eventos-asignados/'
 RESERVAS = '/api/liturgia/reservas/'
 
 
-class EventosAsignadosTests(APITestCase):
+class CleroTestCase(APITestCase):
+    """Sede con párroco y rector, santuario con rector y un sacerdote sin capilla."""
+
     @classmethod
     def setUpTestData(cls):
         cls.parroquia = ParroquiaModel.objects.create(nombre='P', diocesis='D')
@@ -47,6 +49,8 @@ class EventosAsignadosTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         return r.data
 
+
+class EventosAsignadosTests(CleroTestCase):
     def test_permisos_y_solo_lectura(self):
         self.assertEqual(self.client.get(ASIGNADOS).status_code, status.HTTP_401_UNAUTHORIZED)
         for rol in ('SECRETARIO', 'FELIGRES'):
@@ -54,7 +58,7 @@ class EventosAsignadosTests(APITestCase):
             self.assertEqual(self.client.get(ASIGNADOS).status_code, status.HTTP_403_FORBIDDEN)
         self.client.force_authenticate(self.sacerdote)
         for metodo in ('post', 'delete'):
-            self.assertIn(getattr(self.client, metodo)(ASIGNADOS).status_code, (403, 405))
+            self.assertEqual(getattr(self.client, metodo)(ASIGNADOS).status_code, 405)
 
     def test_va_al_rector_y_en_la_sede_al_parroco(self):
         self.assertEqual(self.crear(self.santuario)['sacerdote'], self.rector.persona_id)
@@ -83,7 +87,7 @@ class EventosAsignadosTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
         evento, = self.mios(self.rector)
         self.assertTrue(evento['por_confirmar'])
-        self.assertEqual(evento['intenciones'], [{'intencion': 'POR SU ALMA', 'cantidad': 1}])
+        self.assertEqual(evento['intenciones'], [{'intencion': 'POR SU ALMA', 'cantidad': 1, 'confirmada': False}])
         self.assertFalse({'saldo', 'precio', 'estado_pago', 'observaciones'} & set(evento))
         EventoLiturgicoModel.objects.update(estado='CANCELADO')
         self.assertEqual(self.mios(self.rector), [])

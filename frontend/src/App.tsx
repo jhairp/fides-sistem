@@ -15,7 +15,7 @@ import { PreciosCertificadoFeature } from './features/preciosCertificado/Precios
 import { NotasMarginalesFeature } from './features/notas/NotasMarginalesFeature';
 import { CapillasFeature } from './features/capillas/CapillasFeature';
 import { SacerdotesFeature } from './features/sacerdotes/SacerdotesFeature';
-import { EventosAsignadosFeature } from './features/eventos/EventosAsignadosFeature';
+import { EventosAsignadosFeature } from './features/eventosAsignados/EventosAsignadosFeature';
 import { ParroquiasFeature } from './features/ParroquiasFeature';
 import { LibrosFeature } from './features/LibrosFeature';
 import { OCRFeature } from './features/OCRFeature';
