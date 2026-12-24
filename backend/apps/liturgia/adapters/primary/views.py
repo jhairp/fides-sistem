@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import PermissionDenied
@@ -12,24 +13,29 @@ from rest_framework.response import Response
 from apps.authentication.permissions import (
     ROLES_GOBIERNO, RolRequeridoPermission, capillas_en_jurisdiccion, exigir_roles_de_baja,
 )
+from apps.liturgia.adapters.secondary.intercambios import (
+    ROLES_CELEBRANTES, DjangoIntercambioRepository, intercambios_vigentes,
+)
 from apps.liturgia.adapters.secondary.repositories import capillas_publicas, ofrecer_tipos
 from apps.liturgia.domain.evento import EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError
 from apps.liturgia.domain.horarios import BloqueoConEventosError
 from apps.liturgia.factories import (
     get_anular_pago, get_cancelar_evento, get_cancelar_reserva, get_consultar_disponibilidad, get_crear_reserva,
-    get_editar_evento, get_programar_evento, get_registrar_pago, get_verificar_bloqueo,
+    get_editar_evento, get_programar_evento, get_registrar_pago, get_responder_intercambio, get_retirar_intercambio,
+    get_solicitar_intercambio, get_verificar_bloqueo,
 )
 from apps.liturgia.adapters.secondary.repositories import ocupan
 from apps.liturgia.domain.reservas import ReservaNoEncontradaError
 from apps.liturgia.models import (
-    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, IntercambioEventoModel,
+    PagoReservaModel,
     ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
 )
 from apps.sacramentos.models import CapillaModel
 from .serializers import (
     CancelarEventoSerializer, EventoAsignadoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
     TipoEventoCapillaSerializer, TipoEventoSerializer, BloqueoSerializer, HorarioAtencionSerializer, HorarioMisaSerializer,
-    AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
+    IntercambioSerializer, PedirIntercambioSerializer, AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
     ReservaSerializer,
 )
 
@@ -152,15 +158,23 @@ class EventoLiturgicoViewSet(viewsets.ReadOnlyModelViewSet):
         return self.cancelar(request, pk)
 
 
+def _eventos_asignados():
+    return (EventoLiturgicoModel.objects.select_related('capilla', 'tipo_evento_capilla__tipo_evento')
+            .prefetch_related('reservas', 'intercambios__solicitante', 'intercambios__destino'))
+
+
 class EventosAsignadosViewSet(viewsets.GenericViewSet):
     """
     GET ?desde=&hasta= (por defecto, 30 días desde hoy; máx. 100): los eventos que celebra el sacerdote de la cuenta, en
-    cualquier capilla. Solo lectura y solo los propios; incluye solicitudes sin pago (`por_confirmar`).
+    cualquier capilla. Solo los propios; incluye solicitudes sin pago (`por_confirmar`).
+    GET {id}/sacerdotes/: a quiénes se lo puede pasar. POST {id}/intercambiar/ {sacerdote, mensaje}: se lo pide a uno; el
+    evento cambia de sacerdote solo cuando el otro acepta.
     """
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
-    roles_lectura = {'SACERDOTE', 'RECTOR', 'PARROCO'}
+    roles_lectura = roles_escritura = ROLES_CELEBRANTES
     serializer_class = EventoAsignadoSerializer
     pagination_class = None
+    lookup_value_regex = '[0-9a-f-]{36}'
 
     def list(self, request):
         if not request.user.persona_id:
@@ -168,11 +182,80 @@ class EventosAsignadosViewSet(viewsets.GenericViewSet):
         p = request.query_params
         desde = parse_date(p.get('desde', '')) or timezone.localdate()
         hasta = min(parse_date(p.get('hasta', '')) or desde + timedelta(days=30), desde + timedelta(days=MAX_DIAS_RANGO))
-        qs = (EventoLiturgicoModel.objects.select_related('capilla', 'tipo_evento_capilla__tipo_evento')
-              .prefetch_related('reservas')
-              .filter(sacerdote_id=request.user.persona_id, fecha_hora_inicio__date__range=(desde, hasta))
+        qs = (_eventos_asignados().filter(sacerdote_id=request.user.persona_id, fecha_hora_inicio__date__range=(desde, hasta))
               .exclude(estado='CANCELADO').order_by('fecha_hora_inicio'))
         return Response(self.get_serializer(qs, many=True).data)
+
+    @action(detail=True, methods=['get'])
+    def sacerdotes(self, request, pk=None):
+        if not EventoLiturgicoModel.objects.filter(pk=pk, sacerdote__isnull=False, sacerdote_id=request.user.persona_id).exists():
+            return Response({'detail': 'Evento no encontrado entre los suyos.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(DjangoIntercambioRepository().destinos(pk))
+
+    @action(detail=True, methods=['post'])
+    def intercambiar(self, request, pk=None):
+        s = PedirIntercambioSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            with transaction.atomic():
+                get_solicitar_intercambio().ejecutar(pk, request.user.persona_id, str(s.validated_data['sacerdote']),
+                                                     s.validated_data['mensaje'])
+        except EventoError as exc:
+            return _error_http(exc)
+        return Response(self.get_serializer(_eventos_asignados().get(pk=pk)).data, status=status.HTTP_201_CREATED)
+
+
+class IntercambiosViewSet(viewsets.GenericViewSet):
+    """
+    Avisos de la campana del sacerdote. GET: {'recibidos': le piden celebrar, 'respuestas': respondieron a sus pedidos y no
+    lo ha visto}. POST {id}/aceptar/ y {id}/rechazar/ (el que recibe), {id}/retirar/ (el que pidió), vistos/.
+    """
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = roles_escritura = ROLES_CELEBRANTES
+    serializer_class = IntercambioSerializer
+    pagination_class = None
+    lookup_value_regex = '[0-9a-f-]{36}'
+
+    def list(self, request):
+        persona = request.user.persona_id
+        if not persona:
+            return Response({'recibidos': [], 'respuestas': []})
+        con_datos = lambda qs: self.get_serializer(  # noqa: E731
+            qs.select_related('solicitante', 'destino').prefetch_related(Prefetch('evento', _eventos_asignados())), many=True).data
+        return Response({
+            'recibidos': con_datos(intercambios_vigentes().filter(destino_id=persona)),
+            'respuestas': con_datos(self._respuestas(persona).order_by('-updated_at')[:20]),
+        })
+
+    @staticmethod
+    def _respuestas(persona):
+        return IntercambioEventoModel.objects.filter(solicitante_id=persona, estado__in=('ACEPTADO', 'RECHAZADO'), visto=False)
+
+    def _ejecutar(self, caso, *args):
+        try:
+            with transaction.atomic():
+                caso.ejecutar(*args)
+        except EventoError as exc:
+            return _error_http(exc)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'])
+    def aceptar(self, request, pk=None):
+        return self._ejecutar(get_responder_intercambio(), pk, request.user.persona_id, True)
+
+    @action(detail=True, methods=['post'])
+    def rechazar(self, request, pk=None):
+        return self._ejecutar(get_responder_intercambio(), pk, request.user.persona_id, False)
+
+    @action(detail=True, methods=['post'])
+    def retirar(self, request, pk=None):
+        return self._ejecutar(get_retirar_intercambio(), pk, request.user.persona_id)
+
+    @action(detail=False, methods=['post'])
+    def vistos(self, request):
+        if request.user.persona_id:
+            self._respuestas(request.user.persona_id).update(visto=True)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class _BajaLogicaMixin:

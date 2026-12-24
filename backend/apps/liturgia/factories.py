@@ -1,5 +1,9 @@
 from apps.contabilidad.factories import get_notificador_contable
 from apps.liturgia.adapters.secondary.repositories import DjangoEventoRepository, DjangoReservaRepository
+from apps.liturgia.adapters.secondary.intercambios import DjangoIntercambioRepository
+from apps.liturgia.application.intercambios import (
+    ResponderIntercambioUseCase, RetirarIntercambioUseCase, SolicitarIntercambioUseCase,
+)
 from apps.liturgia.application.reservas import (
     AnularPagoUseCase, CancelarReservaUseCase, CrearReservaUseCase, RegistrarPagoUseCase,
 )
@@ -27,6 +31,18 @@ def get_verificar_bloqueo():
 
 def get_consultar_disponibilidad():
     return ConsultarDisponibilidadUseCase(DjangoEventoRepository())
+
+
+def get_solicitar_intercambio():
+    return SolicitarIntercambioUseCase(DjangoIntercambioRepository())
+
+
+def get_responder_intercambio():
+    return ResponderIntercambioUseCase(DjangoIntercambioRepository())
+
+
+def get_retirar_intercambio():
+    return RetirarIntercambioUseCase(DjangoIntercambioRepository())
 
 
 def get_crear_reserva():

@@ -5,7 +5,8 @@ from rest_framework import serializers
 from apps.liturgia.domain.evento import EventoError
 from apps.liturgia.domain.horarios import se_solapan, validar_rango_horas
 from apps.liturgia.models import (
-    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, IntercambioEventoModel,
+    PagoReservaModel,
     ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
 )
 from apps.liturgia.domain.reservas import METODOS_PAGO, estado_pago_evento
@@ -126,9 +127,23 @@ class EventoAsignadoSerializer(EventoSerializer):
     """Para el sacerdote que celebra: cuándo, dónde y por quién se ofrece; sin solicitantes, teléfonos ni montos."""
     intenciones = serializers.SerializerMethodField()
     por_confirmar = serializers.SerializerMethodField()
+    capilla_direccion = serializers.ReadOnlyField(source='capilla.direccion')
+    capilla_coordenadas = serializers.ReadOnlyField(source='capilla.coordenadas_gps')
+    intercambio = serializers.SerializerMethodField()
+    recibido_de = serializers.SerializerMethodField()
 
     def get_intenciones(self, obj):
-        return [{'intencion': r.intencion, 'cantidad': r.cantidad} for r in self._vivas(obj)]
+        return [{'intencion': r.intencion, 'cantidad': r.cantidad, 'confirmada': r.estado != 'SOLICITADA'} for r in self._vivas(obj)]
+
+    def get_intercambio(self, obj):
+        """Pedido que hizo el sacerdote asignado y aún espera respuesta."""
+        i = next((i for i in obj.intercambios.all() if i.estado == 'PENDIENTE' and i.solicitante_id == obj.sacerdote_id), None)
+        return i and {'id': str(i.pk), 'sacerdote': str(i.destino), 'mensaje': i.mensaje}
+
+    def get_recibido_de(self, obj):
+        """Quién le pasó el evento, si llegó por un intercambio."""
+        ultimo = next((i for i in reversed(obj.intercambios.all()) if i.estado == 'ACEPTADO'), None)
+        return str(ultimo.solicitante) if ultimo and ultimo.destino_id == obj.sacerdote_id else None
 
     def get_por_confirmar(self, obj):
         """Solicitud sin pago: todavía no aparta el horario (misma regla que `ocupan`)."""
@@ -136,8 +151,29 @@ class EventoAsignadoSerializer(EventoSerializer):
         return any(r.creo_evento for r in vivas) and all(r.estado == 'SOLICITADA' for r in vivas)
 
     class Meta(EventoSerializer.Meta):
-        fields = ['id', 'capilla', 'capilla_nombre', 'tipo_codigo', 'tipo_nombre', 'titulo', 'fecha_hora_inicio',
-                  'fecha_hora_fin', 'estado', 'intenciones', 'por_confirmar']
+        fields = ['id', 'capilla', 'capilla_nombre', 'capilla_direccion', 'capilla_coordenadas', 'tipo_codigo',
+                  'tipo_nombre', 'titulo',
+                  'fecha_hora_inicio', 'fecha_hora_fin', 'duracion_minutos', 'estado', 'intenciones', 'por_confirmar',
+                  'intercambio', 'recibido_de']
+
+
+class PedirIntercambioSerializer(serializers.Serializer):
+    sacerdote = serializers.UUIDField()
+    mensaje = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
+
+    def validate_mensaje(self, valor):
+        return _mayus(valor)
+
+
+class IntercambioSerializer(serializers.ModelSerializer):
+    """Aviso de un intercambio para cualquiera de los dos sacerdotes."""
+    solicitante_nombre = serializers.StringRelatedField(source='solicitante')
+    destino_nombre = serializers.StringRelatedField(source='destino')
+    evento = EventoAsignadoSerializer(read_only=True)
+
+    class Meta:
+        model = IntercambioEventoModel
+        fields = ['id', 'solicitante_nombre', 'destino_nombre', 'mensaje', 'estado', 'created_at', 'updated_at', 'evento']
 
 
 class EventoEscrituraSerializer(serializers.Serializer):

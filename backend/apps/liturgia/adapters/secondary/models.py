@@ -3,6 +3,7 @@ from django.db import models
 
 from apps.common.models import BaseModel
 from apps.liturgia.domain.evento import CATEGORIAS_TIPO, ESTADOS, ESTADOS_TIPO
+from apps.liturgia.domain.intercambios import ESTADOS_INTERCAMBIO
 from apps.liturgia.domain.horarios import CLASES_HORARIO, ESTADOS_BLOQUEO, MOTIVOS_BLOQUEO
 from apps.liturgia.domain.reservas import ESTADOS_PAGO, ESTADOS_RESERVA, METODOS_PAGO, ORIGENES
 
@@ -139,6 +140,24 @@ class BloqueoCalendarioModel(BaseModel):
         ordering = ['inicio']
         constraints = [models.CheckConstraint(condition=models.Q(fin__gt=models.F('inicio')), name='ck_bloqueo_fin_mayor')]
         indexes = [models.Index(fields=['inicio', 'fin'], name='idx_bloqueos_rango')]
+
+
+class IntercambioEventoModel(BaseModel):
+    """Pedido de un sacerdote a otro para que celebre un evento suyo; el otro confirma. Sin borrado físico: RETIRADO."""
+    evento = models.ForeignKey(EventoLiturgicoModel, on_delete=models.RESTRICT, related_name='intercambios')
+    solicitante = models.ForeignKey('sacramentos.PersonaModel', on_delete=models.RESTRICT, related_name='intercambios_pedidos')
+    destino = models.ForeignKey('sacramentos.PersonaModel', on_delete=models.RESTRICT, related_name='intercambios_recibidos')
+    mensaje = models.CharField(max_length=300, blank=True, default='')
+    estado = models.CharField(max_length=20, choices=[(e, e.title()) for e in ESTADOS_INTERCAMBIO], default='PENDIENTE')
+    visto = models.BooleanField(default=False, help_text='El solicitante ya vio la respuesta')
+
+    class Meta:
+        db_table = 'intercambios_evento'
+        verbose_name = 'Intercambio de Evento'
+        verbose_name_plural = 'Intercambios de Evento'
+        ordering = ['created_at']
+        constraints = [models.UniqueConstraint(fields=['evento'], condition=models.Q(estado='PENDIENTE'),
+                                               name='uq_intercambio_pendiente')]
 
 
 class ReservaEventoModel(BaseModel):

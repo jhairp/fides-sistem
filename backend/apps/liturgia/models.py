@@ -1,7 +1,8 @@
 from .adapters.secondary.models import (
-    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
-    ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
+    BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, IntercambioEventoModel,
+    PagoReservaModel, ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
 )
 
-__all__ = ['BloqueoCalendarioModel', 'EventoLiturgicoModel', 'HorarioAtencionModel', 'HorarioMisaModel', 'PagoReservaModel',
+__all__ = ['BloqueoCalendarioModel', 'EventoLiturgicoModel', 'HorarioAtencionModel', 'HorarioMisaModel',
+           'IntercambioEventoModel', 'PagoReservaModel',
            'ReservaEventoModel', 'TipoEventoCapillaModel', 'TipoEventoModel']

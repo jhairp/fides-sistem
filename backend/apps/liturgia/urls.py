@@ -4,13 +4,14 @@ from rest_framework.routers import DefaultRouter
 from .adapters.primary.publico import CalendarioPublicoViewSet
 from .adapters.primary.views import (
     BloqueoCalendarioViewSet, DisponibilidadViewSet, EventoLiturgicoViewSet, EventosAsignadosViewSet, HorarioAtencionViewSet,
-    HorarioMisaViewSet,
+    HorarioMisaViewSet, IntercambiosViewSet,
     PagoReservaViewSet, ReservaViewSet, TipoEventoCapillaViewSet, TipoEventoViewSet,
 )
 
 router = DefaultRouter()
 router.register(r'eventos', EventoLiturgicoViewSet, basename='eventos')
 router.register(r'eventos-asignados', EventosAsignadosViewSet, basename='eventos-asignados')
+router.register(r'intercambios', IntercambiosViewSet, basename='intercambios')
 router.register(r'tipos-evento', TipoEventoViewSet, basename='tipos-evento')
 router.register(r'tipos-evento-capilla', TipoEventoCapillaViewSet, basename='tipos-evento-capilla')
 router.register(r'horarios-atencion', HorarioAtencionViewSet, basename='horarios-atencion')

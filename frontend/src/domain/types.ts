@@ -619,14 +619,38 @@ export interface EventoLiturgico {
 export interface EventoAsignado {
   id: string;
   capilla_nombre: string;
+  capilla_direccion: string | null;
+  capilla_coordenadas: string | null;
   tipo_codigo: string;
+  tipo_nombre: string;
+  duracion_minutos: number;
   titulo: string;
   fecha_hora_inicio: string;
   fecha_hora_fin: string;
   estado: EstadoEvento;
-  intenciones: { intencion: string; cantidad: number }[];
+  intenciones: { intencion: string; cantidad: number; confirmada: boolean }[];
   /** Solicitud sin pago: todavía no aparta el horario */
   por_confirmar: boolean;
+  /** Se lo pidió a otro sacerdote, que aún no responde */
+  intercambio: { id: string; sacerdote: string; mensaje: string } | null;
+  /** Sacerdote que se lo pasó por un intercambio */
+  recibido_de: string | null;
+}
+
+export interface DestinoIntercambio {
+  id: string;
+  nombre: string;
+  /** Ya celebra otro evento a esa hora */
+  ocupado: boolean;
+}
+
+export interface Intercambio {
+  id: string;
+  solicitante_nombre: string;
+  destino_nombre: string;
+  mensaje: string;
+  estado: 'PENDIENTE' | 'ACEPTADO' | 'RECHAZADO' | 'RETIRADO';
+  evento: EventoAsignado;
 }
 
 export type EstadoReserva = 'SOLICITADA' | 'PAGO_PARCIAL' | 'PAGADA' | 'CANCELADA';
