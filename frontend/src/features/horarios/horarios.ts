@@ -19,7 +19,7 @@ export interface Pieza {
 /** Colores por clase (clases completas para que Tailwind las genere) */
 export const ESTILO_CELDA: Record<ClaseCelda, string> = {
   bloqueo: 'bg-[repeating-linear-gradient(135deg,var(--color-slate-300)_0_6px,var(--color-slate-200)_6px_12px)] dark:bg-[repeating-linear-gradient(135deg,var(--color-slate-700)_0_6px,var(--color-slate-800)_6px_12px)] text-slate-700 dark:text-slate-200',
-  misa: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300',
+  misa: 'bg-blue-200 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
   evento: '',
   descanso: 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
   libre: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',

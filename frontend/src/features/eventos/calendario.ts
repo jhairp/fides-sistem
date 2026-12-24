@@ -3,8 +3,8 @@ import type { BloqueoCalendario, CategoriaTipoEvento, EventoLiturgico } from '..
 type Estilo = { chip: string; punto: string };
 // Clases completas escritas para que Tailwind las genere
 const ESTILOS: Record<string, Estilo> = {
-  MISA: { chip: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-300 dark:border-blue-800', punto: 'bg-blue-500' },
-  MISA_DIFUNTO: { chip: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 border-slate-400 dark:border-slate-600', punto: 'bg-slate-500' },
+  MISA: { chip: 'bg-blue-200 text-blue-800 dark:bg-blue-900 dark:text-blue-200 border-blue-300 dark:border-blue-800', punto: 'bg-blue-500' },
+  MISA_DIFUNTO: { chip: 'bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200 border-zinc-400 dark:border-zinc-600', punto: 'bg-zinc-500' },
   MISA_SALUD: { chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800', punto: 'bg-emerald-500' },
   MISA_FIESTA: { chip: 'bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300 border-fuchsia-300 dark:border-fuchsia-800', punto: 'bg-fuchsia-500' },
   MISA_PRESTES_MAYORES: { chip: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300 border-yellow-300 dark:border-yellow-800', punto: 'bg-yellow-500' },

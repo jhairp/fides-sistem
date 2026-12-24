@@ -44,38 +44,39 @@
   font-display: swap;
 }
 
-/* Marca Confé. Los tokens con nombre son los de la guía de diseño. */
+/* Marca Confé. Paleta café y blanco: los tokens conservan el nombre
+   de la paleta azul original (azul = café principal, celeste = caramelo) para no tocar cada pantalla. */
 @theme {
   --font-sans: "Archivo", system-ui, Arial, sans-serif;
   --font-titulo: "Alegreya Sans", "Archivo", system-ui, sans-serif;
 
-  --color-azul: #1456EA;
-  --color-azul-fuerte: #1049CB;
-  --color-azul-suave: #CFE1FF;
-  --color-texto: #274472;
-  --color-gris: #51658A;
-  --color-borde-campo: #7186AB;
-  --color-linea: #CFDFF7;
-  --color-ingreso: #D6E6FF;
-  --color-cielo: #E1EDFF;
-  --color-menu: #EAF2FF;
-  --color-bruma: #F5F9FF;
-  --color-celeste: #1A9BBB;
-  --color-anulada: #9B1C1C;
-  --color-anulada-suave: #FBE4E4;
+  --color-azul: #6F4326;
+  --color-azul-fuerte: #573219;
+  --color-azul-suave: #EADBCE;
+  --color-texto: #3E2716;
+  --color-gris: #6E5A4B;
+  --color-borde-campo: #927B69;
+  --color-linea: #E6DACF;
+  --color-ingreso: #EDE0D4;
+  --color-cielo: #F4ECE5;
+  --color-menu: #F8F3EE;
+  --color-bruma: #FBF8F5;
+  --color-celeste: #B87F45;
+  --color-anulada: #B3181B;
+  --color-anulada-suave: #FCE5E5;
 
-  /* La escala azul de Tailwind pasa a la marca: las pantallas que ya usan blue-* la heredan */
-  --color-blue-50: #F5F9FF;
-  --color-blue-100: #E1EDFF;
-  --color-blue-200: #CFE1FF;
-  --color-blue-300: #A9CBFC;
-  --color-blue-400: #5B93FF;
-  --color-blue-500: #155DFC;
-  --color-blue-600: #1456EA;
-  --color-blue-700: #1049CB;
-  --color-blue-800: #1D47A6;
-  --color-blue-900: #274472;
-  --color-blue-950: #1B3157;
+  /* La escala blue-* de Tailwind pasa a la marca: las pantallas que ya usan blue-* la heredan */
+  --color-blue-50: #FBF8F5;
+  --color-blue-100: #F4ECE5;
+  --color-blue-200: #EADBCE;
+  --color-blue-300: #DFC6B0;
+  --color-blue-400: #D0A684;
+  --color-blue-500: #8F5C38;
+  --color-blue-600: #6F4326;
+  --color-blue-700: #573219;
+  --color-blue-800: #4A2C18;
+  --color-blue-900: #3E2716;
+  --color-blue-950: #2C1B0F;
 
   /* Escala de texto compacta: 14 px de base y 12 px como mínimo */
   --text-xs: 0.75rem;
@@ -92,19 +93,39 @@
   --text-2xl--line-height: 1.25;
 }
 
-/* En modo claro los grises toman el tono azul de la marca; el modo oscuro conserva los originales */
+/* Los grises toman el tono café de la marca en los dos modos */
 html:not(.dark) {
-  --color-slate-50: #F5F9FF;
-  --color-slate-100: #EAF2FF;
-  --color-slate-200: #CFDFF7;
-  --color-slate-300: #A9BCDD;
-  --color-slate-400: #5F739A;
-  --color-slate-500: #51658A;
-  --color-slate-600: #44597F;
-  --color-slate-700: #35507C;
-  --color-slate-800: #2D4976;
-  --color-slate-900: #274472;
-  --color-slate-950: #223C66;
+  --color-slate-50: #FBF8F5;
+  --color-slate-100: #F6F0EA;
+  --color-slate-200: #E6DACF;
+  --color-slate-300: #CDBAA9;
+  --color-slate-400: #7D6858;
+  --color-slate-500: #6E5A4B;
+  --color-slate-600: #5E4A3B;
+  --color-slate-700: #523C2C;
+  --color-slate-800: #47301F;
+  --color-slate-900: #3E2716;
+  --color-slate-950: #2F1D10;
+}
+
+/* En modo oscuro, el café de botones y gráficos se aclara para separarse del fondo */
+html.dark {
+  --color-slate-50: #FBF8F5;
+  --color-slate-100: #F4EDE7;
+  --color-slate-200: #E5DAD0;
+  --color-slate-300: #CFBFB1;
+  --color-slate-400: #AB9A8D;
+  --color-slate-500: #8A796D;
+  --color-slate-600: #62534A;
+  --color-slate-700: #4A3D35;
+  --color-slate-800: #322822;
+  --color-slate-900: #221B16;
+  --color-slate-950: #17110D;
+  --color-azul: #855433;
+  --color-azul-fuerte: #6B4226;
+  --color-blue-600: #855433;
+  --color-blue-700: #6B4226;
+  --color-celeste: #A56D3F;
 }
 
 body {
@@ -118,8 +139,8 @@ body {
 }
 
 html.dark body {
-  background-color: #050E21;
-  color: #F0F6FF;
+  background-color: #120D0A;
+  color: #FBF8F5;
 }
 
 #root {
@@ -144,7 +165,7 @@ html.dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline-color: var(--color-blue-300);
 }
 
-/* Sobre la barra azul, el foco va en blanco */
+/* Sobre la barra de la marca, el foco va en blanco */
 .barra-marca :is(a, button):focus-visible {
   outline-color: #FFFFFF;
 }

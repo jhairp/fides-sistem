@@ -5,7 +5,7 @@ interface LogoProps {
   variante?: 'completo' | 'simbolo';
   /** Texto alternativo; vacío cuando el nombre ya está escrito al lado. */
   alt?: string;
-  /** `auto` pasa a blanco en modo oscuro; `color` es siempre azul (fondos claros) y `blanco`, siempre blanco (fondo azul). */
+  /** `auto` pasa a blanco en modo oscuro; `color` es siempre café (fondos claros) y `blanco`, siempre blanco (fondo café). */
   tono?: 'auto' | 'color' | 'blanco';
   className?: string;
 }

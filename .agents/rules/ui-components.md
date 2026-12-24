@@ -18,13 +18,13 @@ Al construir o modificar pantallas en el frontend de FidesSystem, está **PROHIB
 
 ## Marca Confé
 
-- **Colores:** usar los tokens de `frontend/src/index.css` (`azul`, `azul-fuerte`, `texto`, `gris`, `linea`, `cielo`, `bruma`, etc.). El ámbar y los degradados no se usan en tablas, indicadores ni botones. `anulada` es solo para partidas anuladas y errores.
+- **Colores:** la paleta es café y blanco. Los tokens conservan el nombre de la paleta azul anterior: `azul` es el café principal, `celeste` el caramelo y `blue-*` la escala café. Usar los tokens de `frontend/src/index.css` (`azul`, `azul-fuerte`, `texto`, `gris`, `linea`, `cielo`, `bruma`, etc.). El ámbar y los degradados no se usan en tablas, indicadores ni botones. `anulada` es solo para partidas anuladas y errores.
 - **Fuentes:** `font-titulo` (Alegreya Sans) para títulos, nombres de personas y números de libro, folio y partida; Archivo para el resto. La base es de 14 px (`text-base`) y ningún texto nuevo baja de 12 px (`text-xs`).
 - **Rótulos:** títulos, etiquetas y botones con mayúscula inicial, no en mayúsculas. Los datos se siguen guardando en MAYÚSCULAS; para mostrarlos como nombre propio se usa `nombrePropio` de `utils/texto.ts`.
-- **Barra superior y menú:** `Navbar.tsx` va en `azul` con el logo en blanco, la capilla al centro (`CapillasBarra.tsx`), las notificaciones, el tema y la cuenta; `Sidebar.tsx` lleva solo las opciones. En teléfono, la cuenta pasa al menú.
+- **Barra superior y menú:** `Navbar.tsx` va en `azul` (café) con el logo en blanco, la capilla al centro (`CapillasBarra.tsx`), las notificaciones, el tema y la cuenta; `Sidebar.tsx` lleva solo las opciones. En teléfono, la cuenta pasa al menú.
 - **Logo:** siempre con `components/common/Logo.tsx`. Con la palabra, mínimo 72 px de ancho; por debajo, solo la paloma (`variante="simbolo"`).
 - **Arco:** la forma `rounded-t-full` sobre `ingreso` se reserva para el ingreso, el inicio y el perfil.
-- **Gráficos:** bautismos en `azul` y matrimonios en `celeste` (en modo oscuro, `blue-400` y `teal-600`).
+- **Gráficos:** bautismos en `azul` y matrimonios en `celeste` (en modo oscuro, `blue-400` y `celeste`).
 - **Libro, folio y partida:** siempre con `components/common/Signatura.tsx`.
 
 ---
@@ -99,7 +99,7 @@ Ubicados en las celdas de la columna "Acciones" (la cual debe estar siempre cent
      inactiveText="INACTIVA"
    />
    ```
-2. **`EditButton`:** Ícono de lápiz azul sin relleno, de 36 × 36 px. Las demás acciones de ícono (ver, imprimir) usan `btnIcono` de `features/partidas/utils.ts`, con el mismo tamaño y color:
+2. **`EditButton`:** Ícono de lápiz en `azul` (café) sin relleno, de 36 × 36 px. Las demás acciones de ícono (ver, imprimir) usan `btnIcono` de `features/partidas/utils.ts`, con el mismo tamaño y color:
    ```tsx
    import { EditButton } from '../components/common/TableButtons';
 

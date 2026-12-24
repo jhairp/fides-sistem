@@ -32,7 +32,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
 
   return (
     <>
-      <header className="barra-marca sticky top-0 z-30 h-15 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-4 px-4 lg:px-6 bg-azul text-white">
+      <header className="barra-marca sticky top-0 z-30 h-15 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-4 px-4 lg:px-6 bg-azul dark:bg-azul-fuerte text-white">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
