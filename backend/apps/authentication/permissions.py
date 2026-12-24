@@ -2,10 +2,20 @@ from rest_framework import permissions
 from rest_framework.exceptions import PermissionDenied
 
 
+# Roles que cada quien puede asignar y administrar: siempre inferiores al suyo (role-permissions.md §5)
+ROLES_ADMINISTRABLES = {
+    'SUPERADMIN': ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'],
+    'ADMINISTRADOR': ['PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'],
+    'PARROCO': ['RECTOR', 'SACERDOTE', 'SECRETARIO'],
+    'RECTOR': ['SECRETARIO'],
+}
+
+
 class CanManageUsersPermission(permissions.BasePermission):
     """
     Permite administrar usuarios (crear, editar, desactivar, listar) únicamente a roles
     administrativos: SUPERADMIN, ADMINISTRADOR, PÁRROCO y RECTOR, o superusuarios.
+    Editar, activar o desactivar una cuenta exige además que su rol sea inferior al propio.
     """
     message = "No tiene permisos administrativos para gestionar usuarios."
     ADMIN_ROLES = {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'}
@@ -16,6 +26,19 @@ class CanManageUsersPermission(permissions.BasePermission):
         if request.user.is_superuser:
             return True
         return request.user.groups.filter(name__in=self.ADMIN_ROLES).exists()
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if request.method in permissions.SAFE_METHODS or user.is_superuser:
+            return True
+        propios = set(user.groups.values_list('name', flat=True))
+        if 'SUPERADMIN' in propios:
+            return True
+        administrables = {r for rol in propios for r in ROLES_ADMINISTRABLES.get(rol, [])}
+        if obj.is_superuser or not set(obj.groups.values_list('name', flat=True)) <= administrables:
+            self.message = "No puede modificar ni desactivar una cuenta de su mismo rango o superior."
+            return False
+        return True
 
 
 ROLES_BYPASS_JURISDICCION = {'SUPERADMIN', 'ADMINISTRADOR'}

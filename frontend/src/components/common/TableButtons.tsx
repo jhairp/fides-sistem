@@ -7,6 +7,8 @@ interface StatusToggleProps {
   onToggle: () => void;
   activeText?: string;
   inactiveText?: string;
+  /** Motivo por el que no se puede cambiar: el botón queda bloqueado y lo muestra. */
+  bloqueado?: string;
 }
 
 export const StatusToggleButton: React.FC<StatusToggleProps> = ({
@@ -14,12 +16,14 @@ export const StatusToggleButton: React.FC<StatusToggleProps> = ({
   onToggle,
   activeText = 'ACTIVO',
   inactiveText = 'INACTIVO',
+  bloqueado,
 }) => {
   return (
     <button
       onClick={onToggle}
-      title={isActive ? `Cambiar a ${inactiveText.toLowerCase()}` : `Cambiar a ${activeText.toLowerCase()}`}
-      className={`px-2.5 py-1 rounded-md text-sm font-semibold transition-colors cursor-pointer ${
+      disabled={!!bloqueado}
+      title={bloqueado || (isActive ? `Cambiar a ${inactiveText.toLowerCase()}` : `Cambiar a ${activeText.toLowerCase()}`)}
+      className={`px-2.5 py-1 rounded-md text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
         isActive
           ? 'bg-cielo text-azul-fuerte hover:bg-azul-suave dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900'
           : 'bg-white text-gris ring-1 ring-inset ring-borde-campo hover:bg-bruma dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-600'

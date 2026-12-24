@@ -14,6 +14,15 @@ import { SelectBuscador, SelectBuscadorMultiple } from '../components/common/Sel
 
 const ROLES = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'];
 
+/** Roles que cada quien asigna y administra, siempre inferiores al suyo (solo ergonomía: el backend lo valida). */
+const rolesAdministrables = (rol?: string): string[] => {
+  if (rol === 'SUPERADMIN') return ROLES;
+  if (rol === 'ADMINISTRADOR') return ROLES.filter((r) => r !== 'SUPERADMIN' && r !== 'ADMINISTRADOR');
+  if (rol === 'PARROCO') return ['SACERDOTE', 'RECTOR', 'SECRETARIO'];
+  if (rol === 'RECTOR') return ['SECRETARIO'];
+  return [];
+};
+
 const inputClass = 'w-full p-2 rounded-xl bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-slate-900 dark:text-slate-100';
 const labelClass = 'text-[10px] text-slate-500 block mb-1 uppercase tracking-wider font-bold';
 
@@ -32,15 +41,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSucces
   const isEditing = !!editUser;
   const { user: currentUser } = useAuth();
   
-  const getAvailableRoles = () => {
-    const curRole = currentUser?.role;
-    if (curRole === 'SUPERADMIN') return ROLES;
-    if (curRole === 'ADMINISTRADOR') return ROLES.filter(r => r !== 'SUPERADMIN');
-    if (curRole === 'PARROCO') return ['SACERDOTE', 'RECTOR', 'SECRETARIO'];
-    if (curRole === 'RECTOR') return ['SECRETARIO'];
-    return [];
-  };
-  const availableRoles = getAvailableRoles();
+  const availableRoles = rolesAdministrables(currentUser?.role);
 
   // Modo: 'nueva' = crear persona nueva, 'vincular' = buscar persona existente
   const [personaMode, setPersonaMode] = useState<'nueva' | 'vincular'>('nueva');
@@ -505,6 +506,9 @@ export const UsuariosFeature: React.FC = () => {
     loadCapillas();
   }, [loadUsers, loadCapillas]);
 
+  const administrable = (u: UserAccount) =>
+    !!currentUser?.is_superuser || rolesAdministrables(currentUser?.role).includes(u.role);
+
   const handleToggleActive = async (user: UserAccount) => {
     try {
       const res = await apiService.toggleUserActive(user.id);
@@ -573,6 +577,7 @@ export const UsuariosFeature: React.FC = () => {
         <StatusToggleButton
           isActive={u.is_active}
           onToggle={() => handleToggleActive(u)}
+          bloqueado={administrable(u) ? undefined : 'No puede cambiar una cuenta de su mismo rango o superior'}
         />
       ),
     },
@@ -581,7 +586,7 @@ export const UsuariosFeature: React.FC = () => {
       className: 'text-center',
       render: (u: UserAccount) => (
         <div className="flex items-center justify-center gap-1.5">
-          <EditButton onClick={() => handleEdit(u)} />
+          {administrable(u) ? <EditButton onClick={() => handleEdit(u)} /> : '—'}
         </div>
       ),
     },

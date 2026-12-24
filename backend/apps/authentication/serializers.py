@@ -2,6 +2,7 @@ from rest_framework import serializers
 from django.db import transaction
 from django.contrib.auth.models import Group
 from apps.authentication.models import User
+from apps.authentication.permissions import ROLES_ADMINISTRABLES
 from apps.sacramentos.adapters.secondary.sacerdotes import existe_sacerdote
 from apps.sacramentos.models import CapillaModel, ParroquiaModel, PersonaModel, SacerdoteParroquiaModel
 
@@ -113,12 +114,7 @@ class UserCreateUpdateSerializer(serializers.ModelSerializer):
             else:
                 creator_role = creator.groups.first().name if creator.groups.exists() else None
 
-            allowed_roles = {
-                'SUPERADMIN': ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'],
-                'ADMINISTRADOR': ['PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'],
-                'PARROCO': ['RECTOR', 'SACERDOTE', 'SECRETARIO'],
-                'RECTOR': ['SECRETARIO'],
-            }.get(creator_role, [])
+            allowed_roles = ROLES_ADMINISTRABLES.get(creator_role, [])
 
             if target_role and target_role not in allowed_roles:
                 raise serializers.ValidationError({

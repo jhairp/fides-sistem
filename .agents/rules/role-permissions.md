@@ -80,7 +80,9 @@ Nadie puede asignar un rol igual o superior al suyo:
 4. **`RECTOR`:** Solo puede asignar `SECRETARIO` para su propia capilla.
 5. **Otros Roles (`SACERDOTE`, `SECRETARIO`, `FELIGRES`):** Bloqueados con `HTTP 403 Forbidden` al intentar gestionar usuarios.
 
-Esta validación reside en `UserCreateUpdateSerializer.validate()` comparando `request.user` contra el rol destino.
+Lo mismo vale para editar, activar o desactivar cuentas: solo las de rol inferior al propio (HTTP 403). Un `RECTOR` no puede desactivar al `PARROCO`.
+
+La asignación se valida en `UserCreateUpdateSerializer.validate()` y el cambio de cuentas existentes en `CanManageUsersPermission.has_object_permission()`; ambos usan `ROLES_ADMINISTRABLES` de `permissions.py`.
 
 ---
 
