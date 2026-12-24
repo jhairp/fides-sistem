@@ -14,6 +14,6 @@ export const nombrePropio = (nombre?: string | null): string =>
   (nombre ?? '')
     .toLowerCase()
     .split(/\s+/)
-    .map((p, i) => (i > 0 && NEXOS.has(p) ? p : p.replace(/^\p{L}/u, (l) => l.toUpperCase())))
+    .map((p, i) => (i > 0 && NEXOS.has(p) ? p : p.replace(/\p{L}/u, (l) => l.toUpperCase())))
     .join(' ')
     .trim();
