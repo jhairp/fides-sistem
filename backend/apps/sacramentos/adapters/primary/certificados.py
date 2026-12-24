@@ -18,10 +18,21 @@ CAMPO_CAPILLA = {
     'CONFIRMACION': 'plantilla_confirmacion',
 }
 SIN_REGISTRO = '-----'
+TITULO_SACERDOTE = re.compile(r'(P\.|P |PADRE |PBRO|MONS)', re.IGNORECASE)
 
 
 def _nombre(persona):
     return str(persona) if persona else ''
+
+
+def _con_titulo(sacerdote):
+    """Antepone "P." al nombre del sacerdote, salvo que ya traiga su título."""
+    sacerdote = (sacerdote or '').strip()
+    return sacerdote if not sacerdote or TITULO_SACERDOTE.match(sacerdote) else f'P. {sacerdote}'
+
+
+def _sacerdotes_con_titulo(v):
+    return {k: _con_titulo(v[k]) for k in ('presbitero', 'certificador')}
 
 
 def _apellidos_nombres(persona):
@@ -78,7 +89,7 @@ def valores_comunes(p, presbitero, notas, padrino=None, madrina=None, hoy=None):
     return v
 
 
-def _registro_civil(fuente, vacio=''):
+def _registro_civil(fuente, vacio):
     return {
         'reg_civil_oficialia': fuente.reg_civil_oficialia or vacio,
         'reg_civil_libro': fuente.reg_civil_libro or vacio,
@@ -98,12 +109,14 @@ def _titular_simple(titular, padre, madre):
 
 def valores_bautismo(b, presbitero, notas, hoy=None):
     bt = b.bautizado
+    comunes = valores_comunes(b.partida, presbitero, notas, b.padrino, b.madrina, hoy)
     return {
-        **valores_comunes(b.partida, presbitero, notas, b.padrino, b.madrina, hoy),
+        **comunes,
+        **_sacerdotes_con_titulo(comunes),
         **_titular_simple(bt, b.padre, b.madre),
         'fecha_nacimiento': fecha_larga(bt.fecha_nacimiento),
         'lugar_nacimiento': bt.lugar_nacimiento or '',
-        **_registro_civil(bt),
+        **_registro_civil(bt, SIN_REGISTRO),
     }
 
 
@@ -112,8 +125,10 @@ def valores_matrimonio(m, presbitero, notas, hoy=None):
     # Lo importado de Access ya trae la fecha en el mismo texto ("LA PAZ 12/05/1980")
     fecha = '' if re.search(r'\d{4}', lugar) else fecha_larga(m.reg_civil_fecha)
     civil = ' '.join(filter(None, [lugar, fecha]))
+    comunes = valores_comunes(m.partida, presbitero, notas, m.padrino, m.madrina, hoy)
     return {
-        **valores_comunes(m.partida, presbitero, notas, m.padrino, m.madrina, hoy),
+        **comunes,
+        **_sacerdotes_con_titulo(comunes),
         'novio': _apellidos_nombres(m.novio),
         'bautismo_novio': _nombre_capilla(m.capilla_bautismo_novio),
         'padre_novio': _nombre(m.padre_novio),

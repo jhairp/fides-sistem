@@ -430,6 +430,12 @@ const PropiedadesElemento: React.FC<{
               ACHICAR LA LETRA SI NO CABE EN UNA LÍNEA
             </label>
           )}
+          {e.tipo === 'campo' && (
+            <label className={`flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 ${e.ancho ? 'cursor-pointer' : 'opacity-40'}`}>
+              <input type="checkbox" disabled={!e.ancho} checked={!!e.crece} onChange={(ev) => onCambiar({ crece: ev.target.checked })} className="accent-blue-600" />
+              SI OCUPA VARIAS LÍNEAS, BAJAR LO QUE SIGUE
+            </label>
+          )}
         </>
       )}
 
