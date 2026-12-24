@@ -26,7 +26,6 @@ MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto
 
 PT_A_MM = 25.4 / 72
 INTERLINEA = 1.2  # alto de línea respecto al tamaño de letra (igual que en el editor)
-TAMANO_MINIMO_ALTO = 6  # pt: por debajo de esto una nota larga ya no se lee
 GRIS_GUIA = (0.62, 0.66, 0.72)
 
 
@@ -65,7 +64,10 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
         c = canvas.Canvas(buf, pagesize=A4)
         c.setTitle((d.get('titulo') or 'Certificado').title())
 
-        for e in d.get('elementos') or []:
+        elementos = d.get('elementos') or []
+        crecen = self._crecimientos(c, elementos, valores)
+
+        for e in elementos:
             es_guia = e.get('imprimir') is False
             if es_guia and not guias:
                 continue
@@ -73,7 +75,10 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
             c.setFillColorRGB(*color)
             c.setStrokeColorRGB(*color)
             x = _num(e.get('x')) * mm
-            y_top = alto - _num(e.get('y')) * mm
+            y = _num(e.get('y'))
+            y_top = alto - y * mm
+            if not es_guia:  # lo que ya trae impreso el papel no se mueve
+                y_top -= sum(extra for y_crece, extra in crecen if y > y_crece)
             ancho = max(0.0, _num(e.get('ancho'))) * mm
 
             if e.get('tipo') == 'linea':
@@ -83,43 +88,50 @@ class ReportLabCertificadoGenerator(PDFGeneratorPort):
                 c.setDash()
                 continue
 
-            tam = max(4.0, _num(e.get('tamano'), 11))
-            fuente = nombre_fuente(e.get('fuente') or 'Helvetica', bool(e.get('negrita')), bool(e.get('cursiva')))
-            if e.get('tipo') == 'campo':
-                etiqueta = (e.get('etiqueta') or '').strip()
-                valor = '' if valores.get(e.get('campo')) is None else str(valores.get(e.get('campo')))
-                fuente_et = nombre_fuente(e.get('fuente') or 'Helvetica', e.get('etiqueta_negrita', True) is not False,
-                                          bool(e.get('cursiva')))
-            else:
-                etiqueta, valor, fuente_et = '', str(e.get('texto') or ''), fuente
-            if e.get('ajustar') and ancho > 0:
-                tam = self._tamano_que_cabe(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
-            alto_max = _num(e.get('alto')) * mm
-            if e.get('tipo') == 'campo' and alto_max > 0 and ancho > 0:
-                tam = self._tamano_en_alto(c, ancho, alto_max, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
+            tam, etiqueta, fuente_et, valor, fuente = self._contenido(c, e, ancho, valores)
             self._texto(c, x, y_top, ancho, tam, etiqueta, fuente_et, valor, fuente, e.get('alineacion') or 'izquierda')
 
         c.showPage()
         c.save()
         return buf.getvalue()
 
-    @staticmethod
-    def _tamano_que_cabe(c, ancho, tam, prefijo, fuente_et, valor, fuente):
-        while tam > 5 and c.stringWidth(prefijo, fuente_et, tam) + c.stringWidth(valor, fuente, tam) > ancho:
-            tam -= 0.25
-        return tam
+    def _contenido(self, c, e, ancho, valores):
+        """(tamaño, etiqueta, fuente de la etiqueta, valor, fuente) con que se dibuja un texto o campo."""
+        tam = max(4.0, _num(e.get('tamano'), 11))
+        fuente = nombre_fuente(e.get('fuente') or 'Helvetica', bool(e.get('negrita')), bool(e.get('cursiva')))
+        if e.get('tipo') == 'campo':
+            etiqueta = (e.get('etiqueta') or '').strip()
+            valor = '' if valores.get(e.get('campo')) is None else str(valores.get(e.get('campo')))
+            fuente_et = nombre_fuente(e.get('fuente') or 'Helvetica', e.get('etiqueta_negrita', True) is not False,
+                                      bool(e.get('cursiva')))
+        else:
+            etiqueta, valor, fuente_et = '', str(e.get('texto') or ''), fuente
+        if e.get('ajustar') and ancho > 0:
+            tam = self._tamano_que_cabe(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)
+        return tam, etiqueta, fuente_et, valor, fuente
+
+    def _crecimientos(self, c, elementos, valores):
+        """[(y en mm, puntos que baja lo de abajo)] de los campos `crece` que ocupan más de una línea."""
+        crecen = []
+        for e in elementos:
+            ancho = max(0.0, _num(e.get('ancho'))) * mm
+            if e.get('tipo') != 'campo' or not e.get('crece') or e.get('imprimir') is False or not ancho:
+                continue
+            tam, etiqueta, fuente_et, valor, fuente = self._contenido(c, e, ancho, valores)
+            extra = len(self._lineas(c, ancho, tam, f'{etiqueta} ' if etiqueta else '', fuente_et, valor, fuente)) - 1
+            if extra:
+                crecen.append((_num(e.get('y')), extra * tam * INTERLINEA))
+        return crecen
 
     @staticmethod
     def _lineas(c, ancho, tam, prefijo, fuente_et, valor, fuente):
         disponible = max(10.0, ancho - c.stringWidth(prefijo, fuente_et, tam))
         return simpleSplit(valor, fuente, tam, disponible) or ['']
 
-    @classmethod
-    def _tamano_en_alto(cls, c, ancho, alto, tam, prefijo, fuente_et, valor, fuente):
-        """Reduce la letra hasta que todas las líneas quepan en `alto` (pt)."""
-        while (tam > TAMANO_MINIMO_ALTO
-               and len(cls._lineas(c, ancho, tam, prefijo, fuente_et, valor, fuente)) * tam * INTERLINEA > alto):
-            tam = max(TAMANO_MINIMO_ALTO, tam - 0.25)
+    @staticmethod
+    def _tamano_que_cabe(c, ancho, tam, prefijo, fuente_et, valor, fuente):
+        while tam > 5 and c.stringWidth(prefijo, fuente_et, tam) + c.stringWidth(valor, fuente, tam) > ancho:
+            tam -= 0.25
         return tam
 
     @classmethod
