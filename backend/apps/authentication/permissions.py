@@ -100,7 +100,13 @@ def capillas_en_jurisdiccion(user):
     SUPERADMIN o ADMINISTRADOR); en otro caso, el conjunto de ids (str) de las
     capillas asignadas al usuario. Jurisdicción estricta: ser sede no otorga
     acceso a otras capillas de la parroquia (decisión del desarrollador, 2026-12-11).
+    El SACERDOTE no tiene capillas asignadas: le corresponden todas las de la parroquia de la que
+    es propio, solo para los registros; la información interna de cada capilla (dashboard,
+    contabilidad, eventos y reservas) la cierran las vistas por rol (decisión 2026-12-24).
     """
     if user.is_superuser or _tiene_rol(user, ROLES_BYPASS_JURISDICCION):
         return None
+    if _tiene_rol(user, {'SACERDOTE'}):
+        parroquia = user.parroquia_sacerdote
+        return {str(i) for i in parroquia.capillas.values_list('id', flat=True)} if parroquia else set()
     return {str(i) for i in user.capillas.values_list('id', flat=True)}

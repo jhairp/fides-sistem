@@ -3,9 +3,9 @@ Calendario público (feligreses y visitantes sin sesión): qué capillas se publ
 
 Una capilla aparece en el calendario público solo si está completa: ACTIVA, propia (no importada de Access), con
 WhatsApp (las reservas por WhatsApp van a ese número), teléfono, dirección o ubicación en el mapa, y al menos un
-PÁRROCO, RECTOR o SACERDOTE activo asignado.
+PÁRROCO o RECTOR activo asignado (el SACERDOTE pertenece a la parroquia y no atiende las solicitudes de una capilla).
 """
-ROLES_CLERO = ('PARROCO', 'RECTOR', 'SACERDOTE')
+ROLES_CLERO = ('PARROCO', 'RECTOR')
 
 
 def faltantes_calendario(capilla: dict) -> list[str]:
@@ -23,5 +23,5 @@ def faltantes_calendario(capilla: dict) -> list[str]:
     if vacio('direccion') and vacio('coordenadas_gps'):
         falta.append('DIRECCIÓN O UBICACIÓN')
     if not capilla.get('clero'):
-        falta.append('UN PÁRROCO, RECTOR O SACERDOTE ASIGNADO')
+        falta.append('UN PÁRROCO O RECTOR ASIGNADO')
     return falta

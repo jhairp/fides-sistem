@@ -33,7 +33,10 @@ from .serializers import (
     ReservaSerializer,
 )
 
-ROLES_ESCRITURA = ROLES_GOBIERNO | {'SACERDOTE', 'SECRETARIO'}
+# Personal que trabaja en la capilla. El SACERDOTE pertenece a la parroquia: no ve la agenda interna ni las reservas de
+# una capilla (decisión 2026-12-24); los horarios los consulta en el calendario público.
+ROLES_ESCRITURA = ROLES_GOBIERNO | {'SECRETARIO'}
+ROLES_LECTURA = ROLES_ESCRITURA | {'FELIGRES'}
 # Catálogo de tipos de evento y precios por capilla: solo administración (role-permissions.md)
 ROLES_CATALOGO = {'SUPERADMIN', 'ADMINISTRADOR'}
 # Horarios, grilla de misas y bloqueos: administración en todo; párroco y rector en sus capillas
@@ -66,6 +69,7 @@ class EventoLiturgicoViewSet(viewsets.ReadOnlyModelViewSet):
     solicitudes: /reservas/?estado=SOLICITADA). Crear/editar: roles de escritura. DELETE = cancelar (gobierno).
     """
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_LECTURA
     roles_escritura = ROLES_ESCRITURA
     roles_por_accion = {'destroy': ROLES_GOBIERNO, 'cancelar': ROLES_GOBIERNO}
     pagination_class = None
@@ -207,6 +211,7 @@ class TipoEventoCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
     """
     serializer_class = TipoEventoCapillaSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_LECTURA
     roles_escritura = ROLES_CATALOGO
     roles_por_accion = {'destroy': ROLES_CATALOGO}
     pagination_class = None
@@ -231,6 +236,7 @@ class TipoEventoCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
 class _HorarioCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
     """Base de horarios de atención y grilla de misas: ?capilla=, ?estado=. Escritura solo en sus capillas."""
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_LECTURA
     roles_escritura = ROLES_HORARIOS
     roles_por_accion = {'destroy': ROLES_HORARIOS}
     pagination_class = None
@@ -288,6 +294,7 @@ class BloqueoCalendarioViewSet(viewsets.ModelViewSet):
     """
     serializer_class = BloqueoSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_LECTURA
     roles_escritura = ROLES_HORARIOS
     pagination_class = None
 
@@ -391,6 +398,7 @@ class ReservaViewSet(viewsets.ModelViewSet):
     """
     serializer_class = ReservaSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = ROLES_LECTURA
     roles_escritura = ROLES_ESCRITURA | {'FELIGRES'}
     roles_por_accion = {'partial_update': ROLES_ESCRITURA, 'update': ROLES_ESCRITURA, 'pagos': ROLES_ESCRITURA}
     http_method_names = ['get', 'post', 'patch', 'delete']

@@ -11,9 +11,13 @@ export const NOMBRE_ROL: Record<UserRole, string> = {
   FELIGRES: 'Feligrés',
 };
 
-/** Capillas para mostrar en pantalla. Solo informativo: la jurisdicción la aplica el backend. */
-export const capillasVisibles = (role: UserRole, capillas?: { nombre: string }[]): string[] => {
+/** Capillas (o la parroquia, si es sacerdote) para mostrar en pantalla. Solo informativo: la jurisdicción la aplica el backend. */
+export const capillasVisibles = (
+  role: UserRole, user?: { capillas?: { nombre: string }[]; parroquia?: { nombre: string } | null } | null,
+): string[] => {
   if (role === 'FELIGRES') return [];
+  if (role === 'SACERDOTE') return [user?.parroquia ? nombrePropio(user.parroquia.nombre) : 'Sin parroquia asignada'];
+  const capillas = user?.capillas;
   if (capillas?.length) return capillas.map((c) => nombrePropio(c.nombre));
   return [role === 'SUPERADMIN' || role === 'ADMINISTRADOR' ? 'Todas las capillas' : 'Sin capilla asignada'];
 };

@@ -32,7 +32,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileMenuOpen, setIsMobileM
     .map((seccion) => ({ ...seccion, items: seccion.items.filter((item) => item.roles.includes(role)) }))
     .filter((seccion) => seccion.items.length > 0);
 
-  const capillas = capillasVisibles(role, user?.capillas);
+  const capillas = capillasVisibles(role, user);
 
   const enlace = ({ id, path, label, icon: Icono }: NavItem, dentroDeGrupo = false) => (
     <NavLink

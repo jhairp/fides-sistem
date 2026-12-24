@@ -34,7 +34,7 @@ El sistema crea 7 Grupos de Permisos nativos en Django (`Group`), organizados je
 | **`PARROCO`** | Aprobación de partidas sacramentales, firma de certificados, emisión de notas marginales y reportes. | Crear, Editar y Consultar sacramentos, notas marginales y libros (ver parroquia). |
 | **`RECTOR`** | Encargado de centro pastoral o capilla, administración de libros sacramentales y emisión de actas. | Crear, Editar y Consultar partidas y certificados de su capilla. |
 | **`SECRETARIO`** | Registro manual de sacramentos, digitación de libros, búsqueda sacramental y atención eclesiástica. | Crear, Editar y Consultar actas, notas marginales y personas. |
-| **`SACERDOTE`** | Celebrante de ceremonias litúrgicas y confirmación de sacramentos celebrados. | Permisos de lectura/consulta y registro de actas celebradas. |
+| **`SACERDOTE`** | Celebrante. Pertenece a la parroquia, no a una capilla. | Registros de todas las capillas de su parroquia; no ve ingresos, egresos, eventos ni dashboard de una capilla. |
 | **`FELIGRES`** | Usuario final, consulta pública de horarios y seguimiento de solicitudes de actas. | Solo lectura y consulta básica. |
 
 ---

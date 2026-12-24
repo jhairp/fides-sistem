@@ -35,7 +35,10 @@ class SacerdotesParroquiaTests(APITestCase):
         for rol in ('ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'):
             u = User.objects.create_user(username=rol.lower(), password='x-no-usada')
             u.groups.add(Group.objects.get_or_create(name=rol)[0])
-            if rol not in ('ADMINISTRADOR', 'FELIGRES'):
+            if rol == 'SACERDOTE':  # pertenece a la parroquia, no a una capilla
+                u.persona = cls.propio
+                u.save()
+            elif rol not in ('ADMINISTRADOR', 'FELIGRES'):
                 u.capillas.add(cls.santuario)
             cls.u[rol] = u
         cls.libro = LibroSacramentalModel.objects.create(

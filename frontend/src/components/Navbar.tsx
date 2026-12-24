@@ -49,7 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({ isMobileMenuOpen, setIsMobileMen
         </div>
 
         <div className="hidden lg:block min-w-0">
-          <CapillasBarra capillas={capillasVisibles(role, user?.capillas)} />
+          <CapillasBarra capillas={capillasVisibles(role, user)} />
         </div>
 
         <div className="justify-self-end flex items-center gap-1">

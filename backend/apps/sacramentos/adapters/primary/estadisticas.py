@@ -44,10 +44,10 @@ class EstadisticasViewSet(viewsets.ViewSet):
     GET /estadisticas/?anio=&capilla=: cifras del dashboard, siempre dentro de la jurisdicción del usuario.
     El año en curso se compara con el año anterior hasta el mismo día. Las partidas con fecha imposible quedan
     fuera de las series y se cuentan en `revisar`. `finanzas` es null para quien no accede a contabilidad.
-    Solo lectura del personal parroquial (FELIGRES no tiene dashboard).
+    Solo lectura del personal que trabaja en una capilla (SACERDOTE y FELIGRES no tienen dashboard).
     """
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
-    roles_lectura = ROLES_GOBIERNO | {'SACERDOTE', 'SECRETARIO'}
+    roles_lectura = ROLES_GOBIERNO | {'SECRETARIO'}
 
     def _parametros(self, request, hoy):
         ids = capillas_en_jurisdiccion(request.user)

@@ -408,6 +408,8 @@ export interface AuthUser {
   is_staff?: boolean;
   is_superuser?: boolean;
   capillas?: { id: string; nombre: string }[];
+  /** Solo SACERDOTE: pertenece a la parroquia, sin capillas asignadas */
+  parroquia?: { id: string; nombre: string } | null;
   capilla_asignada?: string;
   capilla_nombre?: string;
   role?: string;
@@ -430,6 +432,8 @@ export interface UserAccount {
   email: string;
   role: string;
   capillas?: { id: string; nombre: string }[];
+  /** Solo SACERDOTE: pertenece a la parroquia, sin capillas asignadas */
+  parroquia?: { id: string; nombre: string } | null;
   capilla_asignada?: string;
   capilla_nombre?: string;
   foto_url?: string;

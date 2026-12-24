@@ -21,7 +21,8 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = User.objects.all().select_related('persona').prefetch_related('capillas').order_by('username')
+        qs = User.objects.all().select_related('persona').prefetch_related(
+            'capillas', 'groups', 'persona__parroquias_sacerdote__parroquia').order_by('username')
         
         if user.is_authenticated:
             # Regla: No verse a sí mismo
@@ -42,6 +43,11 @@ class UserViewSet(viewsets.ModelViewSet):
                     q_filters |= Q(capillas__parroquia_id__in=parroquias_jurisdiccion)
                 if capillas_jurisdiccion:
                     q_filters |= Q(capillas__id__in=capillas_jurisdiccion)
+                # Los sacerdotes pertenecen a la parroquia, sin capillas: los administra el párroco
+                if user.groups.filter(name='PARROCO').exists():
+                    q_filters |= Q(groups__name='SACERDOTE', persona__parroquias_sacerdote__vinculo='PROPIO',
+                                   persona__parroquias_sacerdote__estado='ACTIVO',
+                                   persona__parroquias_sacerdote__parroquia__in=[c.parroquia_id for c in user_capillas if c.parroquia_id])
                 
                 if not q_filters:
                     qs = qs.none()

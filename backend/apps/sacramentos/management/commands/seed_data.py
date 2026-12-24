@@ -167,7 +167,14 @@ class Command(BaseCommand):
             else:
                 self.stdout.write(self.style.NOTICE(f'Usuario {username} actualizado con rol {rol_codigo}.'))
 
-            if capilla:
+            if rol_codigo == 'SACERDOTE':
+                # Pertenece a la parroquia, no a una capilla
+                persona.tipo_persona = 'SACERDOTE'
+                persona.save()
+                persona.parroquias_sacerdote.update_or_create(
+                    parroquia=capilla.parroquia, defaults={'vinculo': 'PROPIO', 'estado': 'ACTIVO'})
+                user.capillas.clear()
+            elif capilla:
                 user.capillas.add(capilla)
 
             # Asignar grupo

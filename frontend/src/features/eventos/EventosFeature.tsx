@@ -19,7 +19,7 @@ import { SelectBuscador } from '../../components/common/SelectBuscador';
 
 type Vista = 'mes' | 'semana' | 'agenda';
 // Solo ergonomía: el backend valida roles y jurisdicción
-const ROLES_ESCRITURA = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SACERDOTE', 'SECRETARIO'];
+const ROLES_ESCRITURA = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR', 'SECRETARIO'];
 const ROLES_GOBIERNO = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
 
 const rango = (vista: Vista, ref: Date): [Date, Date] => {

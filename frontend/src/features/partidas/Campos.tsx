@@ -48,21 +48,24 @@ export const SacerdoteSelect: React.FC<{
   );
 };
 
-/** Selector de libro (solo el número) con botón para crear uno nuevo. */
+/** Selector de libro (número y, si hay de varias, su capilla) con botón para crear uno nuevo. */
 export const LibroSelect: React.FC<{
   label: string;
   libros: LibroSacramental[];
   value: string;
   onChange: (id: string) => void;
   onNuevoLibro: () => void;
-}> = ({ label, libros, value, onChange, onNuevoLibro }) => (
+}> = ({ label, libros, value, onChange, onNuevoLibro }) => {
+  // Con libros de más de una capilla el número se repite: se muestra de cuál es
+  const variasCapillas = new Set(libros.map((l) => l.capilla)).size > 1;
+  return (
   <div className="min-w-0">
     <label className={labelCls}>{label} *</label>
     <div className="flex gap-2">
       {/* min-w-0: sin esto el texto del selector empuja el botón sobre las casillas vecinas */}
       <div className="flex-1 min-w-0">
         <SelectBuscador required value={value} onChange={onChange} className={inputCls} placeholder="SELECCIONE UN LIBRO"
-          opciones={libros.map((l) => ({ value: l.id, label: `LIBRO ${l.numero_libro}` }))} />
+          opciones={libros.map((l) => ({ value: l.id, label: `LIBRO ${l.numero_libro}${variasCapillas ? ` · ${l.capilla_nombre}` : ''}` }))} />
       </div>
       <button
         type="button"
@@ -74,7 +77,8 @@ export const LibroSelect: React.FC<{
       </button>
     </div>
   </div>
-);
+  );
+};
 
 /** Fila de ubicación canónica: libro (con + LIBRO), folio y partida; en pantallas angostas el libro ocupa su propia fila. */
 export const UbicacionCampos: React.FC<{
