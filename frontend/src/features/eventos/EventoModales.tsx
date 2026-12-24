@@ -45,7 +45,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
     sacerdote: evento?.sacerdote || '',
     observaciones: evento?.observaciones || '',
   });
-  const sacerdotes = useSacerdotes(d.capilla);
+  const { sacerdotes } = useSacerdotes(d.capilla);
   const set = (k: keyof typeof d, v: string | number) => setD((x) => ({ ...x, [k]: v }));
   const [ini, setIni] = useState<ReservaInicial>({ solicitante_nombre: '', solicitante_telefono: '', intencion: '', cantidad: 1, monto: '', metodo: '', nro_recibo: '' });
   const setI = (k: keyof ReservaInicial, v: string | number) => setIni((x) => ({ ...x, [k]: v }));

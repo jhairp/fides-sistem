@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type { NotaMarginal, NotaMarginalPayload } from '../domain/types';
-import { sacerdoteUpper, up } from './partidas';
+import { up } from './partidas';
 
 export const notasMarginalesService = {
   /** Una página de notas (?page, ?page_size, ?q). */
@@ -17,7 +17,7 @@ export const notasMarginalesService = {
     const res = await apiClient.post('/sacramentos/notas-marginales/', {
       ...d,
       descripcion: up(d.descripcion),
-      autorizado_por: sacerdoteUpper(d.autorizado_por),
+      autorizado_por: d.autorizado_por ?? null,
     });
     return res.data;
   },

@@ -3,8 +3,6 @@ import { Plus } from 'lucide-react';
 import type { CapillaOpcion, LibroSacramental, OpcionSacerdote, PersonaNombre, SacerdoteRef } from '../../domain/types';
 import { inputCls, labelCls, nombreVacio } from './utils';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
-import { useAuth } from '../../hooks/useAuth';
-import { puedeEnlazarPropios } from '../../utils/cuenta';
 import { opcionesSacerdote } from './sacerdotes';
 import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
@@ -30,10 +28,7 @@ export const CampoTexto: React.FC<{
   </div>
 );
 
-/**
- * Sacerdote de la parroquia (`sacerdotes`, ver useSacerdotes) o nuevo, solo con el nombre. El nuevo queda como propio si
- * lo registra la administración o el párroco y como invitado si lo registra otro; los invitados celebran, no certifican.
- */
+/** Sacerdote de la parroquia (ver useSacerdotes). Los invitados celebran, no certifican; para agregar otro, BotonesPadre. */
 export const SacerdoteSelect: React.FC<{
   label: string;
   sacerdotes: OpcionSacerdote[];
@@ -43,33 +38,12 @@ export const SacerdoteSelect: React.FC<{
   admiteInvitado?: boolean;
   onChange: (v: SacerdoteRef | null) => void;
 }> = ({ label, sacerdotes, value, nombreActual, admiteInvitado = false, onChange }) => {
-  const enlazaPropios = puedeEnlazarPropios(useAuth().user);
-  const nuevo = !!value && 'nueva' in value;
-  const actual = value && 'id' in value ? value.id : nuevo ? '__nuevo' : '';
+  const actual = value?.id || '';
   return (
     <div className="min-w-0">
       <label className={labelCls}>{label}</label>
-      <SelectBuscador
-        value={actual}
-        onChange={(v) => onChange(v === '' ? null : v === '__nuevo' ? { nueva: nombreVacio() } : { id: v })}
-        className={inputCls}
-        placeholder="— SIN REGISTRAR —"
-        opciones={[
-          ...opcionesSacerdote(sacerdotes, nuevo ? '' : actual, nombreActual, admiteInvitado),
-          ...(enlazaPropios ? [{ value: '__nuevo', label: '+ REGISTRAR NUEVO SACERDOTE' }]
-            : admiteInvitado ? [{ value: '__nuevo', label: '+ AGREGAR PADRE INVITADO' }] : []),
-        ]}
-      />
-      {nuevo && (
-        <input
-          required
-          autoFocus
-          placeholder="NOMBRE COMPLETO (EJ. P. JUAN PEREZ)"
-          value={value.nueva.nombres}
-          onChange={(e) => onChange({ nueva: { nombres: e.target.value.toUpperCase() } })}
-          className={`${inputCls} mt-2`}
-        />
-      )}
+      <SelectBuscador value={actual} onChange={(v) => onChange(v ? { id: v } : null)} className={inputCls} placeholder="— SIN REGISTRAR —"
+        opciones={opcionesSacerdote(sacerdotes, actual, nombreActual, admiteInvitado)} />
     </div>
   );
 };

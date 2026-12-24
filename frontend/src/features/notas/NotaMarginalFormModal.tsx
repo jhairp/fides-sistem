@@ -3,6 +3,7 @@ import { Save, StickyNote } from 'lucide-react';
 import type { NotaMarginalPayload, TipoAnotacion } from '../../domain/types';
 import { inputCls, labelCls } from '../partidas/utils';
 import { SacerdoteSelect } from '../partidas/Campos';
+import { BotonesPadre } from '../partidas/AgregarPadre';
 import { useSacerdotes } from '../partidas/sacerdotes';
 import { BautismoBuscador } from '../partidas/BautismoBuscador';
 
@@ -30,7 +31,7 @@ export const NotaMarginalFormModal: React.FC<Props> = ({ guardando, onClose, onS
   });
   // Autoriza un sacerdote de la parroquia donde está el bautismo
   const [capilla, setCapilla] = useState<string | undefined>();
-  const sacerdotes = useSacerdotes(capilla);
+  const { sacerdotes, agregar: agregarSacerdote } = useSacerdotes(capilla);
   const set = <K extends keyof NotaMarginalPayload>(k: K, v: NotaMarginalPayload[K]) => setDatos((d) => ({ ...d, [k]: v }));
 
   return (
@@ -58,6 +59,8 @@ export const NotaMarginalFormModal: React.FC<Props> = ({ guardando, onClose, onS
           <SacerdoteSelect label="AUTORIZADO POR *" sacerdotes={sacerdotes} value={datos.autorizado_por}
             onChange={(v) => set('autorizado_por', v)} />
         </div>
+        <BotonesPadre soloPropio capilla={capilla} sacerdotes={sacerdotes}
+          onAgregado={(s) => { agregarSacerdote(s); set('autorizado_por', { id: s.id }); }} />
         <div>
           <label className={labelCls}>DESCRIPCIÓN *</label>
           <textarea required rows={3} value={datos.descripcion} onChange={(e) => set('descripcion', e.target.value.toUpperCase())} className={inputCls} />

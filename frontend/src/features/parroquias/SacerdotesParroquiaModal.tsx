@@ -1,13 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link2, Save, Search, UserPlus, X } from 'lucide-react';
-import type { Parroquia, Persona, PersonaNombre, SacerdoteParroquia, VinculoSacerdote } from '../../domain/types';
-import { SelectBuscador } from '../../components/common/SelectBuscador';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link2, Search, UserPlus, UserRoundPlus, X } from 'lucide-react';
+import type { Parroquia, SacerdoteParroquia, VinculoSacerdote } from '../../domain/types';
 import { mensajeErrorApi } from '../../services/bautismos';
-import { partidasService } from '../../services/partidas';
 import { sacerdotesService } from '../../services/sacerdotes';
 import { nombrePropio } from '../../utils/texto';
-import { CampoTexto } from '../partidas/Campos';
-import { inputCls, labelCls, nombreVacio } from '../partidas/utils';
+import { AgregarPadreForm, type ModoPadre } from '../partidas/AgregarPadre';
+import { inputCls } from '../partidas/utils';
 
 interface Props {
   parroquia: Parroquia;
@@ -21,78 +19,23 @@ const botonPrimario = 'px-4 py-2 text-sm font-semibold rounded-lg bg-azul hover:
 const botonSecundario = 'px-4 py-2 text-sm font-semibold rounded-lg border border-borde-campo dark:border-slate-600 text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 inline-flex items-center gap-2 cursor-pointer';
 const botonTexto = 'px-3 py-1.5 text-sm font-semibold rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
 
-const NUEVO = '__nuevo';
-
-/** Elegir un sacerdote registrado o escribir uno nuevo, como propio o como invitado. */
-const AgregarForm: React.FC<{
-  vinculo: VinculoSacerdote;
-  candidatos: Persona[];
-  guardando: boolean;
-  onCancelar: () => void;
-  onGuardar: (s: { persona: string } | { nueva: PersonaNombre }) => void;
-}> = ({ vinculo, candidatos, guardando, onCancelar, onGuardar }) => {
-  const [persona, setPersona] = useState('');
-  const [nueva, setNueva] = useState<PersonaNombre>(nombreVacio());
-  const esNuevo = persona === NUEVO;
-  const set = (campo: keyof PersonaNombre) => (v: string) => setNueva((n) => ({ ...n, [campo]: v }));
-  return (
-    <form
-      onSubmit={(e) => { e.preventDefault(); onGuardar(esNuevo ? { nueva } : { persona }); }}
-      className="p-4 rounded-xl border border-linea dark:border-slate-700 bg-bruma dark:bg-slate-800/40 space-y-3"
-    >
-      <div>
-        <label className={labelCls}>{vinculo === 'PROPIO' ? 'Sacerdote de esta parroquia *' : 'Padre invitado *'}</label>
-        <SelectBuscador required value={persona} onChange={setPersona} className={inputCls} placeholder="ELIJA UN SACERDOTE"
-          opciones={[
-            { value: NUEVO, label: '+ NO ESTÁ EN LA LISTA: REGISTRARLO' },
-            ...candidatos.map((c) => ({ value: c.id || '', label: c.nombre_completo || '' })),
-          ]} />
-      </div>
-      {esNuevo && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <CampoTexto label="Nombres" required value={nueva.nombres} onChange={set('nombres')} />
-          <CampoTexto label="Apellido paterno" required value={nueva.apellido_paterno} onChange={set('apellido_paterno')} />
-          <CampoTexto label="Apellido materno" value={nueva.apellido_materno} onChange={set('apellido_materno')} />
-        </div>
-      )}
-      <p className="text-xs text-gris dark:text-slate-400">
-        {vinculo === 'PROPIO'
-          ? 'Podrá celebrar, certificar y autorizar notas en todas las capillas de la parroquia.'
-          : 'Podrá celebrar en todas las capillas de la parroquia, pero no certificar partidas ni autorizar notas.'}
-      </p>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancelar} className={botonTexto}>Cancelar</button>
-        <button type="submit" disabled={guardando || !persona} className={botonPrimario}>
-          <Save className="w-4 h-4" /> {guardando ? 'Guardando...' : vinculo === 'PROPIO' ? 'Enlazar' : 'Agregar'}
-        </button>
-      </div>
-    </form>
-  );
-};
-
 export const SacerdotesParroquiaModal: React.FC<Props> = ({ parroquia, puedeEnlazarPropios, onClose, onCambio }) => {
   const [enlaces, setEnlaces] = useState<SacerdoteParroquia[]>([]);
-  const [todos, setTodos] = useState<Persona[]>([]);
   const [cargando, setCargando] = useState(true);
-  const [agregando, setAgregando] = useState<VinculoSacerdote | null>(null);
+  const [agregando, setAgregando] = useState<ModoPadre | null>(null);
   const [quitando, setQuitando] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
 
   const cargar = useCallback(
-    () => Promise.all([sacerdotesService.deParroquia(parroquia.id), partidasService.getSacerdotes()])
-      .then(([e, t]) => { setEnlaces(e); setTodos(t); })
+    () => sacerdotesService.deParroquia(parroquia.id)
+      .then(setEnlaces)
       .catch((err) => setError(mensajeErrorApi(err, 'No se pudieron cargar los sacerdotes.')))
       .finally(() => setCargando(false)),
     [parroquia.id],
   );
   useEffect(() => { cargar(); }, [cargar]);
-
-  const candidatos = useMemo(() => {
-    const ya = new Set(enlaces.map((e) => e.persona));
-    return todos.filter((t) => t.id && !ya.has(t.id) && t.estado !== 'INACTIVO');
-  }, [enlaces, todos]);
 
   const ejecutar = async (accion: () => Promise<unknown>, tipo: 'creado' | 'eliminado', mensaje: string) => {
     setGuardando(true);
@@ -112,7 +55,7 @@ export const SacerdotesParroquiaModal: React.FC<Props> = ({ parroquia, puedeEnla
 
   const palabras = q.trim().toUpperCase().split(/\s+/);
   const visibles = enlaces.filter((e) => palabras.every((p) => e.nombre_completo.toUpperCase().includes(p)));
-  const abrir = (v: VinculoSacerdote) => { setError(''); setAgregando(v); };
+  const abrir = (m: ModoPadre) => { setError(''); setAgregando(m); };
 
   const grupo = (titulo: string, vinculo: VinculoSacerdote, vacio: string) => {
     const filas = visibles.filter((e) => e.vinculo === vinculo);
@@ -160,19 +103,27 @@ export const SacerdotesParroquiaModal: React.FC<Props> = ({ parroquia, puedeEnla
         {!agregando && (
           <div className="flex flex-wrap gap-2">
             {puedeEnlazarPropios && (
-              <button type="button" onClick={() => abrir('PROPIO')} className={botonPrimario}><Link2 className="w-4 h-4" /> Enlazar sacerdote</button>
+              <button type="button" onClick={() => abrir('ENLAZAR')} className={botonPrimario}><Link2 className="w-4 h-4" /> Enlazar sacerdote</button>
             )}
-            <button type="button" onClick={() => abrir('INVITADO')} className={puedeEnlazarPropios ? botonSecundario : botonPrimario}>
+            <button type="button" onClick={() => abrir('INVITAR')} className={puedeEnlazarPropios ? botonSecundario : botonPrimario}>
               <UserPlus className="w-4 h-4" /> Agregar padre invitado
+            </button>
+            <button type="button" onClick={() => abrir('NUEVO')} className={botonSecundario}>
+              <UserRoundPlus className="w-4 h-4" /> Registrar nuevo padre
             </button>
           </div>
         )}
         {error && <p role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
         {agregando && (
-          <AgregarForm key={agregando} vinculo={agregando} candidatos={candidatos} guardando={guardando}
-            onCancelar={() => { setAgregando(null); setError(''); }}
-            onGuardar={(s) => ejecutar(() => sacerdotesService.agregar(parroquia.id, agregando, s), 'creado',
-              agregando === 'PROPIO' ? 'Sacerdote enlazado a la parroquia' : 'Padre invitado agregado')} />
+          <div className="p-4 rounded-xl border border-linea dark:border-slate-700 bg-bruma dark:bg-slate-800/40">
+            <AgregarPadreForm key={agregando} modo={agregando} destino={{ parroquia: parroquia.id }} yaEstan={enlaces.map((e) => e.persona)}
+              onCancelar={() => setAgregando(null)}
+              onAgregado={(s) => {
+                setAgregando(null);
+                onCambio('creado', s.vinculo === 'PROPIO' ? 'Sacerdote enlazado a la parroquia' : 'Padre invitado agregado');
+                cargar();
+              }} />
+          </div>
         )}
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
