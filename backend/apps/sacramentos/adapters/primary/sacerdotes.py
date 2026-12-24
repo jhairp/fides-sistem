@@ -2,6 +2,8 @@
 import uuid
 
 from django.db import transaction
+from django.db.models import Count, Max, Q
+from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -19,11 +21,16 @@ from .serializers import PersonaNombreSerializer
 
 class SacerdoteParroquiaSerializer(serializers.ModelSerializer):
     nombre_completo = serializers.StringRelatedField(source='persona')
+    # Estado del sacerdote (no del vínculo) y su actividad como celebrante
+    estado = serializers.ReadOnlyField(source='persona.estado')
     parroquia_origen = serializers.SerializerMethodField()
+    registros = serializers.IntegerField(read_only=True, default=0)
+    ultimo_registro = serializers.DateField(read_only=True, default=None)
 
     class Meta:
         model = SacerdoteParroquiaModel
-        fields = ['id', 'persona', 'nombre_completo', 'parroquia', 'vinculo', 'parroquia_origen', 'created_at']
+        fields = ['id', 'persona', 'nombre_completo', 'parroquia', 'vinculo', 'estado', 'parroquia_origen', 'registros',
+                  'ultimo_registro', 'created_at']
 
     def get_parroquia_origen(self, obj):
         """Parroquia propia del invitado, si está registrada."""
@@ -39,7 +46,7 @@ class EnlazarSacerdoteSerializer(serializers.Serializer):
     capilla = serializers.PrimaryKeyRelatedField(queryset=CapillaModel.objects.all(), required=False)
     vinculo = serializers.ChoiceField(choices=[PROPIO, INVITADO])
     persona = serializers.PrimaryKeyRelatedField(
-        queryset=PersonaModel.objects.filter(tipo_persona='SACERDOTE').exclude(estado='INACTIVO'), required=False)
+        queryset=PersonaModel.objects.filter(tipo_persona='SACERDOTE'), required=False)
     nueva = PersonaNombreSerializer(required=False)
 
     def validate(self, attrs):
@@ -62,15 +69,24 @@ class EnlazarSacerdoteSerializer(serializers.Serializer):
         return attrs
 
 
+class EstadoSacerdotesSerializer(serializers.Serializer):
+    parroquia = serializers.PrimaryKeyRelatedField(queryset=ParroquiaModel.objects.all())
+    personas = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=1000)
+    estado = serializers.ChoiceField(choices=['ACTIVO', 'INACTIVO', 'FALLECIDO'])
+
+
 class SacerdoteParroquiaViewSet(viewsets.GenericViewSet):
     """
     GET ?parroquia=<id>: sacerdotes propios e invitados. POST {parroquia | capilla, vinculo, persona | nueva}. DELETE = quitar (INACTIVO).
     Propios: SUPERADMIN, ADMINISTRADOR y PARROCO. Invitados: todo el personal. Cada uno solo en la parroquia de sus capillas.
-    GET opciones/?capilla=<id>: los que se pueden elegir en una partida, nota o evento de esa capilla.
+    GET opciones/?capilla=<id>: los que se pueden elegir en una partida o nota de esa capilla; en un evento, solo los ACTIVO.
+    POST estado/ {parroquia, personas, estado}: quién sigue celebrando. INACTIVO y FALLECIDO conservan su lugar en los
+    registros pero no reciben eventos. Mismos roles que los propios.
     """
     serializer_class = SacerdoteParroquiaSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
     roles_lectura = roles_escritura = CanManageSacramentosPermission.ESCRITURA_ROLES
+    roles_por_accion = {'estado': {'SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'}}
     pagination_class = None
 
     def get_queryset(self):
@@ -95,7 +111,10 @@ class SacerdoteParroquiaViewSet(viewsets.GenericViewSet):
             raise ValidationError({campo: ['Indique un identificador válido.']})
 
     def list(self, request):
-        qs = self.get_queryset().filter(parroquia_id=self._uuid(request.query_params.get('parroquia'), 'parroquia'))
+        qs = self.get_queryset().filter(parroquia_id=self._uuid(request.query_params.get('parroquia'), 'parroquia')).annotate(
+            registros=Count('persona__sacramentos_celebrados'),
+            ultimo_registro=Max('persona__sacramentos_celebrados__fecha_sacramento',
+                                filter=Q(persona__sacramentos_celebrados__fecha_sacramento__lte=timezone.localdate())))
         return Response(self.get_serializer(qs, many=True).data)
 
     @action(detail=False, methods=['get'])
@@ -106,8 +125,34 @@ class SacerdoteParroquiaViewSet(viewsets.GenericViewSet):
             raise PermissionDenied("La capilla está fuera de su jurisdicción.")
         if not CapillaModel.objects.filter(pk=capilla_id).exists():
             raise ValidationError({'capilla': ['La capilla no existe.']})
-        return Response([{'id': str(p.pk), 'nombre_completo': str(p), 'vinculo': v}
+        return Response([{'id': str(p.pk), 'nombre_completo': str(p), 'vinculo': v, 'estado': p.estado}
                          for p, v in sacerdotes_de_capilla(capilla_id)])
+
+    @action(detail=False, methods=['post'])
+    def estado(self, request):
+        entrada = EstadoSacerdotesSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        d = entrada.validated_data
+        parroquia, ids = d['parroquia'], set(d['personas'])
+        self._exigir(parroquia, PROPIO)
+        personas = PersonaModel.objects.filter(pk__in=ids, tipo_persona='SACERDOTE', parroquias_sacerdote__parroquia=parroquia,
+                                               parroquias_sacerdote__estado='ACTIVO').distinct()
+        if personas.count() != len(ids):
+            raise ValidationError({'personas': ['Hay sacerdotes que no están en esta parroquia.']})
+        # El estado vale en todas las parroquias: el de un invitado lo decide la suya
+        if capillas_en_jurisdiccion(request.user) is not None:
+            ajeno = (SacerdoteParroquiaModel.objects.filter(persona__in=ids, vinculo=PROPIO, estado='ACTIVO')
+                     .exclude(parroquia=parroquia).select_related('persona', 'parroquia').first())
+            if ajeno:
+                raise PermissionDenied(f'{ajeno.persona} pertenece a {ajeno.parroquia}: su estado lo cambia esa parroquia.')
+        if d['estado'] != 'ACTIVO':
+            con_eventos = personas.filter(eventos_celebrados__estado='PROGRAMADO',
+                                          eventos_celebrados__fecha_hora_inicio__gte=timezone.now())
+            if con_eventos.exists():
+                raise ValidationError({'detail': 'Tienen eventos por celebrar; asígnelos antes a otro sacerdote: '
+                                                 + ', '.join(str(p) for p in con_eventos[:5]) + '.'})
+        n = PersonaModel.objects.filter(pk__in=ids).exclude(estado=d['estado']).update(estado=d['estado'], updated_at=timezone.now())
+        return Response({'cambiados': n})
 
     def create(self, request):
         entrada = EnlazarSacerdoteSerializer(data=request.data)

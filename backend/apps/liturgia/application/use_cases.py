@@ -29,7 +29,7 @@ class _BaseEventoUseCase:
         return actual
 
     def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None, tipo_anterior=None,
-                 validar_horario=True, validar_sacerdote=True) -> str:
+                 validar_horario=True, validar_sacerdote=True, asignar=False) -> str:
         self._verificar_jurisdiccion(datos['capilla_id'], capillas_usuario)
         tipo_id = datos.get('tipo_evento_capilla_id')
         oferta = self.repo.oferta_tipo(tipo_id) if tipo_id else None
@@ -46,7 +46,9 @@ class _BaseEventoUseCase:
         if (validar_sacerdote and evento.sacerdote_id
                 and not self.repo.vinculo_sacerdote(evento.capilla_id, evento.sacerdote_id)):
             raise EventoError("El sacerdote no pertenece a la parroquia de esta capilla. "
-                              "Agréguelo como padre invitado en Parroquias.")
+                              "Agréguelo como padre invitado en Sacerdotes.")
+        if validar_sacerdote and evento.sacerdote_id and not self.repo.sacerdote_activo(evento.sacerdote_id):
+            raise EventoError("El sacerdote no está activo: solo puede figurar en los registros sacramentales.")
         if evento.estado != 'CANCELADO':
             if validar_horario:
                 r = self.repo.restricciones(evento.capilla_id, evento.inicio, evento.fin)
@@ -56,12 +58,17 @@ class _BaseEventoUseCase:
             choques = self.repo.cruces(evento.capilla_id, evento.sacerdote_id, evento.inicio, evento.fin, evento_id, grupo)
             if choques:
                 raise ChoqueHorarioError("Choque de horario con: " + "; ".join(choques) + ".")
+            if asignar and not evento.sacerdote_id:
+                # Va al rector (o párroco) de la capilla; si a esa hora celebra en otra, queda sin asignar
+                datos['sacerdote_id'] = next(
+                    (s for s in self.repo.celebrantes(evento.capilla_id)
+                     if not self.repo.cruces(evento.capilla_id, s, evento.inicio, evento.fin, evento_id, grupo)), None)
         return self.repo.guardar({**datos, 'fin': evento.fin}, usuario, evento_id)
 
 
 class ProgramarEventoUseCase(_BaseEventoUseCase):
     def ejecutar(self, datos: dict, usuario, capillas_usuario: Optional[set]) -> str:
-        return self._guardar({**datos, 'estado': 'PROGRAMADO'}, usuario, capillas_usuario)
+        return self._guardar({**datos, 'estado': 'PROGRAMADO'}, usuario, capillas_usuario, asignar=True)
 
 
 class EditarEventoUseCase(_BaseEventoUseCase):

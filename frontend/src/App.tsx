@@ -14,6 +14,8 @@ import { PlantillasCertificadoFeature } from './features/plantillas/PlantillasCe
 import { PreciosCertificadoFeature } from './features/preciosCertificado/PreciosCertificadoFeature';
 import { NotasMarginalesFeature } from './features/notas/NotasMarginalesFeature';
 import { CapillasFeature } from './features/capillas/CapillasFeature';
+import { SacerdotesFeature } from './features/sacerdotes/SacerdotesFeature';
+import { EventosAsignadosFeature } from './features/eventos/EventosAsignadosFeature';
 import { ParroquiasFeature } from './features/ParroquiasFeature';
 import { LibrosFeature } from './features/LibrosFeature';
 import { OCRFeature } from './features/OCRFeature';
@@ -99,6 +101,8 @@ const MainLayout: React.FC = () => {
             <Route path="/ocr" element={<ProtectedRoute path="/ocr"><OCRFeature /></ProtectedRoute>} />
             <Route path="/capillas" element={<ProtectedRoute path="/capillas"><CapillasFeature /></ProtectedRoute>} />
             <Route path="/parroquias" element={<ProtectedRoute path="/parroquias"><ParroquiasFeature /></ProtectedRoute>} />
+            <Route path="/sacerdotes" element={<ProtectedRoute path="/sacerdotes"><SacerdotesFeature /></ProtectedRoute>} />
+            <Route path="/eventos-asignados" element={<ProtectedRoute path="/eventos-asignados"><EventosAsignadosFeature /></ProtectedRoute>} />
             <Route path="/plantillas-certificado" element={<ProtectedRoute path="/plantillas-certificado"><PlantillasCertificadoFeature /></ProtectedRoute>} />
             <Route path="/precios-certificado" element={<ProtectedRoute path="/precios-certificado"><PreciosCertificadoFeature /></ProtectedRoute>} />
             <Route path="/libros" element={<ProtectedRoute path="/libros"><LibrosFeature /></ProtectedRoute>} />

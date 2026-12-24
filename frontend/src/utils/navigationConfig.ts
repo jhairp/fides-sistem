@@ -14,6 +14,8 @@ import {
   Users,
   ShieldCheck,
   Calendar,
+  CalendarCheck,
+  UserRound,
   ClipboardList,
   Tags,
   Landmark,
@@ -101,6 +103,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Personas',
         icon: Contact,
         roles: ALL_STAFF
+      },
+      {
+        id: 'sacerdotes',
+        path: '/sacerdotes',
+        label: 'Sacerdotes',
+        icon: UserRound,
+        roles: ALL_STAFF
       }
     ]
   },
@@ -148,6 +157,13 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Agenda',
     icon: CalendarDays,
     items: [
+      {
+        id: 'eventos-asignados',
+        path: '/eventos-asignados',
+        label: 'Eventos asignados',
+        icon: CalendarCheck,
+        roles: ['PARROCO', 'RECTOR', 'SACERDOTE']
+      },
       {
         id: 'eventos',
         path: '/eventos',

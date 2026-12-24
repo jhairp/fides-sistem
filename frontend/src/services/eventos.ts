@@ -1,6 +1,6 @@
 import { apiClient } from './api';
 import type {
-  BloqueoCalendario, Disponibilidad, EventoLiturgico, PagoPayload, PagoReserva, Reserva, ReservaPayload, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
+  BloqueoCalendario, Disponibilidad, EventoAsignado, EventoLiturgico, PagoPayload, PagoReserva, Reserva, ReservaPayload, EventoPayload, HorarioAtencion, HorarioMisa, TipoEvento, TipoEventoCapilla,
 } from '../domain/types';
 
 const BASE = '/liturgia/eventos/';
@@ -9,6 +9,9 @@ export const eventosService = {
   // Rango en fechas locales YYYY-MM-DD (máx. 100 días)
   listar: async (desde: string, hasta: string, capilla?: string): Promise<EventoLiturgico[]> =>
     (await apiClient.get(BASE, { params: { desde, hasta, capilla: capilla || undefined } })).data,
+  /** Los que celebra el sacerdote de la cuenta */
+  asignados: async (desde: string, hasta: string): Promise<EventoAsignado[]> =>
+    (await apiClient.get('/liturgia/eventos-asignados/', { params: { desde, hasta } })).data,
   crear: async (p: EventoPayload): Promise<EventoLiturgico> => (await apiClient.post(BASE, p)).data,
   editar: async (id: string, p: Partial<EventoPayload>): Promise<EventoLiturgico> =>
     (await apiClient.patch(`${BASE}${id}/`, p)).data,

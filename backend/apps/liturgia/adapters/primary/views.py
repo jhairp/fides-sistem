@@ -27,7 +27,7 @@ from apps.liturgia.models import (
 )
 from apps.sacramentos.models import CapillaModel
 from .serializers import (
-    CancelarEventoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
+    CancelarEventoSerializer, EventoAsignadoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
     TipoEventoCapillaSerializer, TipoEventoSerializer, BloqueoSerializer, HorarioAtencionSerializer, HorarioMisaSerializer,
     AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
     ReservaSerializer,
@@ -150,6 +150,29 @@ class EventoLiturgicoViewSet(viewsets.ReadOnlyModelViewSet):
     def destroy(self, request, pk=None):
         # Sin borrado físico: DELETE cancela el evento
         return self.cancelar(request, pk)
+
+
+class EventosAsignadosViewSet(viewsets.GenericViewSet):
+    """
+    GET ?desde=&hasta= (por defecto, 30 días desde hoy; máx. 100): los eventos que celebra el sacerdote de la cuenta, en
+    cualquier capilla. Solo lectura y solo los propios; incluye solicitudes sin pago (`por_confirmar`).
+    """
+    permission_classes = [IsAuthenticated, RolRequeridoPermission]
+    roles_lectura = {'SACERDOTE', 'RECTOR', 'PARROCO'}
+    serializer_class = EventoAsignadoSerializer
+    pagination_class = None
+
+    def list(self, request):
+        if not request.user.persona_id:
+            return Response([])
+        p = request.query_params
+        desde = parse_date(p.get('desde', '')) or timezone.localdate()
+        hasta = min(parse_date(p.get('hasta', '')) or desde + timedelta(days=30), desde + timedelta(days=MAX_DIAS_RANGO))
+        qs = (EventoLiturgicoModel.objects.select_related('capilla', 'tipo_evento_capilla__tipo_evento')
+              .prefetch_related('reservas')
+              .filter(sacerdote_id=request.user.persona_id, fecha_hora_inicio__date__range=(desde, hasta))
+              .exclude(estado='CANCELADO').order_by('fecha_hora_inicio'))
+        return Response(self.get_serializer(qs, many=True).data)
 
 
 class _BajaLogicaMixin:

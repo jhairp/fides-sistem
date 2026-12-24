@@ -69,7 +69,7 @@ class Command(BaseCommand):
         self.n, self.personas = Counter(), []
         self.apartadas, self.revisar, self.cruce = [], [], {}
         self.sacerdotes = {}
-        for p in PersonaModel.objects.filter(tipo_persona='SACERDOTE').exclude(estado='INACTIVO').order_by('created_at'):
+        for p in PersonaModel.objects.filter(tipo_persona='SACERDOTE').order_by('created_at'):
             self.sacerdotes.setdefault(clave(nombre_sacerdote(str(p)) or str(p)), p)
         self.ya_registrados = set(self.sacerdotes)
 

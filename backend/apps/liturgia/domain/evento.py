@@ -42,6 +42,11 @@ def validar_tipo_ofrecido(oferta: Optional[dict], capilla_id: str, exigir_activo
         raise TipoNoOfrecidoError("El tipo de evento no está activo en la capilla elegida.")
 
 
+def orden_celebrantes(es_sede: bool) -> tuple:
+    """Rol que celebra por defecto en una capilla: su rector; en la sede, el párroco si lo hay (decisión 2026-12-24)."""
+    return ('PARROCO', 'RECTOR') if es_sede else ('RECTOR', 'PARROCO')
+
+
 @dataclass(frozen=True)
 class Evento:
     capilla_id: str

@@ -49,7 +49,7 @@ export const AgregarPadreForm: React.FC<{
     partidasService.getSacerdotes().then(setTodos)
       .catch((err) => setError(mensajeErrorApi(err, 'No se pudieron cargar los sacerdotes.')));
   }, [modo]);
-  const candidatos = (todos || []).filter((t) => t.id && !yaEstan.includes(t.id) && t.estado !== 'INACTIVO');
+  const candidatos = (todos || []).filter((t) => t.id && !yaEstan.includes(t.id));
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,7 +148,7 @@ export const BotonesPadre: React.FC<{
             className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-4 sm:p-6">
             <AgregarPadreForm modo={modo} destino={{ capilla }} yaEstan={sacerdotes.map((s) => s.id)} soloPropio={soloPropio}
               onCancelar={() => setModo(null)}
-              onAgregado={(s) => { setModo(null); onAgregado({ id: s.persona, nombre_completo: s.nombre_completo, vinculo: s.vinculo }); }} />
+              onAgregado={(s) => { setModo(null); onAgregado({ id: s.persona, nombre_completo: s.nombre_completo, vinculo: s.vinculo, estado: s.estado }); }} />
           </div>
         </div>, document.body)}
     </div>

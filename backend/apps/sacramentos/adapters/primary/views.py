@@ -222,7 +222,14 @@ class PersonaViewSet(viewsets.ModelViewSet):
             qs = qs.exclude(pk=p['excluir'])
         return Response(PersonaSerializer(qs[:10], many=True).data)
 
+    @staticmethod
+    def _no_es_sacerdote(persona):
+        if persona.tipo_persona == 'SACERDOTE':
+            raise PermissionDenied("El estado de un sacerdote se cambia en el módulo Sacerdotes.")
+
     def perform_update(self, serializer):
+        if serializer.validated_data.get('estado', serializer.instance.estado) != serializer.instance.estado:
+            self._no_es_sacerdote(serializer.instance)
         # Dar de baja (INACTIVO) es baja lógica: mismos roles que DELETE
         if serializer.validated_data.get('estado') == 'INACTIVO' and serializer.instance.estado != 'INACTIVO':
             permiso = CanManageSacramentosPermission()
@@ -233,6 +240,7 @@ class PersonaViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         persona = self.get_object()
+        self._no_es_sacerdote(persona)
         persona.estado = 'INACTIVO'
         persona.save(update_fields=['estado', 'updated_at'])
         return Response(PersonaSerializer(persona).data, status=status.HTTP_200_OK)

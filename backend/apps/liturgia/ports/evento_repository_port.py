@@ -17,6 +17,14 @@ class EventoRepositoryPort(ABC):
         """'PROPIO' o 'INVITADO' en la parroquia de la capilla; None si no está enlazado."""
 
     @abstractmethod
+    def sacerdote_activo(self, sacerdote_id: str) -> bool:
+        """¿Sigue celebrando? Los inactivos y fallecidos solo figuran en los registros sacramentales."""
+
+    @abstractmethod
+    def celebrantes(self, capilla_id: str) -> list[str]:
+        """Sacerdotes activos a cargo de la capilla (rector, párroco), en el orden de `orden_celebrantes`."""
+
+    @abstractmethod
     def cruces(self, capilla_id: str, sacerdote_id: Optional[str], inicio: datetime, fin: datetime,
                excluir_id: Optional[str], mismo_grupo: Optional[tuple] = None) -> list[str]:
         """

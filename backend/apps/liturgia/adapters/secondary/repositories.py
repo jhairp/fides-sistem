@@ -5,11 +5,13 @@ from decimal import Decimal
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from apps.liturgia.domain.evento import orden_celebrantes
 from apps.liturgia.domain.publico import ROLES_CLERO, faltantes_calendario
 from apps.liturgia.domain.reservas import ESTADOS_CON_PAGO
 from apps.liturgia.ports.evento_repository_port import EventoRepositoryPort
 from apps.liturgia.ports.reserva_ports import NotificadorContablePort, ReservaRepositoryPort
 from apps.sacramentos.adapters.secondary.sacerdotes import vinculo_sacerdote
+from apps.sacramentos.models import CapillaModel, PersonaModel
 from .models import (
     BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, PagoReservaModel,
     ReservaEventoModel, TipoEventoCapillaModel, TipoEventoModel,
@@ -54,6 +56,15 @@ class DjangoEventoRepository(EventoRepositoryPort):
 
     def vinculo_sacerdote(self, capilla_id, sacerdote_id):
         return vinculo_sacerdote(capilla_id, sacerdote_id)
+
+    def sacerdote_activo(self, sacerdote_id):
+        return PersonaModel.objects.filter(pk=sacerdote_id, estado='ACTIVO').exists()
+
+    def celebrantes(self, capilla_id):
+        capilla = CapillaModel.objects.get(pk=capilla_id)
+        cuentas = capilla.usuarios_asignados.filter(is_active=True, persona__estado='ACTIVO').order_by('id')
+        return [str(p) for rol in orden_celebrantes(capilla.es_sede_principal)
+                for p in cuentas.filter(groups__name=rol).values_list('persona_id', flat=True)]
 
     def cruces(self, capilla_id, sacerdote_id, inicio, fin, excluir_id, mismo_grupo=None):
         mismo = Q(capilla_id=capilla_id)

@@ -156,19 +156,27 @@ export interface Parroquia {
 /** PROPIO: sacerdote de la parroquia. INVITADO: de otra; celebra, pero no certifica ni autoriza notas. */
 export type VinculoSacerdote = 'PROPIO' | 'INVITADO';
 
+/** Solo el ACTIVO recibe eventos; los demás siguen disponibles en los registros sacramentales. */
+export type EstadoSacerdote = 'ACTIVO' | 'INACTIVO' | 'FALLECIDO';
+
 export interface SacerdoteParroquia {
   id: string;
   persona: string;
   nombre_completo: string;
   parroquia: string;
   vinculo: VinculoSacerdote;
+  estado: EstadoSacerdote;
   parroquia_origen: string | null;
+  /** Partidas que celebró y la fecha de la más reciente */
+  registros: number;
+  ultimo_registro: string | null;
 }
 
 export interface OpcionSacerdote {
   id: string;
   nombre_completo: string;
   vinculo: VinculoSacerdote;
+  estado: EstadoSacerdote;
 }
 
 export interface LibroSacramental {
@@ -605,6 +613,20 @@ export interface EventoLiturgico {
   estado_pago: EstadoReserva | null;
   intenciones?: number; // solo personal
   saldo?: string; // solo personal
+}
+
+/** Evento que celebra el sacerdote de la cuenta; sin solicitantes ni montos */
+export interface EventoAsignado {
+  id: string;
+  capilla_nombre: string;
+  tipo_codigo: string;
+  titulo: string;
+  fecha_hora_inicio: string;
+  fecha_hora_fin: string;
+  estado: EstadoEvento;
+  intenciones: { intencion: string; cantidad: number }[];
+  /** Solicitud sin pago: todavía no aparta el horario */
+  por_confirmar: boolean;
 }
 
 export type EstadoReserva = 'SOLICITADA' | 'PAGO_PARCIAL' | 'PAGADA' | 'CANCELADA';

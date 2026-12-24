@@ -17,6 +17,6 @@ def validar_vinculo(vinculo: Optional[str], admite_invitado: bool = True) -> Non
     """`vinculo` del sacerdote con la parroquia (None = no está enlazado)."""
     if vinculo is None:
         raise DatosInvalidosError(
-            "El sacerdote no pertenece a la parroquia de esta capilla. Agréguelo como padre invitado en Parroquias.")
+            "El sacerdote no pertenece a la parroquia de esta capilla. Agréguelo como padre invitado en Sacerdotes.")
     if vinculo == INVITADO and not admite_invitado:
         raise DatosInvalidosError("Un padre invitado puede celebrar, pero no certificar ni autorizar notas.")

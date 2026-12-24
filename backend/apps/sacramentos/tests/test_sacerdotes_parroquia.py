@@ -154,6 +154,30 @@ class SacerdotesParroquiaTests(APITestCase):
         self.assertEqual(sorted(SacerdoteParroquiaModel.objects.filter(persona__nombres__startswith='P. NUEVO', parroquia=self.trinidad)
                                 .values_list('vinculo', flat=True)), ['INVITADO', 'PROPIO'])
 
+    def test_estado_decide_eventos_pero_no_registros(self):
+        def marcar(estado, *personas, parroquia=None):
+            return self.client.post(f'{URL}estado/', {'parroquia': str((parroquia or self.trinidad).pk), 'estado': estado,
+                                                      'personas': [str(p.pk) for p in personas]}, format='json')
+        for rol in ('RECTOR', 'SACERDOTE', 'SECRETARIO', 'FELIGRES'):
+            self.como(rol)
+            self.assertEqual(marcar('INACTIVO', self.propio).status_code, status.HTTP_403_FORBIDDEN, rol)
+        self.como('PARROCO')
+        self.assertEqual(marcar('INACTIVO', self.suelto).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(marcar('OTRO', self.propio).status_code, status.HTTP_400_BAD_REQUEST)
+        self.agregar('INVITADO', self.vecino)
+        self.assertEqual(marcar('INACTIVO', self.vecino).status_code, status.HTTP_403_FORBIDDEN)  # lo decide su parroquia
+        self.assertEqual(marcar('INACTIVO', self.vecino, parroquia=self.vecina).status_code, status.HTTP_403_FORBIDDEN)
+        for estado in ('INACTIVO', 'FALLECIDO'):
+            self.assertEqual(marcar(estado, self.propio).data, {'cambiados': 1})
+            self.assertIn({'id': str(self.propio.pk), 'nombre_completo': 'PROPIO CURA', 'vinculo': 'PROPIO', 'estado': estado},
+                          self.opciones(self.santuario).data)
+        self.assertEqual(self.bautismo(sacerdote_celebrante={'id': str(self.propio.pk)}).status_code, status.HTTP_201_CREATED)
+        fila = next(f for f in self.client.get(URL, {'parroquia': str(self.trinidad.pk)}).data if f['persona'] == self.propio.pk)
+        self.assertEqual((fila['estado'], fila['registros'], fila['ultimo_registro']), ('FALLECIDO', 1, '2024-05-01'))
+        # Por el módulo Personas no se salta esta regla
+        self.assertEqual(self.client.patch(f'/api/sacramentos/personas/{self.propio.pk}/', {'estado': 'ACTIVO'}, format='json')
+                         .status_code, status.HTTP_403_FORBIDDEN)
+
     def test_enlazar_segun_partidas(self):
         for n in ('8', '9'):
             PartidaBaseModel.objects.create(libro=self.libro, numero_folio=n, numero_partida=n, sacerdote_celebrante=self.suelto,

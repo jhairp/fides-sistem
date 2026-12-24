@@ -133,6 +133,10 @@ class PermisosInstitucionTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         r = self.client.post(url, {**base, 'username': 'rec3', 'role': 'RECTOR', 'capillas': [str(self.otra.id)]}, format='json')
         self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        # y es sacerdote de la parroquia de su capilla
+        rector = User.objects.get(username='rec3')
+        self.assertEqual((rector.persona.tipo_persona, rector.parroquia_sacerdote), ('SACERDOTE', self.otra.parroquia))
+        self.assertEqual(rector.capillas.get(), self.otra)
 
     def test_nadie_desactiva_ni_edita_cuentas_de_su_rango_o_superior(self):
         def intentar(actor, objetivo):

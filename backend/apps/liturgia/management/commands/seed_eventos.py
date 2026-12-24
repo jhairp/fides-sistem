@@ -55,7 +55,7 @@ class Command(BaseCommand):
                         .annotate(n_usuarios=Count('usuarios_asignados')).order_by('-n_usuarios', '-es_sede_principal', 'nombre')[:4])
         if not capillas:
             raise CommandError('No hay capillas activas.')
-        sacerdotes = {c.id: [p for p, _ in sacerdotes_de_capilla(c.id)][:4] for c in capillas}
+        sacerdotes = {c.id: [p for p, _ in sacerdotes_de_capilla(c.id) if p.estado == 'ACTIVO'][:4] for c in capillas}
 
         hoy = timezone.localdate()
         inicio_mes = hoy.replace(day=1)

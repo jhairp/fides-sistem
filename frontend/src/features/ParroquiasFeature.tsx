@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Church, Plus, Save, Users } from 'lucide-react';
 import type { Parroquia } from '../domain/types';
 import { institucionService } from '../services/institucion';
@@ -11,8 +12,6 @@ import { FeatureHeader } from '../components/common/FeatureHeader';
 import { FeatureTable, type TableColumn } from '../components/common/FeatureTable';
 import { EditButton, StatusToggleButton } from '../components/common/TableButtons';
 import { inputCls, labelCls } from './partidas/utils';
-import { SacerdotesParroquiaModal } from './parroquias/SacerdotesParroquiaModal';
-import { puedeEnlazarPropios } from '../utils/cuenta';
 
 // Solo ergonomía: el backend valida roles (y que el párroco edite solo su parroquia)
 const ROLES_ADMIN = ['SUPERADMIN', 'ADMINISTRADOR'];
@@ -71,7 +70,6 @@ export const ParroquiasFeature: React.FC = () => {
   const [parroquias, setParroquias] = useState<Parroquia[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<{ parroquia: Parroquia | null } | null>(null);
-  const [sacerdotesDe, setSacerdotesDe] = useState<Parroquia | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
   const { isVisible, alertType, alertMessage, triggerAlert } = useActionAlert();
@@ -130,10 +128,10 @@ export const ParroquiasFeature: React.FC = () => {
       render: (p) => (
         <div className="flex justify-center items-center gap-1">
           {p.en_jurisdiccion && p.estado === 'ACTIVA' && (
-            <button onClick={() => setSacerdotesDe(p)} title="Enlazar sacerdotes y agregar padres invitados"
+            <Link to={`/sacerdotes?parroquia=${p.id}`} title="Ver los sacerdotes de la parroquia"
               className="h-9 px-3 inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-azul dark:text-blue-300 hover:bg-cielo dark:hover:bg-slate-800 transition-colors cursor-pointer">
               <Users className="w-4.5 h-4.5" /> Sacerdotes
-            </button>
+            </Link>
           )}
           {puedeEditar && p.en_jurisdiccion && <EditButton title="Editar parroquia" onClick={() => { setError(''); setModal({ parroquia: p }); }} />}
         </div>
@@ -157,10 +155,6 @@ export const ParroquiasFeature: React.FC = () => {
       />
       <FeatureTable title="Parroquias" columns={columns} data={parroquias} loading={loading} emptyMessage="No hay parroquias registradas." defaultPageSize={20} />
       {modal && <ParroquiaModal parroquia={modal.parroquia} guardando={guardando} error={error} onClose={() => setModal(null)} onSubmit={guardar} />}
-      {sacerdotesDe && (
-        <SacerdotesParroquiaModal parroquia={sacerdotesDe} puedeEnlazarPropios={puedeEnlazarPropios(user)}
-          onClose={() => setSacerdotesDe(null)} onCambio={triggerAlert} />
-      )}
     </div>
   );
 };
