@@ -514,7 +514,8 @@ export interface TipoEventoCapilla {
 }
 export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
 
-export type ClaseHorario = 'ATENCION' | 'DESCANSO';
+/** OCASIONAL: solo el personal puede registrar eventos en esa franja; no se ofrece a los feligreses */
+export type ClaseHorario = 'ATENCION' | 'DESCANSO' | 'OCASIONAL';
 export type MotivoBloqueo = 'CANCELACION' | 'FERIADO' | 'RETIRO' | 'MANTENIMIENTO' | 'OTRO';
 
 /** Franja semanal de atención o descanso (dia_semana 0 = lunes) */

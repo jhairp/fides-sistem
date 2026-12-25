@@ -1,7 +1,7 @@
 """Dominio de eventos litúrgicos: Python puro, sin Django."""
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Optional
+from datetime import datetime, time, timedelta
+from typing import Optional, Union
 
 # Catálogo de tipos de evento: el tipo es un registro (TipoEventoModel) y cada capilla
 # lo ofrece con su precio (TipoEventoCapillaModel).
@@ -9,6 +9,7 @@ CATEGORIAS_TIPO = ('MISA', 'SACRAMENTO', 'BENDICION', 'OTRO')
 ESTADOS_TIPO = ('ACTIVO', 'INACTIVO')
 ESTADOS = ('PROGRAMADO', 'CELEBRADO', 'CANCELADO')
 DURACION_MAXIMA_MIN = 12 * 60
+DURACION_MISA_MIN = 60  # toda misa dura 1 hora exacta (decisión 2026-12-25)
 
 
 class EventoError(Exception):
@@ -40,6 +41,14 @@ def validar_tipo_ofrecido(oferta: Optional[dict], capilla_id: str, exigir_activo
         raise TipoNoOfrecidoError("El tipo de evento no se ofrece en la capilla elegida.")
     if exigir_activo and not oferta['activo']:
         raise TipoNoOfrecidoError("El tipo de evento no está activo en la capilla elegida.")
+
+
+def validar_misa(inicio: Union[datetime, time], duracion_minutos: int) -> None:
+    """Las misas empiezan en hora en punto (8:00, no 8:15 ni 8:30) y duran exactamente 1 hora (decisión 2026-12-25)."""
+    if inicio.minute or inicio.second or inicio.microsecond:
+        raise EventoError("Las misas empiezan en hora en punto: por ejemplo 8:00, no 8:15 ni 8:30.")
+    if duracion_minutos != DURACION_MISA_MIN:
+        raise EventoError("Las misas duran exactamente 1 hora.")
 
 
 def orden_celebrantes(es_sede: bool) -> tuple:

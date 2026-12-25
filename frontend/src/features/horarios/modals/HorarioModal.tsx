@@ -10,7 +10,7 @@ import { SelectBuscador } from '../../../components/common/SelectBuscador';
 import { Fondo } from '../../eventos/EventoModales';
 import { CAJA_MODAL, DIAS_LARGOS, bs, hora, ymd } from '../../eventos/calendario';
 import { inputCls, labelCls } from '../../partidas/utils';
-import { corto, hhmm, validarBloqueo, validarFranja, validarMisa } from '../horarios';
+import { NOMBRE_CLASE, corto, hhmm, validarBloqueo, validarFranja, validarMisa } from '../horarios';
 import type { Pieza } from '../horarios';
 
 export type ModoModal =
@@ -189,6 +189,7 @@ export const HorarioModal: React.FC<Props> = ({ modo, capilla, capillaNombre, es
               <select className={inputCls} value={franja.clase} onChange={(e) => setFranja({ ...franja, clase: e.target.value as ClaseHorario })}>
                 <option value="ATENCION">ATENCIÓN</option>
                 <option value="DESCANSO">DESCANSO / ALMUERZO</option>
+                <option value="OCASIONAL">{NOMBRE_CLASE.OCASIONAL}</option>
               </select>
             </div>
           </div>

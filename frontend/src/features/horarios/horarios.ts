@@ -1,4 +1,4 @@
-import type { Disponibilidad, EventoLiturgico, HorarioAtencion } from '../../domain/types';
+import type { ClaseHorario, Disponibilidad, EventoLiturgico, HorarioAtencion } from '../../domain/types';
 import { sumarDias } from '../eventos/calendario';
 
 /** Celdas de 30 minutos */
@@ -76,6 +76,8 @@ export const inicioCelda = (dia: Date, horaInicial: number, n: number) =>
 export const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 export const corto = (h: string) => h.slice(0, 5);
 
+export const NOMBRE_CLASE: Record<ClaseHorario, string> = { ATENCION: 'ATENCIÓN', DESCANSO: 'DESCANSO / ALMUERZO', OCASIONAL: 'OCASIONAL (SOLO PERSONAL)' };
+
 /** Rango de horas visible: 06–22 por defecto, ampliado si alguna franja sale de él */
 export const rangoHoras = (franjas: HorarioAtencion[]): [number, number] => {
   const activas = franjas.filter((f) => f.estado === 'ACTIVO');
@@ -96,12 +98,12 @@ const sumarMin = (h: string, min: number) => {
 const activasDelDia = (filas: HorarioAtencion[], dia: number, excluir?: string) =>
   filas.filter((f) => f.estado === 'ACTIVO' && f.dia_semana === dia && f.id !== excluir);
 
-export const validarFranja = (f: { dia_semana: number; hora_inicio: string; hora_fin: string; clase: string }, filas: HorarioAtencion[], editId?: string) => {
+export const validarFranja = (f: { dia_semana: number; hora_inicio: string; hora_fin: string; clase: ClaseHorario }, filas: HorarioAtencion[], editId?: string) => {
   const errores: string[] = [];
   if (f.hora_fin <= f.hora_inicio) errores.push('LA HORA DE FIN DEBE SER POSTERIOR A LA DE INICIO.');
   const delDia = activasDelDia(filas, f.dia_semana, editId);
   if (delDia.some((o) => o.clase === f.clase && f.hora_inicio < corto(o.hora_fin) && corto(o.hora_inicio) < f.hora_fin)) {
-    errores.push(`SE SOLAPA CON OTRA FRANJA DE ${f.clase === 'ATENCION' ? 'ATENCIÓN' : 'DESCANSO'} ESE DÍA.`);
+    errores.push(`SE SOLAPA CON OTRA FRANJA DE ${NOMBRE_CLASE[f.clase]} ESE DÍA.`);
   }
   if (f.clase === 'DESCANSO' && !delDia.some((o) => o.clase === 'ATENCION' && corto(o.hora_inicio) <= f.hora_inicio && f.hora_fin <= corto(o.hora_fin))) {
     errores.push('EL DESCANSO DEBE ESTAR DENTRO DE UN HORARIO DE ATENCIÓN DE ESE DÍA.');
@@ -112,6 +114,7 @@ export const validarFranja = (f: { dia_semana: number; hora_inicio: string; hora
 export const validarMisa = (m: { dia_semana: number; hora: string; duracion: number; vigente_desde: string; vigente_hasta: string }, filas: HorarioAtencion[]) => {
   const errores: string[] = [];
   const fin = sumarMin(m.hora, m.duracion);
+  if (!m.hora.endsWith(':00')) errores.push('LAS MISAS EMPIEZAN EN HORA EN PUNTO: 8:00, NO 8:15 NI 8:30.');
   if (fin === '24:00') errores.push('LA MISA NO PUEDE PASAR DE LA MEDIANOCHE.');
   if (m.vigente_hasta && m.vigente_desde && m.vigente_hasta < m.vigente_desde) errores.push('LA VIGENCIA FINAL DEBE SER POSTERIOR AL INICIO.');
   const configurado = filas.some((f) => f.estado === 'ACTIVO' && f.clase === 'ATENCION');

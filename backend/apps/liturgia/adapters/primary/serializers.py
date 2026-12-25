@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.liturgia.domain.evento import EventoError
+from apps.liturgia.domain.evento import DURACION_MISA_MIN, EventoError, validar_misa
 from apps.liturgia.domain.horarios import se_solapan, validar_rango_horas
 from apps.liturgia.models import (
     BloqueoCalendarioModel, EventoLiturgicoModel, HorarioAtencionModel, HorarioMisaModel, IntercambioEventoModel,
@@ -21,6 +21,11 @@ def _no_negativo(valor):
     if valor < 0:
         raise serializers.ValidationError('El precio no puede ser negativo.')
     return valor
+
+
+def _validar_duracion_misa(categoria, duracion):
+    if categoria == 'MISA' and duracion not in (None, DURACION_MISA_MIN):
+        raise serializers.ValidationError({'duracion_minutos': ['Las misas duran exactamente 1 hora (60 minutos).']})
 
 
 class TipoEventoSerializer(serializers.ModelSerializer):
@@ -50,6 +55,11 @@ class TipoEventoSerializer(serializers.ModelSerializer):
     def validate_precio_base(self, valor):
         return _no_negativo(valor)
 
+    def validate(self, attrs):
+        # Sin categoría enviada rige la del modelo: MISA
+        _validar_duracion_misa(_valor(attrs, self.instance, 'categoria') or 'MISA', _valor(attrs, self.instance, 'duracion_minutos'))
+        return attrs
+
 
 class TipoEventoCapillaSerializer(serializers.ModelSerializer):
     capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
@@ -75,6 +85,7 @@ class TipoEventoCapillaSerializer(serializers.ModelSerializer):
             for campo in ('capilla', 'tipo_evento'):
                 if campo in attrs and attrs[campo] != getattr(self.instance, campo):
                     raise serializers.ValidationError({campo: ['No se puede cambiar; cree otra oferta.']})
+        _validar_duracion_misa(_valor(attrs, self.instance, 'tipo_evento').categoria, _valor(attrs, self.instance, 'duracion_minutos'))
         return attrs
 
 
@@ -281,6 +292,11 @@ class HorarioMisaSerializer(serializers.ModelSerializer):
                 dup = dup.exclude(pk=self.instance.pk)
             if dup.exists():
                 raise serializers.ValidationError({'hora': ['Esa misa ya está en la grilla ese día y hora.']})
+            if v['tipo_evento_capilla'].tipo_evento.categoria == 'MISA':
+                try:
+                    validar_misa(v['hora'], v['tipo_evento_capilla'].duracion_efectiva)
+                except EventoError as exc:
+                    raise serializers.ValidationError({'hora': [str(exc)]})
             self._validar_en_atencion(v)
         return attrs
 

@@ -114,7 +114,7 @@ export const HorariosFeature: React.FC = () => {
     setModal({ tipo: 'nuevo', inicio, fin, conflictos: [], clases: ['bloqueo'], descripcion });
   const cancelarFranja = (f: HorarioAtencion, dia: Date) => {
     const en = (h: string) => { const [hh, mm] = h.split(':').map(Number); const x = new Date(dia); x.setHours(hh, mm, 0, 0); return x; };
-    cancelar(en(f.hora_inicio), en(f.hora_fin), f.clase === 'ATENCION' ? 'ATENCIÓN CANCELADA' : 'DESCANSO CANCELADO');
+    cancelar(en(f.hora_inicio), en(f.hora_fin), f.clase === 'DESCANSO' ? 'DESCANSO CANCELADO' : 'ATENCIÓN CANCELADA');
   };
 
   return (

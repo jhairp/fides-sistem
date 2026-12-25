@@ -67,12 +67,13 @@ class EventoTests(APITestCase):
     def test_choque_en_capilla_y_de_sacerdote(self):
         self.client.force_authenticate(self.secretario)
         self.crear()
-        r = self.crear(fecha_hora_inicio=manana(8, 30).isoformat(), sacerdote=None)
+        r = self.crear(fecha_hora_inicio=manana(8, 30).isoformat(), sacerdote=None, tipo_evento_capilla=oferta(self.capilla, 'MATRIMONIO'))
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('Choque de horario', r.data['detail'])
         # mismo sacerdote en otra capilla a la misma hora (admin puede crear en cualquier capilla)
         self.client.force_authenticate(usuario('admin', 'ADMINISTRADOR'))
-        r = self.crear(capilla=str(self.otra.id), fecha_hora_inicio=manana(8, 30).isoformat())
+        r = self.crear(capilla=str(self.otra.id), fecha_hora_inicio=manana(8, 30).isoformat(),
+                       tipo_evento_capilla=oferta(self.otra, 'MATRIMONIO'))
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
         # justo al terminar no choca
         self.assertEqual(self.crear(fecha_hora_inicio=manana(9).isoformat()).status_code, status.HTTP_201_CREATED)

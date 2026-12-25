@@ -52,7 +52,8 @@ class CrearReservaUseCase(_Base):
                 datos_evento = {k: datos.get(k) for k in ('capilla_id', 'tipo_evento_capilla_id', 'inicio', 'duracion_minutos',
                                                           'sacerdote_id', 'titulo')}
                 # El feligrés no tiene jurisdicción: puede solicitar en cualquier capilla activa que ofrezca el tipo
-                evento_id = self.programar_evento.ejecutar(datos_evento, usuario, None if es_feligres else capillas_usuario)
+                evento_id = self.programar_evento.ejecutar(datos_evento, usuario, None if es_feligres else capillas_usuario,
+                                                          publico=es_feligres)
                 creo_evento = True
         ev = self.repo.evento(evento_id)
         if not ev or (not es_feligres and not _alcanza(ev['capilla_id'], capillas_usuario)):

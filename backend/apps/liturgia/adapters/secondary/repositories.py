@@ -51,7 +51,7 @@ class DjangoEventoRepository(EventoRepositoryPort):
         if not f:
             return None
         return {'capilla_id': str(f.capilla_id), 'nombre': f.tipo_evento.nombre, 'duracion_minutos': f.duracion_efectiva,
-                'activo': f.estado == 'ACTIVO' and f.tipo_evento.estado == 'ACTIVO',
+                'activo': f.estado == 'ACTIVO' and f.tipo_evento.estado == 'ACTIVO', 'categoria': f.tipo_evento.categoria,
                 'admite_varias': f.tipo_evento.admite_varias_intenciones}
 
     def vinculo_sacerdote(self, capilla_id, sacerdote_id):
@@ -81,17 +81,17 @@ class DjangoEventoRepository(EventoRepositoryPort):
 
     def restricciones(self, capilla_id, inicio, fin):
         filas = list(HorarioAtencionModel.objects.filter(capilla_id=capilla_id, estado='ACTIVO'))
-        atencion, descansos = [], []
+        franjas = {'ATENCION': [], 'DESCANSO': [], 'OCASIONAL': []}
         for dia in _dias(inicio, fin):
             for f in filas:
                 if f.dia_semana == dia.weekday():
-                    (atencion if f.clase == 'ATENCION' else descansos).append(
-                        (_local(dia, f.hora_inicio), _local(dia, f.hora_fin)))
+                    franjas[f.clase].append((_local(dia, f.hora_inicio), _local(dia, f.hora_fin)))
         bloqueos = (BloqueoCalendarioModel.objects.filter(estado='ACTIVO', inicio__lt=fin, fin__gt=inicio)
                     .filter(Q(capilla_id=capilla_id) | Q(capilla__isnull=True)).order_by('inicio'))
         return {
             'configurado': any(f.clase == 'ATENCION' for f in filas),
-            'atencion': sorted(atencion), 'descansos': sorted(descansos),
+            'atencion': sorted(franjas['ATENCION']), 'descansos': sorted(franjas['DESCANSO']),
+            'ocasional': sorted(franjas['OCASIONAL']),
             'bloqueos': [{'id': str(b.id), 'inicio': b.inicio, 'fin': b.fin, 'motivo': b.motivo,
                           'descripcion': b.descripcion, 'toda_la_parroquia': b.capilla_id is None} for b in bloqueos],
         }

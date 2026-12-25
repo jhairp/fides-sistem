@@ -5,7 +5,7 @@ import { FeatureTable } from '../../../components/common/FeatureTable';
 import type { TableColumn } from '../../../components/common/FeatureTable';
 import { EditButton } from '../../../components/common/TableButtons';
 import { DIAS_LARGOS, bs } from '../../eventos/calendario';
-import { corto } from '../horarios';
+import { NOMBRE_CLASE, corto } from '../horarios';
 
 interface Props {
   franjas: HorarioAtencion[];
@@ -28,7 +28,7 @@ export const PanelPermanente: React.FC<Props> = ({ franjas, misas, onNuevo, onFr
   const colFranjas: TableColumn<HorarioAtencion>[] = [
     { header: 'DÍA', render: (f) => DIAS_LARGOS[f.dia_semana] },
     { header: 'HORARIO', render: (f) => `${corto(f.hora_inicio)} – ${corto(f.hora_fin)}` },
-    { header: 'CLASE', render: (f) => (f.clase === 'ATENCION' ? 'ATENCIÓN' : 'DESCANSO / ALMUERZO') },
+    { header: 'CLASE', render: (f) => NOMBRE_CLASE[f.clase] },
     { header: 'ESTADO', render: (f) => estado(f.estado) },
     { header: 'ACCIONES', className: 'text-center', render: (f) => <div className="flex justify-center"><EditButton onClick={() => onFranja(f)} title="Editar o dar de baja" /></div> },
   ];

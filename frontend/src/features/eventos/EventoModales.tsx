@@ -40,7 +40,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
     tipo_evento_capilla: evento?.tipo_evento_capilla || '',
     titulo: evento?.titulo || '',
     fecha: evento ? ymd(new Date(evento.fecha_hora_inicio)) : ymd(dia),
-    hora: evento ? hora(evento.fecha_hora_inicio) : '08:00',
+    hora: evento ? hora(evento.fecha_hora_inicio) : '10:00',
     duracion_minutos: evento?.duracion_minutos || 60,
     sacerdote: evento?.sacerdote || '',
     observaciones: evento?.observaciones || '',
@@ -64,6 +64,9 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
   }, [d.capilla]);
   const disponibles = ofertas.filter((o) => (o.estado === 'ACTIVO' && o.tipo_estado === 'ACTIVO') || o.id === evento?.tipo_evento_capilla);
   const elegido = ofertas.find((o) => o.id === d.tipo_evento_capilla);
+  // Las misas empiezan en punto y duran 1 hora (lo valida el backend); una misa antigua que no se mueve se puede editar
+  const esMisa = elegido?.categoria === 'MISA';
+  const horaMala = esMisa && !d.hora.endsWith(':00') && !(evento && d.hora === hora(evento.fecha_hora_inicio));
 
   const cambiarCapilla = (capilla: string) => {
     setCargandoTipos(true);
@@ -75,7 +78,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
       tipo_evento_capilla: o.id,
       // El título sigue al tipo mientras no se haya escrito uno propio
       titulo: !x.titulo || ofertas.some((v) => v.tipo_nombre === x.titulo) ? o.tipo_nombre : x.titulo,
-      duracion_minutos: evento ? x.duracion_minutos : o.duracion_efectiva,
+      duracion_minutos: evento && o.categoria !== 'MISA' ? x.duracion_minutos : o.duracion_efectiva,
     }));
 
   const enviar = (e: React.FormEvent) => {
@@ -134,10 +137,11 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
           <div>
             <label className={labelCls}>HORA *</label>
             <input type="time" required value={d.hora} onChange={(e) => set('hora', e.target.value)} className={inputCls} />
+            {horaMala && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400 normal-case">Las misas empiezan en punto: 8:00, no 8:15 ni 8:30.</p>}
           </div>
           <div>
             <label className={labelCls}>DURACIÓN (MIN)</label>
-            <input type="number" min={1} max={720} value={d.duracion_minutos} onChange={(e) => set('duracion_minutos', e.target.value)} className={inputCls} />
+            <input type="number" min={1} max={720} disabled={esMisa} title={esMisa ? 'Las misas duran 1 hora' : undefined} value={d.duracion_minutos} onChange={(e) => set('duracion_minutos', e.target.value)} className={inputCls} />
           </div>
           <div>
             <label className={labelCls}>SACERDOTE</label>
@@ -194,7 +198,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
         )}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>
-          <button type="submit" disabled={guardando || !d.tipo_evento_capilla} className="px-5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white flex items-center gap-2 cursor-pointer">
+          <button type="submit" disabled={guardando || !d.tipo_evento_capilla || horaMala} className="px-5 py-2 text-sm font-semibold rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white flex items-center gap-2 cursor-pointer">
             <Save className="w-4 h-4" /> {guardando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>

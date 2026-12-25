@@ -7,7 +7,8 @@ from typing import Iterable, Optional
 
 from apps.liturgia.domain.evento import EventoError
 
-CLASES_HORARIO = ('ATENCION', 'DESCANSO')
+# OCASIONAL: el personal puede registrar eventos, pero no se ofrece a los feligreses (ej. misa de 19:00)
+CLASES_HORARIO = ('ATENCION', 'DESCANSO', 'OCASIONAL')
 MOTIVOS_BLOQUEO = ('CANCELACION', 'FERIADO', 'RETIRO', 'MANTENIMIENTO', 'OTRO')
 ESTADOS_BLOQUEO = ('ACTIVO', 'ANULADO')
 

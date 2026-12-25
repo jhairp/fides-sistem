@@ -16,6 +16,8 @@ interface Item {
   espacio?: EspacioElegido; // undefined = no se puede reservar
 }
 
+const HORA = 3600000;
+
 const MOTIVOS: Record<string, string> = {
   CANCELACION: 'CANCELADO', FERIADO: 'FERIADO', RETIRO: 'RETIRO', MANTENIMIENTO: 'MANTENIMIENTO', OTRO: 'NO DISPONIBLE',
 };
@@ -48,11 +50,13 @@ const itemsDelDia = (s: SemanaPublica, dia: Date, ahora: Date): Item[] => {
         ? { inicio: new Date(m.inicio), tipo_evento_capilla: m.tipo_evento_capilla } : undefined,
     }));
   s.libres.filter((l) => toca(l.inicio, l.fin) && futuro(l.fin)).forEach((l, i) => {
-    // El espacio libre de hoy empieza en la próxima hora en punto
+    // Un espacio por cada hora en punto con 1 hora libre por delante (las misas duran 1 hora)
     const desde = new Date(Math.max(new Date(l.inicio).getTime(), ahora.getTime()));
-    if (desde > new Date(l.inicio)) desde.setHours(desde.getHours() + 1, 0, 0, 0);
-    if (desde >= new Date(l.fin)) return;
-    items.push({ clave: `l${i}`, inicio: desde.toISOString(), fin: l.fin, clase: 'libre', texto: 'ESPACIO LIBRE', espacio: { inicio: desde } });
+    if (desde.getMinutes() || desde.getSeconds() || desde.getMilliseconds()) desde.setHours(desde.getHours() + 1, 0, 0, 0);
+    for (let t = desde.getTime(); t + HORA <= new Date(l.fin).getTime(); t += HORA) {
+      const inicio = new Date(t);
+      items.push({ clave: `l${i}-${t}`, inicio: inicio.toISOString(), fin: new Date(t + HORA).toISOString(), clase: 'libre', texto: 'ESPACIO LIBRE', espacio: { inicio } });
+    }
   });
   return items.sort((a, b) => a.inicio.localeCompare(b.inicio));
 };

@@ -4,7 +4,7 @@ from typing import Optional
 
 from apps.liturgia.domain.evento import (
     ChoqueHorarioError, Evento, EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError,
-    validar_tipo_ofrecido,
+    validar_misa, validar_tipo_ofrecido,
 )
 from apps.liturgia.domain.horarios import (
     espacios_libres, se_solapan, validar_en_horario, verificar_bloqueo_sin_eventos,
@@ -29,7 +29,7 @@ class _BaseEventoUseCase:
         return actual
 
     def _guardar(self, datos: dict, usuario, capillas_usuario, evento_id=None, tipo_anterior=None,
-                 validar_horario=True, validar_sacerdote=True, asignar=False) -> str:
+                 validar_horario=True, validar_sacerdote=True, asignar=False, publico=False) -> str:
         self._verificar_jurisdiccion(datos['capilla_id'], capillas_usuario)
         tipo_id = datos.get('tipo_evento_capilla_id')
         oferta = self.repo.oferta_tipo(tipo_id) if tipo_id else None
@@ -43,6 +43,9 @@ class _BaseEventoUseCase:
             estado=datos.get('estado') or 'PROGRAMADO', sacerdote_id=datos.get('sacerdote_id'),
         )
         evento.validar(self.reloj())
+        # Los eventos ya registrados se pueden editar mientras no cambien de hora, duración, capilla o tipo
+        if oferta['categoria'] == 'MISA' and (validar_horario or str(tipo_id) != str(tipo_anterior)):
+            validar_misa(evento.inicio, evento.duracion_minutos)
         if (validar_sacerdote and evento.sacerdote_id
                 and not self.repo.vinculo_sacerdote(evento.capilla_id, evento.sacerdote_id)):
             raise EventoError("El sacerdote no pertenece a la parroquia de esta capilla. "
@@ -52,7 +55,9 @@ class _BaseEventoUseCase:
         if evento.estado != 'CANCELADO':
             if validar_horario:
                 r = self.repo.restricciones(evento.capilla_id, evento.inicio, evento.fin)
-                validar_en_horario(evento.inicio, evento.fin, r['atencion'], r['descansos'], r['bloqueos'])
+                # El horario ocasional amplía la atención solo para el personal
+                atencion = r['atencion'] + r['ocasional'] if r['atencion'] and not publico else r['atencion']
+                validar_en_horario(evento.inicio, evento.fin, atencion, r['descansos'], r['bloqueos'])
             # Varias intenciones en la misma misa (mismo tipo y hora) no son choque
             grupo = (str(tipo_id), evento.inicio) if oferta.get('admite_varias') else None
             choques = self.repo.cruces(evento.capilla_id, evento.sacerdote_id, evento.inicio, evento.fin, evento_id, grupo)
@@ -67,8 +72,9 @@ class _BaseEventoUseCase:
 
 
 class ProgramarEventoUseCase(_BaseEventoUseCase):
-    def ejecutar(self, datos: dict, usuario, capillas_usuario: Optional[set]) -> str:
-        return self._guardar({**datos, 'estado': 'PROGRAMADO'}, usuario, capillas_usuario, asignar=True)
+    def ejecutar(self, datos: dict, usuario, capillas_usuario: Optional[set], publico: bool = False) -> str:
+        """`publico` = lo solicita un feligrés: no puede usar los horarios ocasionales."""
+        return self._guardar({**datos, 'estado': 'PROGRAMADO'}, usuario, capillas_usuario, asignar=True, publico=publico)
 
 
 class EditarEventoUseCase(_BaseEventoUseCase):

@@ -10,7 +10,8 @@ class EventoRepositoryPort(ABC):
 
     @abstractmethod
     def oferta_tipo(self, tipo_evento_capilla_id: str) -> Optional[dict]:
-        """Tipo ofrecido por una capilla: {'capilla_id', 'activo', 'nombre', 'duracion_minutos', 'admite_varias'} o None."""
+        """Tipo ofrecido por una capilla: {'capilla_id', 'activo', 'nombre', 'duracion_minutos', 'admite_varias',
+        'categoria'} o None."""
 
     @abstractmethod
     def vinculo_sacerdote(self, capilla_id: str, sacerdote_id: str) -> Optional[str]:
@@ -36,6 +37,7 @@ class EventoRepositoryPort(ABC):
     def restricciones(self, capilla_id: str, inicio: datetime, fin: datetime) -> dict:
         """
         Para los días del rango: {'configurado': bool, 'atencion': [(ini, fin)], 'descansos': [(ini, fin)],
+        'ocasional': [(ini, fin)] (solo para el personal),
         'bloqueos': [{'inicio', 'fin', 'motivo', 'descripcion'}]} (bloqueos de la capilla y de toda la parroquia).
         """
 
