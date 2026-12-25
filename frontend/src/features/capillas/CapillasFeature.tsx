@@ -10,7 +10,8 @@ import TopAlert from '../../components/common/TopAlert';
 import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilters';
 import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
-import { CapillaFormModal } from './CapillaFormModal';
+import { CapillaFormModal, type CambiosFotos } from './CapillaFormModal';
+import { CapillaFotoCard } from './CapillaFotoCard';
 
 // Solo ergonomía: el backend valida roles y jurisdicción
 const ROLES_CREAR = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'];
@@ -43,16 +44,25 @@ export const CapillasFeature: React.FC = () => {
 
   useEffect(() => { cargar(); }, [cargar]);
 
-  const guardar = async (datos: Record<string, unknown>) => {
+  const guardar = async (datos: Record<string, unknown>, fotos: CambiosFotos) => {
     setGuardando(true);
     setError('');
     try {
-      await institucionService.guardarCapilla(datos, modal?.capilla?.id);
+      const guardada = await institucionService.guardarCapilla(datos, modal?.capilla?.id);
+      // Desde aquí la capilla ya existe: si falla una foto, volver a guardar la edita en vez de duplicarla
+      setModal({ capilla: { ...guardada, fotos: modal?.capilla?.fotos } });
+      for (const id of fotos.quitar) await institucionService.quitarFotoCapilla(guardada.id, id);
+      for (const f of fotos.subir) {
+        const id = await institucionService.subirFotoCapilla(guardada.id, f.archivo);
+        fotos.alSubir(f);
+        setModal((m) => m && { capilla: { ...guardada, fotos: [...(m.capilla?.fotos || []), id] } });
+      }
       triggerAlert(modal?.capilla ? 'editado' : 'creado', modal?.capilla ? 'CAPILLA ACTUALIZADA' : 'CAPILLA REGISTRADA');
       setModal(null);
       cargar();
     } catch (err) {
       setError(mensajeErrorApi(err, 'NO SE PUDO GUARDAR LA CAPILLA'));
+      cargar(); // puede haberse guardado una parte
     } finally {
       setGuardando(false);
     }
@@ -119,6 +129,13 @@ export const CapillasFeature: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtradas.map((c) => {
             const gps = c.coordenadas_gps || c.coordenadas;
+            const estado = puedeCrear ? (
+              <StatusToggleButton isActive={c.estado === 'ACTIVA'} onToggle={() => cambiarEstado(c)} activeText="ACTIVA" inactiveText="INACTIVA" />
+            ) : (
+              <span className="text-[10px] font-bold uppercase text-slate-500">{c.estado}</span>
+            );
+            const editar = () => { setError(''); setModal({ capilla: c }); };
+            if (c.fotos?.length) return <CapillaFotoCard key={c.id} capilla={c} estado={estado} onEditar={puedeEditar ? editar : undefined} />;
             return (
               <div key={c.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-4">
                 <div className="space-y-3">
@@ -128,11 +145,7 @@ export const CapillasFeature: React.FC = () => {
                       : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
                       {c.es_sede_principal ? 'SEDE PRINCIPAL' : 'CAPILLA'}
                     </span>
-                    {puedeCrear ? (
-                      <StatusToggleButton isActive={c.estado === 'ACTIVA'} onToggle={() => cambiarEstado(c)} activeText="ACTIVA" inactiveText="INACTIVA" />
-                    ) : (
-                      <span className="text-[10px] font-bold uppercase text-slate-500">{c.estado}</span>
-                    )}
+                    {estado}
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 uppercase">{c.nombre}</h3>
@@ -160,7 +173,7 @@ export const CapillasFeature: React.FC = () => {
                 </div>
                 {puedeEditar && (
                   <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                    <EditButton title="Editar capilla" onClick={() => { setError(''); setModal({ capilla: c }); }} />
+                    <EditButton title="Editar capilla" onClick={editar} />
                   </div>
                 )}
               </div>

@@ -3,7 +3,8 @@ Calendario público, de solo lectura y sin iniciar sesión (decisión 2026-12-18
 registrarse y se registra al reservar). Excepción documentada a la regla de AllowAny (security-and-data.md):
 solo capillas completas; nunca intenciones, solicitantes, montos ni títulos escritos por el personal.
 
-GET /api/liturgia/publico/capillas/                         capillas publicadas con sus tipos de evento y precios
+GET /api/liturgia/publico/capillas/                         capillas publicadas: contacto, fotos, horas de misa por día
+                                                             y tipos de evento con su precio
 GET /api/liturgia/publico/capillas/{id}/semana/?desde=&hasta= (máx. 42 días: un mes en
                                                              grilla de 6 semanas) libres, misas fijas, bloqueos y
                                                              celebraciones que ocupan su horario (con su estado de pago)
@@ -19,9 +20,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from apps.liturgia.adapters.secondary.repositories import capillas_publicas, ocupan
+from apps.liturgia.domain.publico import horas_de_misa
 from apps.liturgia.domain.reservas import estado_pago_evento
 from apps.liturgia.factories import get_consultar_disponibilidad
-from apps.liturgia.models import EventoLiturgicoModel, TipoEventoCapillaModel
+from apps.liturgia.models import EventoLiturgicoModel, HorarioAtencionModel, TipoEventoCapillaModel
+from apps.sacramentos.adapters.secondary.fotos import ids_fotos
 
 MAX_DIAS = 42  # vistas de mes (6 semanas), semana y agenda
 
@@ -49,9 +52,14 @@ class CalendarioPublicoViewSet(viewsets.ViewSet):
         for o in (TipoEventoCapillaModel.objects.select_related('tipo_evento')
                   .filter(capilla__in=capillas, estado='ACTIVO', tipo_evento__estado='ACTIVO').order_by('tipo_evento__nombre')):
             ofertas.setdefault(o.capilla_id, []).append(_oferta(o))
+        franjas = {}
+        for h in HorarioAtencionModel.objects.filter(capilla__in=capillas, estado='ACTIVO'):
+            franjas.setdefault(h.capilla_id, []).append((h.dia_semana, h.hora_inicio, h.hora_fin, h.clase))
         return Response([{
             'id': str(c.id), 'nombre': c.nombre, 'direccion': c.direccion or '', 'coordenadas_gps': c.coordenadas_gps or '',
             'telefono': c.telefono or '', 'whatsapp': c.whatsapp or '', 'ofertas': ofertas.get(c.id, []),
+            'parroquia_nombre': c.parroquia.nombre if c.parroquia else '', 'fotos': ids_fotos(c),
+            'horas_misa': horas_de_misa(franjas.get(c.id, [])),
         } for c in capillas])
 
     @action(detail=True)

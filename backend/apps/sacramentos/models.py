@@ -5,6 +5,7 @@ Exposición de modelos ORM para Django App 'sacramentos' desde la capa de Adapta
 from .adapters.secondary.models import (
     ParroquiaModel,
     CapillaModel,
+    CapillaFotoModel,
     PersonaModel,
     SacerdoteParroquiaModel,
     LibroSacramentalModel,
@@ -23,6 +24,7 @@ from .adapters.secondary.models import (
 __all__ = [
     'ParroquiaModel',
     'CapillaModel',
+    'CapillaFotoModel',
     'PersonaModel',
     'SacerdoteParroquiaModel',
     'LibroSacramentalModel',

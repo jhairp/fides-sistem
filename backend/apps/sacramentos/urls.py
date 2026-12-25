@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from .adapters.primary.views import (
     ParroquiaViewSet,
     CapillaViewSet,
+    FotoCapillaView,
     PersonaViewSet,
     LibroSacramentalViewSet,
     PartidaBaseViewSet,
@@ -38,5 +39,6 @@ router.register(r'estadisticas', EstadisticasViewSet, basename='estadisticas')
 router.register(r'busqueda-sacramentos', BusquedaSacramentosViewSet, basename='busqueda-sacramentos')
 
 urlpatterns = [
+    path('fotos-capilla/<uuid:foto_id>/', FotoCapillaView.as_view(), name='foto-capilla'),
     path('', include(router.urls)),
 ]

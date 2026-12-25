@@ -16,6 +16,9 @@ import type {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 
+/** Dirección pública de una foto de capilla, para usar en <img> */
+export const urlFoto = (id: string) => `${API_BASE_URL}/sacramentos/fotos-capilla/${id}/`;
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {

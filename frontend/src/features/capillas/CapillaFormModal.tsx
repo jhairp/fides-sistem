@@ -1,9 +1,17 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Building2, Map, Save } from 'lucide-react';
 import type { Capilla, Parroquia } from '../../domain/types';
 import { MapaPicker } from '../../components/common/MapaPicker';
 import { inputCls, labelCls } from '../partidas/utils';
+import { FotosCapilla, type FotoNueva } from './FotosCapilla';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
+
+export interface CambiosFotos {
+  quitar: string[];
+  subir: FotoNueva[];
+  /** Avisa cada foto ya subida, para no repetirla si otra falla y se vuelve a guardar */
+  alSubir: (f: FotoNueva) => void;
+}
 
 interface Props {
   capilla: Capilla | null; // null = nueva
@@ -11,7 +19,7 @@ interface Props {
   guardando: boolean;
   error: string;
   onClose: () => void;
-  onSubmit: (datos: Record<string, unknown>) => void;
+  onSubmit: (datos: Record<string, unknown>, fotos: CambiosFotos) => void;
 }
 
 export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardando, error, onClose, onSubmit }) => {
@@ -29,6 +37,13 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
     capacidad_personas: capilla?.capacidad_personas ?? 200,
     coordenadas_gps: capilla?.coordenadas_gps || capilla?.coordenadas || '',
   });
+  const [quitadas, setQuitadas] = useState<string[]>([]);
+  const [nuevas, setNuevas] = useState<FotoNueva[]>([]);
+  const sacarNueva = (f: FotoNueva) => setNuevas((x) => x.filter((n) => n !== f));
+  // Las vistas previas ocupan memoria del navegador hasta liberarlas
+  const previas = useRef<string[]>([]);
+  useEffect(() => () => previas.current.forEach((u) => URL.revokeObjectURL(u)), []);
+
   const set = (k: keyof typeof d, v: string | number | boolean) => setD((x) => ({ ...x, [k]: v }));
   const texto = (k: 'nombre' | 'ciudad' | 'municipio' | 'provincia' | 'pais' | 'direccion', label: string, required = false) => (
     <div>
@@ -49,12 +64,13 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
       whatsapp: d.whatsapp.trim() || null,
       coordenadas_gps: d.coordenadas_gps.trim() || null,
       capacidad_personas: Number(d.capacidad_personas) || 0,
-    });
+    }, { quitar: quitadas, subir: nuevas, alSubir: sacarNueva });
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
-      <form onSubmit={enviar} className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 text-xs uppercase font-bold">
+      {/* Una foto soltada fuera del recuadro no debe abrirse en el navegador y perder el formulario */}
+      <form onSubmit={enviar} onDragOver={(e) => e.preventDefault()} onDrop={(e) => e.preventDefault()} className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 text-xs uppercase font-bold">
         <h3 className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
           <Building2 className="w-4 h-4 text-blue-600" /> {capilla ? 'EDITAR CAPILLA' : 'REGISTRAR CAPILLA'}
         </h3>
@@ -68,6 +84,13 @@ export const CapillaFormModal: React.FC<Props> = ({ capilla, parroquias, guardan
               opciones={parroquias.map((p) => ({ value: p.id, label: p.nombre }))} />
           </div>
         </div>
+        <FotosCapilla
+          guardadas={(capilla?.fotos || []).filter((id) => !quitadas.includes(id))}
+          nuevas={nuevas}
+          onAgregar={(f) => { previas.current.push(...f.map((x) => x.url)); setNuevas((x) => [...x, ...f]); }}
+          onQuitarGuardada={(id) => setQuitadas((x) => [...x, id])}
+          onQuitarNueva={sacarNueva}
+        />
         <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={d.es_sede_principal} onChange={(e) => set('es_sede_principal', e.target.checked)} className="w-4 h-4 accent-blue-600" />
           ES LA SEDE PRINCIPAL DE LA PARROQUIA

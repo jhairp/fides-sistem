@@ -4,11 +4,15 @@ from django.db.models import Count, F, Func, IntegerField, Q, Value
 from django.db.models.functions import Cast, Coalesce
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import MultiPartParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from apps.common.pagination import SacramentoPagination
 from django.db import transaction
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from apps.authentication.permissions import (
     CanManageSacramentosPermission, RolRequeridoPermission, ROLES_GOBIERNO, capillas_en_jurisdiccion,
     exigir_roles_de_baja, puede_enlazar_propios,
@@ -26,6 +30,7 @@ from apps.sacramentos.factories import (
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
+    CapillaFotoModel,
     PersonaModel,
     LibroSacramentalModel,
     PartidaBaseModel,
@@ -39,6 +44,7 @@ from apps.sacramentos.models import (
     NotaMarginalModel,
     AuditoriaPartidaModel
 )
+from apps.sacramentos.adapters.secondary.fotos import MAX_FOTOS, FotoInvalida, ids_fotos, precargar_fotos, preparar_foto
 from apps.sacramentos.domain.plantillas_base import elementos_base
 from .certificados import (
     CAMPO_CAPILLA, _nombre, catalogo_campos, notas_de_partida, plantilla_de_capilla, valores_ejemplo, valores_partida,
@@ -116,7 +122,7 @@ class CapillaViewSet(viewsets.ModelViewSet):
     search_fields = ['nombre', 'ciudad']
 
     def get_queryset(self):
-        qs = CapillaModel.objects.all().order_by('nombre')
+        qs = CapillaModel.objects.prefetch_related(precargar_fotos()).order_by('nombre')
         user = self.request.user
         
         ids = capillas_en_jurisdiccion(self.request.user)
@@ -147,6 +153,28 @@ class CapillaViewSet(viewsets.ModelViewSet):
         exigir_roles_de_baja(self.request, self, serializer)
         serializer.save()
 
+    @action(detail=True, methods=['post'], url_path='fotos', parser_classes=[MultiPartParser])
+    def subir_foto(self, request, pk=None):
+        """Agrega una foto (campo `imagen`). Mismos roles que editar la capilla."""
+        capilla = self.get_object()
+        archivo = request.FILES.get('imagen')
+        if not archivo:
+            return Response({'imagen': ['Elija una imagen.']}, status=status.HTTP_400_BAD_REQUEST)
+        if len(ids_fotos(capilla)) >= MAX_FOTOS:
+            return Response({'imagen': [f'Cada capilla puede tener hasta {MAX_FOTOS} fotos.']}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            imagen = preparar_foto(archivo)
+        except FotoInvalida as exc:
+            return Response({'imagen': [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
+        foto = CapillaFotoModel.objects.create(capilla=capilla, imagen=imagen)
+        return Response({'id': str(foto.id)}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['delete'], url_path=r'fotos/(?P<foto_id>[0-9a-f-]{36})')
+    def quitar_foto(self, request, pk=None, foto_id=None):
+        """Baja lógica: deja de mostrarse. Repetirla no falla."""
+        self.get_object().fotos.filter(id=foto_id).update(estado='INACTIVA')
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @action(detail=False, methods=['get'], permission_classes=[IsAuthenticated, CanManageSacramentosPermission])
     def opciones_bautismo(self, request):
         """Lugar de bautismo en las partidas: todas las capillas activas (de cualquier parroquia), solo nombre."""
@@ -176,6 +204,21 @@ class CapillaViewSet(viewsets.ModelViewSet):
             {"status": "success", "message": f"Capilla {instance.nombre} dada de baja lógicamente."},
             status=status.HTTP_200_OK
         )
+
+
+class FotoCapillaView(APIView):
+    """
+    La imagen de una foto activa. Pública (excepción documentada en security-and-data.md §3): la ven los
+    visitantes sin sesión y una etiqueta <img> no puede enviar el token. Solo lectura.
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, foto_id):
+        foto = get_object_or_404(CapillaFotoModel, id=foto_id, estado='ACTIVA')
+        # Una foto nunca cambia de contenido: el navegador la guarda y no la vuelve a pedir
+        return HttpResponse(bytes(foto.imagen), content_type='image/jpeg',
+                            headers={'Cache-Control': 'public, max-age=2592000, immutable'})
 
 
 class PersonaViewSet(viewsets.ModelViewSet):

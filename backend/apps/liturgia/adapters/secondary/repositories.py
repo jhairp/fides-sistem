@@ -281,7 +281,9 @@ def faltantes_de(capilla) -> list:
 
 def capillas_publicas():
     """Capillas completas (criterio único: domain/publico.py). Pocas: las propias y activas."""
+    from apps.sacramentos.adapters.secondary.fotos import precargar_fotos
     from apps.sacramentos.models import CapillaModel
     candidatas = (CapillaModel.objects.filter(estado='ACTIVA').filter(Q(legacy_source__isnull=True) | Q(legacy_source=''))
+                  .select_related('parroquia').prefetch_related(precargar_fotos())
                   .order_by('nombre'))
     return [c for c in candidatas if not faltantes_de(c)]

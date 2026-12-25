@@ -69,6 +69,22 @@ class CapillaModel(models.Model):
         return f"{self.nombre} ({self.parroquia.nombre})" if self.parroquia_id else self.nombre
 
 
+class CapillaFotoModel(BaseModel):
+    """
+    Foto de una capilla para su tarjeta y la vista de feligreses. Se guarda en la base, ya reducida a JPEG
+    (adapters/secondary/fotos.py), porque el disco del servidor de despliegue se borra en cada publicación.
+    """
+    capilla = models.ForeignKey(CapillaModel, on_delete=models.RESTRICT, related_name='fotos')
+    imagen = models.BinaryField()
+    estado = models.CharField(max_length=20, default='ACTIVA', choices=[('ACTIVA', 'Activa'), ('INACTIVA', 'Inactiva')])
+
+    class Meta:
+        db_table = 'fotos_capilla'
+        verbose_name = 'Foto de Capilla'
+        verbose_name_plural = 'Fotos de Capilla'
+        ordering = ['created_at']
+
+
 class PersonaModel(models.Model):
     TIPO_PERSONA_CHOICES = [
         ('FIEL', 'Fiel'),

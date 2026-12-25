@@ -72,6 +72,7 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`ParroquiaModel`** | `estado` | `CharField(20)` | `'ACTIVA'`, `'INACTIVA'` | **Femenino** | Baja lógica: `estado = 'INACTIVA'` |
 | **`CapillaModel`** | `estado` | `CharField(20)` | `'ACTIVA'`, `'INACTIVA'` | **Femenino** | Baja lógica: `estado = 'INACTIVA'` |
+| **`CapillaFotoModel`** | `estado` | `CharField(20)` | `'ACTIVA'`, `'INACTIVA'` | **Femenino** | Baja lógica: `estado = 'INACTIVA'` (`DELETE /capillas/{id}/fotos/{foto_id}/`; deja de mostrarse) |
 | **`LibroSacramentalModel`** | `estado` | `CharField(20)` | `'ABIERTO'`, `'CERRADO'`, `'ARCHIVADO'` | **Masculino** | Archivo: `estado = 'ARCHIVADO'` |
 | **`PartidaBaseModel`** | `estado_partida` | `CharField(20)` | `'ACTIVA'`, `'RECTIFICADA'`, `'ANULADA'` | **Femenino** | Anulación: `estado_partida = 'ANULADA'` |
 | **`PartidaBautismoModel`** | `partida.estado_partida` | Vía `PartidaBase` | `'ACTIVA'`, `'RECTIFICADA'`, `'ANULADA'` | **Femenino** | Anulación: `partida.estado_partida = 'ANULADA'` |

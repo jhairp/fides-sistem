@@ -38,8 +38,9 @@ Los registros eclesiásticos de bautismos, matrimonios, filiación y notas margi
 - **Protección de ViewSets:**
   - Todo ViewSet sacramental, de personas, capillas y roles debe exigir explícitamente `permission_classes = [IsAuthenticated]`.
   - **PROHIBIDO** el uso de `IsAuthenticatedOrReadOnly` en datos de negocio (evita la exposición pública no autenticada de actas de la Iglesia).
-  - **PROHIBIDO** el uso de `AllowAny`, con la **única excepción** de los endpoints de autenticación JWT (`/api/auth/token/` y `/api/auth/token/refresh/`), y las dos excepciones públicas de la vista del feligrés (decisión 2026-12-18):
-    - `/api/liturgia/publico/capillas/` y `/api/liturgia/publico/capillas/{id}/semana/`: **solo lectura** (`GET`), limitados por throttle, únicamente capillas completas. Devuelven misas fijas, bloqueos (inicio, fin, motivo), espacios libres y eventos (hora, tipo, estado de pago), **nunca** intenciones, solicitantes, teléfonos ni montos.
+  - **PROHIBIDO** el uso de `AllowAny`, con la **única excepción** de los endpoints de autenticación JWT (`/api/auth/token/` y `/api/auth/token/refresh/`), y las tres excepciones públicas de la vista del feligrés (decisiones 2026-12-18 y 2026-12-25):
+    - `/api/liturgia/publico/capillas/` y `/api/liturgia/publico/capillas/{id}/semana/`: **solo lectura** (`GET`), limitados por throttle, únicamente capillas completas. La lista trae contacto, parroquia, fotos, horas de misa por día y precios; la semana, misas fijas, bloqueos (inicio, fin, motivo), espacios libres y eventos (hora, tipo, estado de pago), **nunca** intenciones, solicitantes, teléfonos ni montos.
+    - `/api/sacramentos/fotos-capilla/{id}/`: **solo lectura** (`GET`), la imagen de una foto activa de capilla. Al subirla se vuelve a codificar en JPEG, sin metadatos (ubicación GPS del celular). No subir fotos de personas identificables sin su permiso.
     - `/api/auth/registro/`: alta de cuentas `FELIGRES` (sin capilla), con throttle de 10 por hora y validación de contraseña de Django.
 - **Autorización por Rol:** Las acciones de mutación (crear, editar, baja lógica) deben estar custodiadas por clases de permiso que verifiquen el rol del usuario solicitante (`request.user`).
 

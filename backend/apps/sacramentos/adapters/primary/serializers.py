@@ -18,6 +18,7 @@ from apps.sacramentos.models import (
 )
 from apps.sacramentos.domain.plantillas_base import ALINEACIONES, CAMPOS_CERTIFICADO, FUENTES
 from apps.sacramentos.domain.tipos_sacramento import MOTIVOS_EDICION
+from apps.sacramentos.adapters.secondary.fotos import ids_fotos
 
 
 class ParroquiaSerializer(serializers.ModelSerializer):
@@ -39,6 +40,11 @@ class CapillaSerializer(serializers.ModelSerializer):
     parroquia_nombre = serializers.ReadOnlyField(source='parroquia.nombre')
     # Qué le falta para aparecer en el calendario público de feligreses ([] = visible)
     faltantes_calendario = serializers.SerializerMethodField()
+    # Ids de sus fotos activas; cada una se ve en /api/sacramentos/fotos-capilla/{id}/
+    fotos = serializers.SerializerMethodField()
+
+    def get_fotos(self, obj):
+        return ids_fotos(obj)
 
     def get_faltantes_calendario(self, obj):
         from apps.liturgia.adapters.secondary.repositories import faltantes_de

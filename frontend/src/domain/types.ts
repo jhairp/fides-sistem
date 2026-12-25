@@ -39,6 +39,8 @@ export interface Capilla {
   estado: string;
   /** Qué le falta para aparecer en el calendario público ([] = visible) */
   faltantes_calendario?: string[];
+  /** Ids de sus fotos (ver `urlFoto`); la primera es la portada */
+  fotos?: string[];
   /** Creada solo con el nombre desde una partida (lugar de bautismo) */
   registro_minimo?: boolean;
   /** Plantilla de certificado por sacramento (vacío = la base) */
@@ -907,6 +909,11 @@ export interface CapillaPublica {
   coordenadas_gps: string;
   telefono: string;
   whatsapp: string;
+  parroquia_nombre: string;
+  /** Ids de sus fotos (ver `urlFoto`) */
+  fotos: string[];
+  /** Horas de inicio de misa por día, de lunes a domingo */
+  horas_misa: string[][];
   ofertas: OfertaPublica[];
 }
 

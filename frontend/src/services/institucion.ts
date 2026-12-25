@@ -23,6 +23,12 @@ export const institucionService = {
     id
       ? (await apiClient.patch(`/sacramentos/capillas/${id}/`, c)).data
       : (await apiClient.post('/sacramentos/capillas/', c)).data,
+  subirFotoCapilla: async (capilla: string, imagen: File): Promise<string> => {
+    const datos = new FormData();
+    datos.append('imagen', imagen);
+    return (await apiClient.post(`/sacramentos/capillas/${capilla}/fotos/`, datos, { headers: { 'Content-Type': 'multipart/form-data' } })).data.id;
+  },
+  quitarFotoCapilla: async (capilla: string, foto: string) => apiClient.delete(`/sacramentos/capillas/${capilla}/fotos/${foto}/`),
   cambiarEstadoCapilla: async (c: Capilla) =>
     c.estado === 'INACTIVA'
       ? apiClient.patch(`/sacramentos/capillas/${c.id}/`, { estado: 'ACTIVA' })
