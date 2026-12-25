@@ -56,13 +56,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (username: string, password_hash: string) => {
     const data = await apiService.login(username, password_hash);
     const accessToken = data.access;
-    setToken(accessToken);
     localStorage.setItem('token', accessToken);
 
     // Cargar el perfil real del usuario desde el backend
     try {
       const currentUser = await apiService.getCurrentUser();
       setUser(currentUser);
+      // La sesión se abre ya con el rol: antes, el personal caía en la vista de los feligreses
+      setToken(accessToken);
       localStorage.setItem('user', JSON.stringify(currentUser));
     } catch {
       // Sin perfil real no hay rol: no se inventa un usuario de respaldo
