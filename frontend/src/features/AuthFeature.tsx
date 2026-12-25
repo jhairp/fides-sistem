@@ -96,7 +96,7 @@ export const AuthFeature: React.FC = () => {
       <section className="flex flex-col px-5 sm:px-8 lg:px-14 py-6 lg:py-10">
         <Link to="/calendario" className="order-last lg:order-first self-center lg:self-end mt-6 lg:mt-0 lg:mb-6 min-h-11 inline-flex items-center gap-2 text-base font-semibold text-azul hover:underline underline-offset-4">
           <CalendarDays className="w-5 h-5" />
-          Ver horarios de misas
+          Ver capillas y reservar misa
         </Link>
 
         <form onSubmit={registro ? registrarse : handleSubmit} className={`w-full mx-auto lg:my-auto space-y-5 ${registro ? 'max-w-lg' : 'max-w-sm 2xl:max-w-md'}`}>

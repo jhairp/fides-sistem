@@ -27,8 +27,9 @@ export interface ReservaPendiente {
 }
 const CLAVE = 'reserva_pendiente';
 export const guardarPendiente = (p: ReservaPendiente) => sessionStorage.setItem(CLAVE, JSON.stringify(p));
+export const verPendiente = (): ReservaPendiente | null => JSON.parse(sessionStorage.getItem(CLAVE) || 'null');
 export const tomarPendiente = (): ReservaPendiente | null => {
-  const v = sessionStorage.getItem(CLAVE);
+  const p = verPendiente();
   sessionStorage.removeItem(CLAVE);
-  return v ? JSON.parse(v) : null;
+  return p;
 };

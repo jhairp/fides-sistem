@@ -28,6 +28,8 @@ import { ContabilidadFeature } from './features/contabilidad/ContabilidadFeature
 import { AuditoriaFeature } from './features/AuditoriaFeature';
 import { AuthFeature } from './features/AuthFeature';
 import { CalendarioPublicoFeature } from './features/calendarioPublico/CalendarioPublicoFeature';
+import { CapillaPublicaFeature } from './features/calendarioPublico/CapillaPublicaFeature';
+import { CapillasPublicasFeature } from './features/calendarioPublico/CapillasPublicasFeature';
 import { MisReservasFeature } from './features/calendarioPublico/MisReservasFeature';
 import { CalendarioPublicoLayout } from './features/calendarioPublico/CalendarioPublicoLayout';
 import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
@@ -57,11 +59,13 @@ const MainLayout: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Sin sesión: el calendario de misas es público; todo lo demás pide iniciar sesión
+  // Sin sesión: las capillas y su calendario de misas son públicos; todo lo demás pide iniciar sesión
   if (!isAuthenticated) {
     return (
       <Routes>
-        <Route path="/calendario" element={<CalendarioPublicoLayout><CalendarioPublicoFeature /></CalendarioPublicoLayout>} />
+        <Route path="/calendario" element={<CalendarioPublicoLayout><CapillasPublicasFeature /></CalendarioPublicoLayout>} />
+        <Route path="/calendario/:id" element={<CalendarioPublicoLayout><CapillaPublicaFeature /></CalendarioPublicoLayout>} />
+        <Route path="/calendario/:id/reservar" element={<CalendarioPublicoLayout><CalendarioPublicoFeature /></CalendarioPublicoLayout>} />
         <Route path="*" element={<AuthFeature />} />
       </Routes>
     );
@@ -109,7 +113,9 @@ const MainLayout: React.FC = () => {
             <Route path="/eventos" element={<ProtectedRoute path="/eventos"><EventosFeature /></ProtectedRoute>} />
             <Route path="/tipos-evento" element={<ProtectedRoute path="/tipos-evento"><TiposEventoFeature /></ProtectedRoute>} />
             <Route path="/horarios" element={<ProtectedRoute path="/horarios"><HorariosFeature /></ProtectedRoute>} />
-            <Route path="/calendario" element={<ProtectedRoute path="/calendario"><CalendarioPublicoFeature /></ProtectedRoute>} />
+            <Route path="/calendario" element={<ProtectedRoute path="/calendario"><CapillasPublicasFeature /></ProtectedRoute>} />
+            <Route path="/calendario/:id" element={<ProtectedRoute path="/calendario"><CapillaPublicaFeature /></ProtectedRoute>} />
+            <Route path="/calendario/:id/reservar" element={<ProtectedRoute path="/calendario"><CalendarioPublicoFeature /></ProtectedRoute>} />
             <Route path="/mis-reservas" element={<ProtectedRoute path="/mis-reservas"><MisReservasFeature /></ProtectedRoute>} />
             <Route path="/contabilidad" element={<ProtectedRoute path="/contabilidad"><ContabilidadFeature /></ProtectedRoute>} />
             

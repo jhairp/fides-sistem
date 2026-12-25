@@ -174,7 +174,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         id: 'calendario',
         path: '/calendario',
-        label: 'Horarios de misas',
+        label: 'Capillas y misas',
         icon: CalendarDays,
         roles: [...ALL_STAFF, 'FELIGRES']
       },

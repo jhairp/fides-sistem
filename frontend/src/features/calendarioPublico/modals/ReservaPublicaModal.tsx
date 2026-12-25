@@ -41,7 +41,9 @@ export const ReservaPublicaModal: React.FC<Props> = ({ capilla, espacio, enviand
   const { user } = useAuth();
   const p = user?.persona;
   const [d, setD] = useState({
-    tipo: espacio.tipo_evento_capilla || capilla.ofertas.find((o) => Number(o.precio) > 0)?.id || '',
+    // Se llega desde «Reservar misa»: se propone una misa antes que otro tipo
+    tipo: espacio.tipo_evento_capilla || (capilla.ofertas.find((o) => o.tipo_codigo.startsWith('MISA') && Number(o.precio) > 0)
+      || capilla.ofertas.find((o) => Number(o.precio) > 0))?.id || '',
     fecha: `${espacio.inicio.getFullYear()}-${pad(espacio.inicio.getMonth() + 1)}-${pad(espacio.inicio.getDate())}`,
     hora: `${pad(espacio.inicio.getHours())}:${pad(espacio.inicio.getMinutes())}`,
     nombre: (p?.nombre_completo || [p?.nombres, p?.apellido_paterno, p?.apellido_materno].filter(Boolean).join(' ')).toUpperCase(),
