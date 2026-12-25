@@ -61,14 +61,18 @@ const MainLayout: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { pathname } = useLocation();
 
-  // Sin sesión: las capillas y su calendario de misas son públicos; todo lo demás pide iniciar sesión
+  // Sin sesión se entra por las capillas; las páginas del personal piden iniciar sesión
   if (!isAuthenticated) {
+    const roles = getRouteRoles(pathname);
+    const esDelPersonal = roles.length > 0 && !roles.includes('FELIGRES');
     return (
       <Routes>
         <Route path="/calendario" element={<CalendarioPublicoLayout><CapillasPublicasFeature /></CalendarioPublicoLayout>} />
         <Route path="/calendario/:id" element={<CalendarioPublicoLayout><CapillaPublicaFeature /></CalendarioPublicoLayout>} />
         <Route path="/calendario/:id/reservar" element={<CalendarioPublicoLayout><CalendarioPublicoFeature /></CalendarioPublicoLayout>} />
-        <Route path="*" element={<AuthFeature />} />
+        <Route path="/login" element={<AuthFeature />} />
+        <Route path="/registro" element={<AuthFeature key="registro" />} />
+        <Route path="*" element={esDelPersonal ? <AuthFeature /> : <Navigate to="/calendario" replace />} />
       </Routes>
     );
   }
