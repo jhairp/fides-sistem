@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, CalendarDays, Eye, EyeOff } from 'lucide-react';
 import { Logo } from '../components/common/Logo';
 import { useAuth } from '../hooks/useAuth';
@@ -32,7 +32,8 @@ export const AuthFeature: React.FC = () => {
   const [verClave, setVerClave] = useState(false);
   const { login } = useAuth();
   // Registro público de feligreses (para reservar desde el calendario)
-  const [registro, setRegistro] = useState(false);
+  const { pathname } = useLocation();
+  const [registro, setRegistro] = useState(pathname === '/registro');
   const [r, setR] = useState({ nombres: '', apellido_paterno: '', apellido_materno: '', telefono: '', email: '' });
   const setCampo = (k: keyof typeof r, v: string) => setR((x) => ({ ...x, [k]: v }));
 
