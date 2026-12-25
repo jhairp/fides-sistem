@@ -15,6 +15,7 @@ import { EditButton, StatusToggleButton } from '../../components/common/TableBut
 import { CATEGORIAS_TIPO, bs, estiloTipo } from '../eventos/calendario';
 import { TipoEventoFormModal } from './modals/TipoEventoFormModal';
 import { OfertasCapillaPanel } from './components/OfertasCapillaPanel';
+import { Transicion } from '../../components/common/Transicion';
 
 type Pestana = 'catalogo' | 'capillas';
 
@@ -134,6 +135,7 @@ export const TiposEventoFeature: React.FC = () => {
         ))}
       </div>
 
+      <Transicion clave={pestana} className="space-y-4">
       {pestana === 'catalogo' ? (
         <>
           <FeatureSearchFilters
@@ -166,6 +168,7 @@ export const TiposEventoFeature: React.FC = () => {
       ) : (
         <OfertasCapillaPanel capillas={capillas} tipos={tipos} avisar={triggerAlert} />
       )}
+      </Transicion>
 
       {modal && (
         <TipoEventoFormModal tipo={modal.tipo} guardando={guardando} error={error} onClose={() => setModal(null)} onSubmit={guardar} />

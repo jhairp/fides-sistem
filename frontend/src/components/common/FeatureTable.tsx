@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { oracion } from '../../utils/texto';
+import { Cargando } from './Cargando';
 
 export interface TableColumn<T> {
   header: string;
@@ -91,12 +92,7 @@ export function FeatureTable<T>({
       )}
 
       {loading ? (
-        <div role="status" className="space-y-2 pt-1 animate-pulse motion-reduce:animate-none">
-          <span className="sr-only">Cargando registros</span>
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-12 rounded-md bg-cielo dark:bg-slate-800" />
-          ))}
-        </div>
+        <Cargando texto="Cargando registros…" className="min-h-82" />
       ) : totalItems === 0 ? (
         <div className="p-8 text-center text-gris dark:text-slate-400 text-base">
           {oracion(emptyMessage)}

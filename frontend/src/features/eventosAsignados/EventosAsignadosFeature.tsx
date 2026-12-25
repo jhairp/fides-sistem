@@ -14,6 +14,8 @@ import { estiloTipo, hora, sumarDias, ymd } from '../eventos/calendario';
 import { AvisosIntercambio } from './AvisosIntercambio';
 import { EventoAsignadoModal } from './EventoAsignadoModal';
 import { diaEnPalabras } from './fechas';
+import { Cargando } from '../../components/common/Cargando';
+import { Transicion } from '../../components/common/Transicion';
 
 type Vista = 'proximos' | 'anteriores';
 const DIAS_TRAMO = 60;
@@ -123,7 +125,8 @@ export const EventosAsignadosFeature: React.FC = () => {
       <AvisosIntercambio recibidos={recibidos} respuestas={respuestas} onResponder={responder} onEntendido={marcarVistas} />
 
       {error && <p role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-base text-rose-700 dark:text-rose-300">{error}</p>}
-      {cargando && <p role="status" className="text-base text-gris dark:text-slate-400">Cargando sus eventos...</p>}
+      <Transicion clave={vista} className="space-y-4">
+      {cargando && <Cargando texto="Cargando sus eventos…" />}
       {!cargando && !error && ordenados.length === 0 && (
         <p className="p-8 text-center text-base rounded-xl bg-white dark:bg-slate-900 text-gris dark:text-slate-400">
           {vista === 'proximos' ? 'No tiene misas ni eventos por celebrar en estos días.' : 'No celebró eventos en estos días.'}
@@ -170,6 +173,8 @@ export const EventosAsignadosFeature: React.FC = () => {
           </ul>
         </section>
       ))}
+
+      </Transicion>
 
       {!cargando && !error && (
         <button type="button" onClick={() => setTramos((n) => n + 1)}

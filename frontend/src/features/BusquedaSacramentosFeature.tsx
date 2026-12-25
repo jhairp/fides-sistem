@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   X,
   FileText,
-  Loader2,
   Cake,
   Lock,
 } from 'lucide-react';
@@ -28,6 +27,7 @@ import { Signatura } from '../components/common/Signatura';
 import { FeatureTable, type TableColumn } from '../components/common/FeatureTable';
 import { SacramentoFiltros } from '../components/common/SacramentoFiltros';
 import { filtrosVacios, paramsDeFiltros, type FiltrosSacramento } from '../domain/filtrosSacramento';
+import { Logo } from '../components/common/Logo';
 
 export const BusquedaSacramentosFeature: React.FC = () => {
   const [sacramentos, setSacramentos] = useState<SacramentoSearchResult[]>([]);
@@ -416,9 +416,9 @@ export const BusquedaSacramentosFeature: React.FC = () => {
                     PERSONA(S) Y PARTÍCIPES DEL SACRAMENTO
                   </p>
                   {loadingDetail && (
-                    <span className="inline-flex items-center gap-1 text-[10px] text-blue-600 font-semibold uppercase animate-pulse">
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      CARGANDO DETALLES HISTÓRICOS...
+                    <span className="inline-flex items-center gap-2 text-xs text-gris dark:text-slate-400 font-semibold">
+                      <Logo variante="simbolo" alt="" aleteo className="w-5" />
+                      Cargando detalles…
                     </span>
                   )}
                 </div>

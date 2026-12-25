@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import { oracion } from '../../utils/texto';
 import { filtrosVacios, type FiltrosSacramento } from '../../domain/filtrosSacramento';
 
@@ -62,7 +62,7 @@ export const SacramentoFiltros: React.FC<Props> = ({
             disabled={loading}
             className="min-h-10 min-w-28 px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-azul hover:bg-azul-fuerte text-white text-base font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            <Search className="w-4 h-4" />
             Buscar
           </button>
           <button type="button" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} className={btnSecundario}>

@@ -17,6 +17,7 @@ import { SelectBuscador } from '../../components/common/SelectBuscador';
 import { TIPOS_PLANTILLA, etiquetaTipo } from '../plantillas/lienzo';
 import { bs } from '../eventos/calendario';
 import { inputCls } from '../partidas/utils';
+import { Transicion } from '../../components/common/Transicion';
 
 const ROLES_GOBIERNO = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
 type Pestana = 'capilla' | 'general';
@@ -167,6 +168,7 @@ export const PreciosCertificadoFeature: React.FC = () => {
         ))}
       </div>
 
+      <Transicion clave={pestana} className="space-y-4">
       {pestana === 'capilla' ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800">
@@ -215,6 +217,7 @@ export const PreciosCertificadoFeature: React.FC = () => {
           />
         </>
       )}
+      </Transicion>
     </div>
   );
 };

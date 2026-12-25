@@ -16,6 +16,8 @@ import { EventoDetalleModal, EventoFormModal } from './EventoModales';
 import type { ReservaInicial } from './EventoModales';
 import { SolicitudesPanel } from './components/SolicitudesPanel';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
+import { Cargando } from '../../components/common/Cargando';
+import { Transicion } from '../../components/common/Transicion';
 
 type Vista = 'mes' | 'semana' | 'agenda';
 // Solo ergonomía: el backend valida roles y jurisdicción
@@ -187,8 +189,9 @@ export const EventosFeature: React.FC = () => {
         <span className="flex items-center gap-1.5"><span className="w-4 h-3 rounded bg-slate-300 dark:bg-slate-700" /> BLOQUEADO</span>
       </div>
 
+      <Transicion clave={vista}>
       {loading ? (
-        <p className="p-12 text-center text-xs font-bold uppercase text-slate-500">Cargando calendario...</p>
+        <Cargando texto="Cargando calendario…" />
       ) : (
         <AnimatePresence mode="wait">
           <motion.div key={`${vista}-${clave}`} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
@@ -198,6 +201,7 @@ export const EventosFeature: React.FC = () => {
           </motion.div>
         </AnimatePresence>
       )}
+      </Transicion>
 
       {detalle && (
         <EventoDetalleModal

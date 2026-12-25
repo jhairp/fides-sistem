@@ -12,6 +12,7 @@ import { SinCapillaAviso } from '../../components/common/SinCapillaAviso';
 import { bs, estiloTipo, hora, sumarDias, ymd } from '../eventos/calendario';
 import { COLOR, fmt, type Serie } from './estilos';
 import { BarrasMes, BarrasOrden, Dona, LineaAnios, type FilaAnio } from './graficos';
+import { Cargando } from '../../components/common/Cargando';
 
 type Sacramento = 'BAUTISMO' | 'COMUNION' | 'CONFIRMACION' | 'MATRIMONIO';
 type GrupoIngreso = 'MISAS' | 'SACRAMENTOS' | 'CERTIFICADOS' | 'OTROS';
@@ -187,7 +188,7 @@ export const DashboardFeature: React.FC = () => {
       <div className="space-y-4">
         {encabezado}
         <SinCapillaAviso />
-        {fallo || <p className={vacioCls}>Cargando…</p>}
+        {fallo || <Cargando />}
       </div>
     );
   }

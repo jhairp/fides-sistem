@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Copy, FileCog, Loader2, Pencil, Plus, Power, Printer, X } from 'lucide-react';
+import { Copy, FileCog, Pencil, Plus, Power, Printer, X } from 'lucide-react';
 import type { Capilla, CampoCertificado, ElementoPlantilla, PlantillaCertificado, TipoPlantilla } from '../../domain/types';
 import { plantillasService, type PlantillaPayload } from '../../services/plantillas';
 import { apiService } from '../../services/api';
@@ -12,6 +12,7 @@ import { FeatureHeader } from '../../components/common/FeatureHeader';
 import { EditorPlantilla } from './EditorPlantilla';
 import { LienzoCertificado } from './LienzoCertificado';
 import { TIPOS_PLANTILLA, etiquetaTipo } from './lienzo';
+import { Cargando } from '../../components/common/Cargando';
 
 // Solo ergonomía: el backend valida (roles de gobierno)
 const ROLES_GESTION = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO', 'RECTOR'];
@@ -170,7 +171,7 @@ export const PlantillasCertificadoFeature: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16 text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+        <Cargando texto="Cargando plantillas…" />
       ) : !visibles.length ? (
         <p className="text-center py-16 text-xs font-bold text-slate-400 uppercase">No hay plantillas con esos filtros.</p>
       ) : (

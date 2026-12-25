@@ -7,6 +7,7 @@ import { inputCls, labelCls } from '../partidas/utils';
 import { opcionesSacerdote, useSacerdotes } from '../partidas/sacerdotes';
 import { CAJA_MODAL, bs, estiloTipo, hora, ymd } from './calendario';
 import { SelectBuscador } from '../../components/common/SelectBuscador';
+import { Cargando } from '../../components/common/Cargando';
 
 export const Fondo: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">{children}</div>
@@ -100,7 +101,7 @@ export const EventoFormModal: React.FC<FormProps> = ({ evento, dia, capillas, gu
         <div>
           <label className={labelCls}>TIPO DE EVENTO *</label>
           {cargandoTipos ? (
-            <p className="text-slate-400">CARGANDO TIPOS DE LA CAPILLA...</p>
+            <Cargando texto="Cargando tipos de la capilla…" className="py-4" />
           ) : disponibles.length === 0 ? (
             <p className="text-rose-600">ESTA CAPILLA NO TIENE TIPOS DE EVENTO HABILITADOS. PIDA AL ADMINISTRADOR QUE LOS CONFIGURE.</p>
           ) : (

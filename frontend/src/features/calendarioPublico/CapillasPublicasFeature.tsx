@@ -9,6 +9,7 @@ import { Logo } from '../../components/common/Logo';
 import { nombrePropio } from '../../utils/texto';
 import { useCapillasPublicas } from './useCapillasPublicas';
 import { direccionLegible } from './textos';
+import { Cargando } from '../../components/common/Cargando';
 
 const Cuadro: React.FC<{ capilla: CapillaPublica }> = ({ capilla: c }) => {
   const navigate = useNavigate();
@@ -52,7 +53,7 @@ export const CapillasPublicasFeature: React.FC = () => {
         <h1 className="font-titulo text-[32px] sm:text-[44px] leading-none font-extrabold tracking-tight text-balance">Reserva tu misa</h1>
         <p className="mt-2 text-lg text-gris dark:text-slate-400">Elige una capilla para ver sus fotos, sus horarios y reservar.</p>
       </div>
-      {!capillas ? <p role="status" className="text-base text-gris dark:text-slate-400">Cargando capillas…</p>
+      {!capillas ? <Cargando texto="Cargando capillas…" />
         : fallo ? <p role="alert" className="text-base font-medium text-anulada dark:text-rose-300">No se pudieron cargar las capillas. Revisa tu conexión y recarga la página.</p>
           : !capillas.length ? <p className="text-base text-gris dark:text-slate-400">Todavía no hay capillas con reservas en línea.</p>
             : (

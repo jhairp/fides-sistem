@@ -12,6 +12,7 @@ import { FeatureSearchFilters } from '../../components/common/FeatureSearchFilte
 import { EditButton, StatusToggleButton } from '../../components/common/TableButtons';
 import { CapillaFormModal, type CambiosFotos } from './CapillaFormModal';
 import { CapillaFotoCard } from './CapillaFotoCard';
+import { Cargando } from '../../components/common/Cargando';
 
 // Solo ergonomía: el backend valida roles y jurisdicción
 const ROLES_CREAR = ['SUPERADMIN', 'ADMINISTRADOR', 'PARROCO'];
@@ -120,7 +121,7 @@ export const CapillasFeature: React.FC = () => {
       />
 
       {loading ? (
-        <p className="p-12 text-center text-xs font-bold uppercase text-slate-500">Cargando capillas...</p>
+        <Cargando texto="Cargando capillas…" />
       ) : filtradas.length === 0 ? (
         <p className="p-12 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800 text-center text-sm font-bold uppercase text-slate-400">
           {capillas.length ? 'Ninguna capilla coincide con la búsqueda.' : 'Su usuario no tiene capillas asignadas.'}

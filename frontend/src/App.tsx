@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './hooks/useTheme';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { Navbar } from './components/Navbar';
@@ -33,6 +33,7 @@ import { CapillasPublicasFeature } from './features/calendarioPublico/CapillasPu
 import { MisReservasFeature } from './features/calendarioPublico/MisReservasFeature';
 import { CalendarioPublicoLayout } from './features/calendarioPublico/CalendarioPublicoLayout';
 import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
+import { Transicion } from './components/common/Transicion';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -58,6 +59,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, path }) => {
 const MainLayout: React.FC = () => {
   const { isAuthenticated, user } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { pathname } = useLocation();
 
   // Sin sesión: las capillas y su calendario de misas son públicos; todo lo demás pide iniciar sesión
   if (!isAuthenticated) {
@@ -88,6 +90,7 @@ const MainLayout: React.FC = () => {
         />
 
         <main className="flex-1 min-w-0 max-w-[1600px] px-4 sm:px-6 xl:px-8 py-5 lg:pt-6 lg:pb-10">
+          <Transicion clave={pathname}>
           <Routes>
             <Route path="/" element={<Navigate to={defaultPath} replace />} />
             
@@ -126,6 +129,7 @@ const MainLayout: React.FC = () => {
             
             <Route path="*" element={<Navigate to={defaultPath} replace />} />
           </Routes>
+          </Transicion>
         </main>
       </div>
     </div>

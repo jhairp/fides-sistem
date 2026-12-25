@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, FileText, Loader2, Printer, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, FileText, Printer, X } from 'lucide-react';
 import type { ImpresionCertificado, PrecioCertificadoVigente } from '../../domain/types';
 import { partidasService } from '../../services/partidas';
 import { mensajeErrorApi } from '../../services/bautismos';
 import { inputCls, labelCls } from './utils';
 import { bs } from '../eventos/calendario';
+import { Cargando } from '../../components/common/Cargando';
 
 /**
  * Los navegadores de celular (Chrome Android, Safari iOS) no muestran un PDF dentro de un iframe:
@@ -112,7 +113,7 @@ export const ImprimirCertificadoModal: React.FC<Props> = ({ ruta, partidaId, des
             </div>
           ) : (
             <div className="h-full flex items-center justify-center text-slate-400 gap-2">
-              {error ? error : <><Loader2 className="w-4 h-4 animate-spin" /> GENERANDO VISTA PREVIA...</>}
+              {error ? error : <Cargando texto="Generando vista previa…" />}
             </div>
           )}
         </div>

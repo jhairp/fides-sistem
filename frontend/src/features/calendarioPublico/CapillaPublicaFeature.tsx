@@ -8,6 +8,7 @@ import { bs } from '../eventos/calendario';
 import { VisorFotos } from './components/VisorFotos';
 import { useCapillasPublicas } from './useCapillasPublicas';
 import { direccionLegible, horariosPorDias, urlMapa } from './textos';
+import { Cargando } from '../../components/common/Cargando';
 
 const EN_MOSAICO = 5;
 /** Lugar de cada foto en la cuadrícula de 4 × 2, según cuántas hay (la portada ocupa la mitad, o todo si es la única). */
@@ -42,9 +43,9 @@ export const CapillaPublicaFeature: React.FC = () => {
     return (
       <div className="max-w-6xl mx-auto space-y-3">
         {volver}
-        <p role="status" className="text-base text-gris dark:text-slate-400">
-          {!capillas ? 'Cargando capilla…' : fallo ? 'No se pudo cargar la capilla. Revisa tu conexión y recarga la página.' : 'Esta capilla no recibe reservas en línea por ahora.'}
-        </p>
+        {!capillas ? <Cargando texto="Cargando capilla…" /> : <p role="status" className="text-base text-gris dark:text-slate-400">
+          {fallo ? 'No se pudo cargar la capilla. Revisa tu conexión y recarga la página.' : 'Esta capilla no recibe reservas en línea por ahora.'}
+        </p>}
       </div>
     );
   }

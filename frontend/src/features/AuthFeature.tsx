@@ -6,13 +6,14 @@ import { useAuth } from '../hooks/useAuth';
 import { publicoService } from '../services/publico';
 import { mensajeErrorApi } from '../services/bautismos';
 import { oracion } from '../utils/texto';
+import { Transicion } from '../components/common/Transicion';
 
 const campoCls = 'w-full h-12 lg:h-11 px-3.5 rounded-lg bg-white border border-borde-campo text-texto text-base font-medium';
 const etiquetaCls = 'text-sm font-medium block mb-1.5';
 const pestanaCls = 'min-h-11 lg:min-h-10 rounded-md text-base font-semibold transition-colors cursor-pointer';
 
 /** Naves de la capilla en azules, con la paloma al fondo. Es solo decoración; el alto se da en `className`. */
-const Naves: React.FC<{ className?: string }> = ({ className = '' }) => (
+const Naves: React.FC<{ className?: string; volando: boolean }> = ({ className = '', volando }) => (
   <div aria-hidden="true" className={`aspect-[600/640] ${className}`}>
     <svg viewBox="0 0 600 640" className="w-full h-full">
       <path d="M0 640V300a300 300 0 0 1 600 0v340z" className="fill-blue-500" />
@@ -20,7 +21,7 @@ const Naves: React.FC<{ className?: string }> = ({ className = '' }) => (
       <path d="M120 640V320a180 180 0 0 1 360 0v320z" className="fill-blue-300" />
       <path d="M178 640V330a122 122 0 0 1 244 0v310z" className="fill-white" />
     </svg>
-    <Logo tono="color" variante="simbolo" alt="" className="absolute left-[35.5%] top-[48%] w-[29%]" />
+    <Logo tono="color" variante="simbolo" alt="" aleteo={volando} className="absolute left-[35.5%] top-[48%] w-[29%]" />
   </div>
 );
 
@@ -84,7 +85,7 @@ export const AuthFeature: React.FC = () => {
     <div className="min-h-dvh bg-white text-texto lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       {/* En teléfono es una franja; en escritorio, la mitad de la pantalla y queda fija al desplazar el registro */}
       <section className="relative overflow-hidden bg-azul text-white h-41 sm:h-52 lg:h-dvh lg:sticky lg:top-0 px-5 sm:px-8 lg:px-14 pt-5 sm:pt-8 lg:pt-12">
-        <Naves className="absolute -right-8 -bottom-6 h-44 sm:right-8 sm:-bottom-10 sm:h-60 lg:bottom-0 lg:h-[58%] lg:right-auto lg:left-1/2 lg:-translate-x-1/2" />
+        <Naves volando={loading} className="absolute -right-8 -bottom-6 h-44 sm:right-8 sm:-bottom-10 sm:h-60 lg:bottom-0 lg:h-[58%] lg:right-auto lg:left-1/2 lg:-translate-x-1/2" />
 
         <div className="relative max-w-[185px] sm:max-w-sm lg:max-w-xl">
           <h1><Logo tono="blanco" className="w-32 sm:w-40 lg:w-48" /></h1>
@@ -115,6 +116,7 @@ export const AuthFeature: React.FC = () => {
             ))}
           </div>
 
+          <Transicion clave={registro ? 'registro' : 'ingreso'} className="space-y-5">
           <div className="pt-1">
             <h2 className="font-titulo text-[28px] leading-tight font-extrabold">{registro ? 'Crea tu cuenta' : 'Ingresa a tu cuenta'}</h2>
             <p className="mt-1 text-base text-gris">
@@ -184,6 +186,7 @@ export const AuthFeature: React.FC = () => {
               {registro && <p id="clave-ayuda" className="mt-1.5 text-sm text-gris">Mínimo 8 caracteres, no solo números.</p>}
             </div>
           </div>
+          </Transicion>
 
           <button
             type="submit"

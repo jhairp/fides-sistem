@@ -20,6 +20,8 @@ import { PanelBloqueos } from './components/PanelBloqueos';
 import { PanelPermanente } from './components/PanelPermanente';
 import { HorarioModal } from './modals/HorarioModal';
 import type { Clase, ModoModal } from './modals/HorarioModal';
+import { Cargando } from '../../components/common/Cargando';
+import { Transicion } from '../../components/common/Transicion';
 
 type Vista = 'semana' | 'permanente' | 'bloqueos';
 const ROLES_ADMIN = ['SUPERADMIN', 'ADMINISTRADOR'];
@@ -173,12 +175,13 @@ export const HorariosFeature: React.FC = () => {
         </div>
       )}
 
-      {!capilla ? (
+      <Transicion clave={vista}>
+      {!capilla ? loading ? <Cargando texto="Cargando capillas…" /> : (
         <p className="p-12 text-center text-xs font-bold uppercase text-slate-500 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800">
-          {loading ? 'Cargando capillas...' : 'No tiene capillas asignadas.'}
+          No tiene capillas asignadas.
         </p>
       ) : loading ? (
-        <p className="p-12 text-center text-xs font-bold uppercase text-slate-500">Cargando calendario...</p>
+        <Cargando texto="Cargando calendario…" />
       ) : vista === 'semana' ? (
         <SemanaHorarios
           lunes={lunes}
@@ -196,6 +199,7 @@ export const HorariosFeature: React.FC = () => {
       ) : (
         <PanelBloqueos key={`${capilla}-${version}`} capilla={capilla} onEditar={(b) => setModal({ tipo: 'bloqueo', fila: b })} />
       )}
+      </Transicion>
 
       {modal && (
         <HorarioModal modo={modal} capilla={capilla} capillaNombre={capillaNombre} esAdmin={esAdmin} franjas={semana.franjas}

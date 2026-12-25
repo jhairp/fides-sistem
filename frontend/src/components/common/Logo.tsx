@@ -7,6 +7,8 @@ interface LogoProps {
   alt?: string;
   /** `auto` pasa a blanco en modo oscuro; `color` es siempre café (fondos claros) y `blanco`, siempre blanco (fondo café). */
   tono?: 'auto' | 'color' | 'blanco';
+  /** La paloma aletea (cargas y cambios de página); se queda quieta si la persona pidió menos movimiento. */
+  aleteo?: boolean;
   className?: string;
 }
 
@@ -26,22 +28,24 @@ const PALOMA_SIMBOLO = {
 };
 
 /** Logo de Confé. El tamaño se da con el ancho en `className` (por ejemplo, `w-32`). */
-export const Logo: React.FC<LogoProps> = ({ variante = 'completo', alt = 'Confé', tono = 'auto', className = '' }) => {
+export const Logo: React.FC<LogoProps> = ({ variante = 'completo', alt = 'Confé', tono = 'auto', aleteo = false, className = '' }) => {
   const completo = variante === 'completo';
   const paloma = completo ? PALOMA_TILDE : PALOMA_SIMBOLO;
   const relleno = { auto: 'fill-azul dark:fill-white', color: 'fill-azul', blanco: 'fill-white' }[tono];
+  // Cada ala gira desde donde se une al cuerpo
+  const ala = aleteo ? 'animate-aleteo motion-reduce:animate-none [transform-box:fill-box]' : '';
   return (
     <svg
       viewBox={completo ? '0 -12 616 226' : '4 2 194 178'}
-      className={`block h-auto shrink-0 ${className}`}
+      className={`block h-auto shrink-0 ${aleteo ? 'overflow-visible animate-planeo motion-reduce:animate-none' : ''} ${className}`}
       role={alt ? 'img' : undefined}
       aria-label={alt || undefined}
       aria-hidden={alt ? undefined : true}
     >
       {completo && <path className={relleno} d={LETRAS} />}
       <path className={relleno} d={paloma.cuerpo} />
-      <path className={{ auto: 'fill-blue-400 dark:fill-blue-200', color: 'fill-blue-400', blanco: 'fill-blue-200' }[tono]} d={paloma.alaMayor} />
-      <path className="fill-blue-300" d={paloma.alaMenor} />
+      <path className={`${{ auto: 'fill-blue-400 dark:fill-blue-200', color: 'fill-blue-400', blanco: 'fill-blue-200' }[tono]} origin-[85%_100%] ${ala}`} d={paloma.alaMayor} />
+      <path className={`fill-blue-300 origin-[95%_95%] [animation-delay:80ms] ${ala}`} d={paloma.alaMenor} />
     </svg>
   );
 };

@@ -5,6 +5,7 @@ import { reservasService } from '../../../services/eventos';
 import { mensajeErrorApi } from '../../../services/bautismos';
 import { inputCls, labelCls } from '../../partidas/utils';
 import { bs, hora } from '../calendario';
+import { Cargando } from '../../../components/common/Cargando';
 
 const ESTILO_ESTADO: Record<EstadoReserva, string> = {
   SOLICITADA: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
@@ -244,7 +245,7 @@ export const ReservasPanel: React.FC<PanelProps> = ({ eventoId, programado, pued
           {error && <p className={banner}>{error}</p>}
         </div>
       )}
-      {cargando ? <p className="text-slate-400">CARGANDO RESERVAS...</p>
+      {cargando ? <Cargando texto="Cargando reservas…" className="py-4" />
         : reservas.length === 0 ? <p className="text-slate-400">SIN RESERVAS: CELEBRACIÓN PROGRAMADA POR LA PARROQUIA.</p>
           : reservas.map((r) => <FilaReserva key={r.id} r={r} puedeEditar={puedeEditar} puedeAnular={puedeAnular} onCambio={cambio} />)}
     </div>

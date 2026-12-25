@@ -1,14 +1,16 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
 import { Logo } from '../../components/common/Logo';
 import { useTheme } from '../../hooks/useTheme';
+import { Transicion } from '../../components/common/Transicion';
 
 const botonCls = 'min-h-11 px-3 sm:px-4 inline-flex items-center rounded-lg text-sm sm:text-base font-semibold whitespace-nowrap transition-colors';
 
 /** Marco del calendario público para visitantes sin sesión. */
 export const CalendarioPublicoLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { theme, toggleTheme } = useTheme();
+  const { pathname } = useLocation();
   const textoTema = `Cambiar a modo ${theme === 'light' ? 'oscuro' : 'claro'}`;
 
   return (
@@ -41,7 +43,7 @@ export const CalendarioPublicoLayout: React.FC<{ children: React.ReactNode }> = 
           </div>
         </div>
       </header>
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6">{children}</main>
+      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6"><Transicion clave={pathname}>{children}</Transicion></main>
     </div>
   );
 };

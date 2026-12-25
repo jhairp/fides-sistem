@@ -14,6 +14,8 @@ import { nombrePropio } from '../../utils/texto';
 import { useCapillasPublicas } from './useCapillasPublicas';
 import { VistaAgendaPublica, VistaMesPublica, VistaSemanaPublica } from './components/VistasPublicas';
 import { ReservaPublicaModal, type EspacioElegido, type SolicitudPublica } from './modals/ReservaPublicaModal';
+import { Cargando } from '../../components/common/Cargando';
+import { Transicion } from '../../components/common/Transicion';
 
 type Vista = 'mes' | 'semana' | 'agenda';
 const DIAS_AGENDA = 14;
@@ -40,6 +42,7 @@ export const CalendarioPublicoFeature: React.FC = () => {
   const [vista, setVista] = useState<Vista>('semana');
   const [ref, setRef] = useState(() => new Date());
   const [semana, setSemana] = useState<SemanaPublica | null>(null);
+  const [semanaFallida, setSemanaFallida] = useState('');
   const [espacio, setEspacio] = useState<EspacioElegido | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
@@ -61,8 +64,8 @@ export const CalendarioPublicoFeature: React.FC = () => {
   const hastaStr = ymd(hasta);
   const cargarSemana = useCallback(() => {
     publicoService.semana(capillaId, desdeStr, hastaStr)
-      .then(setSemana)
-      .catch((err) => { setSemana(null); triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDO CARGAR EL CALENDARIO'), 3000); });
+      .then((s) => { setSemana(s); setSemanaFallida(''); })
+      .catch((err) => { setSemana(null); setSemanaFallida(desdeStr); triggerAlert('error', mensajeErrorApi(err, 'NO SE PUDO CARGAR EL CALENDARIO'), 3000); });
   }, [capillaId, desdeStr, hastaStr, triggerAlert]);
 
   const mover = (n: number) => setRef((r) => (
@@ -141,15 +144,21 @@ export const CalendarioPublicoFeature: React.FC = () => {
         </div>
       )}
 
-      {!capillas ? <p className="text-base text-gris dark:text-slate-400 px-2">Cargando calendario…</p>
+      {!capillas ? <Cargando texto="Cargando calendario…" />
         : !capilla ? (
           <p className="text-base text-gris dark:text-slate-400 px-2">
             {fallo ? 'No se pudo cargar el calendario. Revisa tu conexión y recarga la página.' : 'Esta capilla no recibe reservas en línea por ahora.'}
           </p>
-        ) : vigente && (
-          vista === 'mes' ? <VistaMesPublica datos={vigente} mes={ref} onDia={(d) => { setRef(d); setVista('semana'); }} />
+        ) : (
+          <Transicion clave={vista}>
+            {!vigente ? semanaFallida === desdeStr
+              ? <p className="text-base text-gris dark:text-slate-400 px-2">No se pudo cargar el calendario. Revisa tu conexión y recarga la página.</p>
+              : <Cargando texto="Cargando calendario…" />
+            : vista === 'mes' ? <VistaMesPublica datos={vigente} mes={ref} onDia={(d) => { setRef(d); setVista('semana'); }} />
             : vista === 'semana' ? <VistaSemanaPublica datos={vigente} desde={desde} onElegir={elegir} />
-              : <VistaAgendaPublica datos={vigente} desde={desde} dias={DIAS_AGENDA} onElegir={elegir} />)}
+              : <VistaAgendaPublica datos={vigente} desde={desde} dias={DIAS_AGENDA} onElegir={elegir} />}
+          </Transicion>
+        )}
 
       {espacio && capilla && (
         <ReservaPublicaModal capilla={capilla} espacio={espacio} enviando={enviando} error={error}

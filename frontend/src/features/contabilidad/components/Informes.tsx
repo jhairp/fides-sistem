@@ -8,6 +8,7 @@ import { FeatureTable } from '../../../components/common/FeatureTable';
 import type { TableColumn } from '../../../components/common/FeatureTable';
 import { MESES, bs } from '../../eventos/calendario';
 import { descargarCsv, num } from '../csv';
+import { Cargando } from '../../../components/common/Cargando';
 
 const tarjeta = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800';
 const btnCsv = 'px-3 py-1.5 rounded-xl text-[11px] font-black text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 cursor-pointer';
@@ -59,7 +60,7 @@ interface MensualProps {
 export const CuentasMensuales: React.FC<MensualProps> = ({ capilla, anio, mes, version, puedeCerrar, puedeReabrir, onCierre }) => {
   const { dato: inf, error } = useCarga<InformeMensual>(() => contabilidadService.mensual(capilla, anio, mes), [capilla, anio, mes, version]);
   if (error) return <Vacio texto="NO SE PUDO CARGAR EL INFORME." />;
-  if (!inf) return <Vacio texto="CARGANDO INFORME..." />;
+  if (!inf) return <Cargando texto="Cargando informe…" />;
   const cerrado = inf.cierre?.estado === 'CERRADO';
   const exportar = () => descargarCsv(`cuentas_${anio}_${String(mes).padStart(2, '0')}`, [
     ['CUENTAS MENSUALES', `${MESES[mes - 1]} ${anio}`],
@@ -141,7 +142,7 @@ const GraficoMeses: React.FC<{ meses: InformeAnual['meses'] }> = ({ meses }) => 
 export const ResumenAnual: React.FC<{ capilla: string; anio: number; version: number }> = ({ capilla, anio, version }) => {
   const { dato, error } = useCarga<InformeAnual>(() => contabilidadService.anual(capilla, anio), [capilla, anio, version]);
   if (error) return <Vacio texto="NO SE PUDO CARGAR EL INFORME." />;
-  if (!dato) return <Vacio texto="CARGANDO INFORME..." />;
+  if (!dato) return <Cargando texto="Cargando informe…" />;
   type Fila = InformeAnual['meses'][number];
   const columnas: TableColumn<Fila>[] = [
     { header: 'MES', render: (m) => MESES[m.mes - 1] },
@@ -167,7 +168,7 @@ export const ResumenAnual: React.FC<{ capilla: string; anio: number; version: nu
 export const IngresosPorTipo: React.FC<{ capilla: string; desde: string; hasta: string; version: number }> = ({ capilla, desde, hasta, version }) => {
   const { dato, error } = useCarga<InformePorTipo>(() => contabilidadService.porTipo(capilla, desde, hasta), [capilla, desde, hasta, version]);
   if (error) return <Vacio texto="NO SE PUDO CARGAR EL INFORME." />;
-  if (!dato) return <Vacio texto="CARGANDO INFORME..." />;
+  if (!dato) return <Cargando texto="Cargando informe…" />;
   type Fila = InformePorTipo['tipos'][number];
   const columnas: TableColumn<Fila>[] = [
     { header: 'TIPO DE EVENTO', render: (t) => t.tipo },
@@ -189,7 +190,7 @@ export const IngresosPorTipo: React.FC<{ capilla: string; desde: string; hasta: 
 export const Anticipos: React.FC<{ capilla: string; version: number }> = ({ capilla, version }) => {
   const { dato, error } = useCarga<Reserva[]>(() => reservasService.listar({ estado: 'PAGO_PARCIAL', capilla: capilla || undefined }), [capilla, version]);
   if (error) return <Vacio texto="NO SE PUDO CARGAR EL INFORME." />;
-  if (!dato) return <Vacio texto="CARGANDO INFORME..." />;
+  if (!dato) return <Cargando texto="Cargando informe…" />;
   const columnas: TableColumn<Reserva>[] = [
     { header: 'EVENTO', render: (r) => `${new Date(r.evento_inicio).toLocaleDateString('es-BO')} · ${r.tipo_nombre}` },
     { header: 'CAPILLA', render: (r) => r.capilla_nombre },

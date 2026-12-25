@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Copy, Eye, EyeOff, Italic, Loader2, Minus, Plus, Printer,
+  AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Copy, Eye, EyeOff, Italic, Minus, Plus, Printer,
   Save, Search, Trash2, Type, Undo2, X, Database,
 } from 'lucide-react';
 import type { Capilla, CampoCertificado, ElementoPlantilla, PlantillaCertificado, TipoPlantilla } from '../../domain/types';
@@ -8,6 +8,8 @@ import { plantillasService, type PlantillaPayload } from '../../services/plantil
 import { mensajeErrorApi } from '../../services/bautismos';
 import { LienzoCertificado } from './LienzoCertificado';
 import { CAMPO_CAPILLA, HOJA, TIPOS_PLANTILLA, duplicarElemento, etiquetaTipo, nuevoElemento, redondear } from './lienzo';
+import { Cargando } from '../../components/common/Cargando';
+import { Logo } from '../../components/common/Logo';
 
 const lbl = 'block text-[10px] font-bold text-slate-400 uppercase mb-1';
 const inputSm = 'w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100';
@@ -224,7 +226,7 @@ export const EditorPlantilla: React.FC<Props> = ({
           ) : (
             <button onClick={guardar} disabled={guardando}
               className="h-8 px-4 rounded-lg bg-blue-600 hover:bg-azul-fuerte disabled:opacity-50 text-white font-semibold flex items-center gap-1.5 cursor-pointer">
-              {guardando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Guardar
+              {guardando ? <Logo variante="simbolo" tono="blanco" alt="" aleteo className="w-5" /> : <Save className="w-4 h-4" />} Guardar
             </button>
           )}
         </div>
@@ -335,7 +337,7 @@ export const EditorPlantilla: React.FC<Props> = ({
               </div>
             </div>
             {previa.cargando ? (
-              <div className="flex-1 flex items-center justify-center text-slate-400"><Loader2 className="w-6 h-6 animate-spin" /></div>
+              <Cargando texto="Generando vista previa…" className="flex-1" />
             ) : (
               <iframe src={previa.url} title="Vista previa" className="flex-1 w-full rounded-lg border border-slate-200 dark:border-slate-700" />
             )}

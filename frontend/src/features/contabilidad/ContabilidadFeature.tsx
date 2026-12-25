@@ -16,6 +16,7 @@ import { LibroDiario } from './components/LibroDiario';
 import { Anticipos, CuentasMensuales, IngresosPorTipo, ResumenAnual } from './components/Informes';
 import { MovimientoModal } from './modals/MovimientoModal';
 import { descargarCsv, num } from './csv';
+import { Transicion } from '../../components/common/Transicion';
 
 type Vista = 'diario' | 'mensual' | 'anual' | 'tipo' | 'anticipos';
 const VISTAS: [Vista, string][] = [['diario', 'LIBRO DIARIO'], ['mensual', 'CUENTAS MENSUALES'], ['anual', 'RESUMEN ANUAL'], ['tipo', 'POR TIPO DE EVENTO'], ['anticipos', 'ANTICIPOS']];
@@ -187,11 +188,13 @@ export const ContabilidadFeature: React.FC = () => {
         </div>
       </div>
 
+      <Transicion clave={vista}>
       {vista === 'diario' && <LibroDiario movimientos={movimientos} loading={loading} variasCapillas={!capilla} puedeAnular={gobierno} onAnular={anular} />}
       {vista === 'mensual' && <CuentasMensuales capilla={capilla} anio={anio} mes={mes} version={version} puedeCerrar={gobierno} puedeReabrir={esAdmin} onCierre={cierre} />}
       {vista === 'anual' && <ResumenAnual capilla={capilla} anio={anio} version={version} />}
       {vista === 'tipo' && <IngresosPorTipo capilla={capilla} desde={desde} hasta={hasta} version={version} />}
       {vista === 'anticipos' && <Anticipos capilla={capilla} version={version} />}
+      </Transicion>
 
       {modal && <MovimientoModal capillas={capillas} capilla={capilla} cuentas={cuentas} guardando={guardando} error={error} onClose={() => setModal(false)} onSubmit={registrar} />}
     </div>
