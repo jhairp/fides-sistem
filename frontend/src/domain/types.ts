@@ -190,7 +190,23 @@ export interface LibroSacramental {
   fecha_apertura: string;
   fecha_cierre?: string;
   estado: 'ABIERTO' | 'CERRADO' | 'ARCHIVADO';
+  /** Capacidad del libro físico: páginas y partidas que entran en cada una. */
+  paginas: number;
+  partidas_por_pagina: number;
   total_partidas?: number;
+  /** Lugares sin partida; null si no se pidió la ocupación. */
+  lugares_vacios?: number | null;
+}
+
+/** Capacidad que parece tener un libro según sus registros. */
+export type SugerenciaCapacidad = Pick<LibroSacramental, 'id' | 'paginas' | 'partidas_por_pagina'>;
+
+export interface PaginasDeLibro {
+  libro: LibroSacramental;
+  /** Solo las páginas con registros. */
+  registros: { pagina: number; partidas: { folio: string; partida: string }[] }[];
+  /** Folios que no son ninguna página del libro. */
+  fuera: { folio: string; partida: string }[];
 }
 
 export interface PartidaBase {

@@ -65,6 +65,12 @@
   --color-anulada: #B3181B;
   --color-anulada-suave: #FCE5E5;
 
+  /* Lomo de los libros según el sacramento */
+  --color-libro-bautismo: #6F4326;
+  --color-libro-comunion: #6B7A35;
+  --color-libro-confirmacion: #7D2742;
+  --color-libro-matrimonio: #B87F45;
+
   /* La escala blue-* de Tailwind pasa a la marca: las pantallas que ya usan blue-* la heredan */
   --color-blue-50: #FBF8F5;
   --color-blue-100: #F4ECE5;
@@ -137,6 +143,10 @@ html.dark {
   --color-blue-600: #855433;
   --color-blue-700: #6B4226;
   --color-celeste: #A56D3F;
+  --color-libro-bautismo: #94603C;
+  --color-libro-comunion: #84944B;
+  --color-libro-confirmacion: #A8466A;
+  --color-libro-matrimonio: #D0A15F;
 }
 
 body {

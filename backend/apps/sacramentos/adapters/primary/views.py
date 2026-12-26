@@ -47,6 +47,7 @@ from apps.sacramentos.models import (
     AuditoriaCambioModel, AuditoriaPartidaModel
 )
 from apps.sacramentos.adapters.secondary.fotos import MAX_FOTOS, FotoInvalida, ids_fotos, precargar_fotos, preparar_foto
+from apps.sacramentos.adapters.secondary.libros import lugares_ocupados, registros_por_pagina, sugerencias_de_capacidad
 from apps.sacramentos.domain.plantillas_base import elementos_base
 from .certificados import (
     CAMPO_CAPILLA, _nombre, catalogo_campos, notas_de_partida, plantilla_de_capilla, valores_ejemplo, valores_partida,
@@ -330,6 +331,27 @@ class LibroSacramentalViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         self._verificar_capilla(serializer)
         serializer.save()
+
+    def get_serializer_context(self):
+        contexto = super().get_serializer_context()
+        # Contar los lugares vacíos recorre todas las partidas: los selectores de libros no lo piden
+        if self.action == 'paginas':
+            contexto['lugares_ocupados'] = lugares_ocupados([self.kwargs['pk']])
+        elif self.action == 'list' and self.request.query_params.get('ocupacion') == 'true':
+            contexto['lugares_ocupados'] = lugares_ocupados(list(self.get_queryset().order_by().values_list('pk', flat=True)))
+        return contexto
+
+    @action(detail=True, methods=['get'])
+    def paginas(self, request, pk=None):
+        """El libro página por página: qué partidas hay en cada una (sin datos personales) y cuáles no caben en el libro."""
+        libro = self.get_object()
+        registros, fuera = registros_por_pagina(libro)
+        return Response({'libro': self.get_serializer(libro).data, 'registros': registros, 'fuera': fuera})
+
+    @action(detail=False, methods=['get'])
+    def sugerencias(self, request):
+        """Libros cuyos registros indican otra capacidad que la guardada (ej. terminan en la página 200)."""
+        return Response(sugerencias_de_capacidad(self.get_queryset().exclude(estado='ARCHIVADO')))
 
     def paginate_queryset(self, queryset):
         # ?all=true devuelve la lista completa para selectores (los libros son pocos)

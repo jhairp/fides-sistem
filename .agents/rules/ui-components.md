@@ -26,6 +26,7 @@ Al construir o modificar pantallas en el frontend de FidesSystem, está **PROHIB
 - **Cargas y cambios de página:** toda espera de datos usa `components/common/Cargando.tsx`: mientras está montado, `PantallaCarga` (una sola, en `App.tsx`) oscurece toda la pantalla y la paloma del logo aletea al centro, sin texto visible. Todo cambio de pestaña va dentro de `components/common/Transicion.tsx` (muestra la misma pantalla en el instante del cambio, al menos 0,7 s). Las páginas ya lo tienen desde `App.tsx`. No usar spinners ni textos sueltos de «Cargando».
 - **Arco:** la forma `rounded-t-full` sobre `ingreso` se reserva para el ingreso, el inicio y el perfil.
 - **Gráficos:** bautismos en `azul` y matrimonios en `celeste` (en modo oscuro, `blue-400` y `celeste`).
+- **Libros:** en la biblioteca, el lomo lleva el color de su sacramento: tokens `libro-bautismo` (café), `libro-comunion` (oliva), `libro-confirmacion` (vino) y `libro-matrimonio` (caramelo).
 - **Libro, folio y partida:** siempre con `components/common/Signatura.tsx`.
 
 ---

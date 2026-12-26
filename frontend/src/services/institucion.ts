@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import type { Capilla, LibroSacramental, Parroquia } from '../domain/types';
+import type { Capilla, LibroSacramental, PaginasDeLibro, Parroquia, SugerenciaCapacidad } from '../domain/types';
 
 const lista = <T,>(data: { results?: T[] } | T[]): T[] => (Array.isArray(data) ? data : data.results || []);
 
@@ -34,15 +34,11 @@ export const institucionService = {
       ? apiClient.patch(`/sacramentos/capillas/${c.id}/`, { estado: 'ACTIVA' })
       : apiClient.delete(`/sacramentos/capillas/${c.id}/`),
 
-  getLibros: async (filtros: { tipo_sacramento?: string; estado?: string; capilla?: string }): Promise<LibroSacramental[]> =>
-    lista<LibroSacramental>((await apiClient.get('/sacramentos/libros/', {
-      params: {
-        all: 'true',
-        tipo_sacramento: filtros.tipo_sacramento || undefined,
-        estado: filtros.estado || undefined,
-        capilla: filtros.capilla || undefined,
-      },
-    })).data),
+  /** Todos los libros de la jurisdicción, con sus lugares vacíos. */
+  getBiblioteca: async (): Promise<LibroSacramental[]> =>
+    lista<LibroSacramental>((await apiClient.get('/sacramentos/libros/', { params: { all: 'true', ocupacion: 'true' } })).data),
+  getPaginasLibro: async (id: string): Promise<PaginasDeLibro> => (await apiClient.get(`/sacramentos/libros/${id}/paginas/`)).data,
+  getSugerenciasCapacidad: async (): Promise<SugerenciaCapacidad[]> => (await apiClient.get('/sacramentos/libros/sugerencias/')).data,
   guardarLibro: async (l: Partial<LibroSacramental>): Promise<LibroSacramental> =>
     l.id
       ? (await apiClient.patch(`/sacramentos/libros/${l.id}/`, l)).data

@@ -17,7 +17,7 @@ import { CapillasFeature } from './features/capillas/CapillasFeature';
 import { SacerdotesFeature } from './features/sacerdotes/SacerdotesFeature';
 import { EventosAsignadosFeature } from './features/eventosAsignados/EventosAsignadosFeature';
 import { ParroquiasFeature } from './features/ParroquiasFeature';
-import { LibrosFeature } from './features/LibrosFeature';
+import { LibrosFeature } from './features/libros/LibrosFeature';
 import { OCRFeature } from './features/OCRFeature';
 import { UsuariosFeature } from './features/UsuariosFeature';
 import { RolesFeature } from './features/RolesFeature';

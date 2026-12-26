@@ -96,11 +96,19 @@ class PersonaSerializer(serializers.ModelSerializer):
 class LibroSacramentalSerializer(serializers.ModelSerializer):
     capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
     total_partidas = serializers.IntegerField(read_only=True, required=False)
+    # Lugares sin partida; solo si la vista los contó (?ocupacion=true), si no null
+    lugares_vacios = serializers.SerializerMethodField()
 
     class Meta:
         model = LibroSacramentalModel
         fields = '__all__'
         validators = []  # el duplicado se valida abajo con un mensaje claro
+
+    def get_lugares_vacios(self, libro):
+        ocupados = self.context.get('lugares_ocupados')
+        if ocupados is None:
+            return None
+        return libro.paginas * libro.partidas_por_pagina - ocupados.get(libro.pk, 0)
 
     def validate(self, attrs):
         capilla = attrs.get('capilla') or getattr(self.instance, 'capilla', None)

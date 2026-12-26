@@ -2,9 +2,13 @@ import uuid
 from django.db import models
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 from apps.common.auditoria import AuditoriaManager
 from apps.common.models import BaseModel
+from apps.sacramentos.domain.ocupacion_libro import (
+    MAX_PAGINAS, MAX_PARTIDAS_POR_PAGINA, PAGINAS_BASE, PARTIDAS_POR_PAGINA_BASE,
+)
 
 
 class ParroquiaModel(models.Model):
@@ -182,6 +186,13 @@ class LibroSacramentalModel(models.Model):
     fecha_apertura = models.DateField()
     fecha_cierre = models.DateField(blank=True, null=True)
     estado = models.CharField(max_length=20, default='ABIERTO', choices=[('ABIERTO', 'Abierto'), ('CERRADO', 'Cerrado'), ('ARCHIVADO', 'Archivado')])
+    # Capacidad: con ella se sabe qué lugares del libro faltan registrar (domain/ocupacion_libro.py)
+    paginas = models.PositiveSmallIntegerField(
+        default=PAGINAS_BASE, db_default=PAGINAS_BASE, validators=[MinValueValidator(1), MaxValueValidator(MAX_PAGINAS)],
+        help_text='Páginas que tiene el libro físico')
+    partidas_por_pagina = models.PositiveSmallIntegerField(
+        default=PARTIDAS_POR_PAGINA_BASE, db_default=PARTIDAS_POR_PAGINA_BASE,
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_PARTIDAS_POR_PAGINA)], help_text='Partidas que entran en cada página')
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = AuditoriaManager()
