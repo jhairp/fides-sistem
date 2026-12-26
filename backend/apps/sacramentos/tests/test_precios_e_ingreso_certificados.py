@@ -4,7 +4,9 @@ registro de la impresión en la auditoría. Solo base temporal de tests.
 """
 from datetime import date
 from decimal import Decimal
+from importlib import import_module
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.utils import timezone
@@ -36,6 +38,18 @@ class PreciosCertificadoTests(APITestCase):
         cls.parroco = usuario('parroco', 'PARROCO', [cls.capilla])
         cls.secretario = usuario('secretario', 'SECRETARIO', [cls.capilla])
         cls.cuenta = CuentaContableModel.objects.get(codigo='1.1.11')
+
+    def test_migracion_certificados_a_70_en_sede_y_santuario(self):
+        p = self.capilla.parroquia
+        sede = CapillaModel.objects.create(parroquia=p, nombre='SANTÍSIMA TRINIDAD', es_sede_principal=True)
+        santuario = CapillaModel.objects.create(parroquia=p, nombre='SANTUARIO "JESÚS DEL GRAN PODER"')
+        PrecioCertificadoModel.objects.create(capilla=santuario, tipo_sacramento='MATRIMONIO', precio=100, cuenta_contable=self.cuenta)
+        PrecioCertificadoModel.objects.create(capilla=self.otra, tipo_sacramento='BAUTISMO', precio=50)
+        import_module('apps.sacramentos.migrations.0017_certificados_a_70_bs').aplicar(apps, None)
+        for c in (sede, santuario):
+            self.assertEqual(list(c.precios_certificado.values_list('precio', 'estado')), [(Decimal('70'), 'ACTIVO')] * 4)
+        self.assertEqual(santuario.precios_certificado.get(tipo_sacramento='MATRIMONIO').cuenta_contable, self.cuenta)
+        self.assertEqual(self.otra.precios_certificado.get().precio, Decimal('50'))
 
     def test_parroco_registra_y_edita_precio_en_su_capilla(self):
         self.client.force_authenticate(self.parroco)
