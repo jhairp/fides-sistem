@@ -28,7 +28,7 @@ export const Cargando: React.FC<{ texto?: string; className?: string }> = ({ tex
 const RETRASO_MS = 100; // las esperas más cortas no llegan a oscurecer la pantalla
 const MINIMO_MS = 700; // una vez visible, un aleteo completo: evita el parpadeo
 
-/** Pantalla de carga: oscurece todo y el logo aletea al centro. Va una sola vez, en `App.tsx`. */
+/** Pantalla de carga: oscurece todo y la paloma aletea al centro; el texto es solo para lectores de pantalla. Va una sola vez, en `App.tsx`. */
 export const PantallaCarga: React.FC = () => {
   const texto = useSyncExternalStore(suscribir, () => esperas.at(-1)?.texto);
   const [visible, setVisible] = useState<string>();
@@ -56,10 +56,10 @@ export const PantallaCarga: React.FC = () => {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[9000] flex flex-col items-center justify-center gap-6 bg-blue-950/85 dark:bg-black/80 pointer-events-none"
+          className="fixed inset-0 z-[9000] flex items-center justify-center bg-blue-950/85 dark:bg-black/80 pointer-events-none"
         >
-          <Logo alt="" tono="blanco" aleteo className="w-56 sm:w-72" />
-          <p className="text-lg font-medium text-white">{visible}</p>
+          <Logo variante="simbolo" alt="" tono="blanco" aleteo className="w-28 sm:w-36" />
+          <span className="sr-only">{visible}</span>
         </motion.div>
       )}
     </AnimatePresence>,
