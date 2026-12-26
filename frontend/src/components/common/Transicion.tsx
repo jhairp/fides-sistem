@@ -20,7 +20,7 @@ export const Transicion: React.FC<TransicionProps> = ({ clave, className = '', c
   return (
     <div className="relative">
       {vuelos > 0 && (
-        <div key={vuelos} onAnimationEnd={() => setVuelos(0)} aria-hidden="true" className="absolute inset-x-0 top-0 z-20 h-20 overflow-hidden pointer-events-none motion-reduce:hidden">
+        <div key={vuelos} onAnimationEnd={() => setVuelos(0)} aria-hidden="true" className="absolute inset-x-0 top-0 z-20 h-20 overflow-hidden pointer-events-none motion-reduce:hidden [body:has([data-carga])_&]:invisible">
           <div className="pt-5 animate-cruce">
             <Logo variante="simbolo" alt="" aleteo className="w-11" />
           </div>

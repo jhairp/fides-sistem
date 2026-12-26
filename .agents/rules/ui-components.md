@@ -23,7 +23,7 @@ Al construir o modificar pantallas en el frontend de FidesSystem, está **PROHIB
 - **Rótulos:** títulos, etiquetas y botones con mayúscula inicial, no en mayúsculas. Los datos se siguen guardando en MAYÚSCULAS; para mostrarlos como nombre propio se usa `nombrePropio` de `utils/texto.ts`.
 - **Barra superior y menú:** `Navbar.tsx` va en `azul` (café) con el logo en blanco, la capilla al centro (`CapillasBarra.tsx`), las notificaciones, el tema y la cuenta; `Sidebar.tsx` lleva solo las opciones. En teléfono, la cuenta pasa al menú.
 - **Logo:** siempre con `components/common/Logo.tsx`. Con la palabra, mínimo 72 px de ancho; por debajo, solo la paloma (`variante="simbolo"`).
-- **Cargas y cambios de página:** toda espera de datos usa `components/common/Cargando.tsx` (la paloma aletea) y todo cambio de pestaña va dentro de `components/common/Transicion.tsx` (la paloma cruza por arriba). Las páginas ya lo tienen desde `App.tsx`. No usar spinners ni textos sueltos de «Cargando».
+- **Cargas y cambios de página:** toda espera de datos usa `components/common/Cargando.tsx`: mientras está montado, `PantallaCarga` (una sola, en `App.tsx`) oscurece toda la pantalla y el logo aletea al centro. Todo cambio de pestaña va dentro de `components/common/Transicion.tsx` (la paloma cruza por arriba, salvo que la pantalla de carga esté abierta). Las páginas ya lo tienen desde `App.tsx`. No usar spinners ni textos sueltos de «Cargando».
 - **Arco:** la forma `rounded-t-full` sobre `ingreso` se reserva para el ingreso, el inicio y el perfil.
 - **Gráficos:** bautismos en `azul` y matrimonios en `celeste` (en modo oscuro, `blue-400` y `celeste`).
 - **Libro, folio y partida:** siempre con `components/common/Signatura.tsx`.

@@ -34,6 +34,7 @@ import { MisReservasFeature } from './features/calendarioPublico/MisReservasFeat
 import { CalendarioPublicoLayout } from './features/calendarioPublico/CalendarioPublicoLayout';
 import { getRouteRoles, getDefaultPathForRole, type UserRole } from './utils/navigationConfig';
 import { Transicion } from './components/common/Transicion';
+import { PantallaCarga } from './components/common/Cargando';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -147,6 +148,7 @@ export const App: React.FC = () => {
         <BrowserRouter>
           <MainLayout />
         </BrowserRouter>
+        <PantallaCarga />
       </AuthProvider>
     </ThemeProvider>
   );
