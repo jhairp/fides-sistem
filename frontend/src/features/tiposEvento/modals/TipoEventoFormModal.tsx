@@ -8,13 +8,17 @@ import { CATEGORIAS_TIPO as CATEGORIAS } from '../../eventos/calendario';
 
 interface Props {
   tipo: TipoEvento | null; // null = nuevo
+  /** Desde una capilla: el precio es el suyo y no se ven el código ni el alcance */
+  enCapilla?: boolean;
+  /** Otras capillas usan el tipo: solo se cambian el precio y la duración */
+  compartido?: boolean;
   guardando: boolean;
   error: string;
   onClose: () => void;
   onSubmit: (datos: Partial<TipoEvento>) => void;
 }
 
-export const TipoEventoFormModal: React.FC<Props> = ({ tipo, guardando, error, onClose, onSubmit }) => {
+export const TipoEventoFormModal: React.FC<Props> = ({ tipo, enCapilla = false, compartido = false, guardando, error, onClose, onSubmit }) => {
   const [d, setD] = useState({
     codigo: tipo?.codigo || '',
     nombre: tipo?.nombre || '',
@@ -50,21 +54,26 @@ export const TipoEventoFormModal: React.FC<Props> = ({ tipo, guardando, error, o
         </h3>
         {error && <p className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 whitespace-pre-line normal-case">{error}</p>}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
+        {compartido && (
+          <p className="p-3 rounded-xl bg-bruma dark:bg-slate-800 text-sm font-normal normal-case text-slate-700 dark:text-slate-300">
+            Otras capillas también usan este tipo: aquí solo puede cambiar el precio y la duración en esta capilla.
+          </p>
+        )}
+        <div className={enCapilla ? '' : 'grid grid-cols-2 gap-3'}>
+          {!enCapilla && <div>
             <label className={labelCls}>CÓDIGO *</label>
             <input required disabled={!!tipo} value={d.codigo} placeholder="MISA_DIFUNTO"
               onChange={(e) => set('codigo', e.target.value.toUpperCase().replace(/\s+/g, '_'))} className={`${inputCls} disabled:opacity-60`} />
-          </div>
+          </div>}
           <div>
             <label className={labelCls}>NOMBRE *</label>
-            <input required value={d.nombre} onChange={(e) => set('nombre', e.target.value.toUpperCase())} className={inputCls} />
+            <input required maxLength={120} disabled={compartido} value={d.nombre} onChange={(e) => set('nombre', e.target.value.toUpperCase())} className={`${inputCls} disabled:opacity-60`} />
           </div>
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className={labelCls}>CATEGORÍA</label>
-            <select value={d.categoria} onChange={(e) => set('categoria', e.target.value)} className={inputCls}>
+            <select disabled={compartido} value={d.categoria} onChange={(e) => set('categoria', e.target.value)} className={`${inputCls} disabled:opacity-60`}>
               {CATEGORIAS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
             </select>
           </div>
@@ -73,26 +82,26 @@ export const TipoEventoFormModal: React.FC<Props> = ({ tipo, guardando, error, o
             <input type="number" min={1} max={720} value={d.duracion_minutos} onChange={(e) => set('duracion_minutos', e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className={labelCls}>PRECIO BASE (BS)</label>
+            <label className={labelCls}>{enCapilla ? 'PRECIO (BS)' : 'PRECIO BASE (BS)'}</label>
             <input type="number" min={0} step="0.01" value={d.precio_base} onChange={(e) => set('precio_base', e.target.value)} className={inputCls} />
           </div>
         </div>
-        <div>
-          <label className={labelCls}>CUENTA DE INGRESO {tipo ? '' : '*'}</label>
-          <SelectBuscador value={d.cuenta_contable} onChange={(v) => set('cuenta_contable', v)} required={!tipo} className={inputCls}
+        {!compartido && <div>
+          <label className={labelCls}>CUENTA DE INGRESO {tipo || enCapilla ? '' : '*'}</label>
+          <SelectBuscador value={d.cuenta_contable} onChange={(v) => set('cuenta_contable', v)} required={!tipo && !enCapilla} className={inputCls}
             placeholder="SIN CUENTA: VA A 1.1.14 DONACIÓN" opciones={cuentas.map((c) => ({ value: c.id, label: `${c.codigo} ${c.nombre}` }))} />
-        </div>
-        <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+        </div>}
+        {!enCapilla && <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={d.es_comun} onChange={(e) => set('es_comun', e.target.checked)} className="w-4 h-4 accent-blue-600" />
           COMÚN A TODAS LAS CAPILLAS (SI NO, ES ESPECÍFICO Y SE HABILITA POR CAPILLA)
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
+        </label>}
+        {!compartido && <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={d.admite_varias_intenciones} onChange={(e) => set('admite_varias_intenciones', e.target.checked)} className="w-4 h-4 accent-blue-600" />
           ADMITE VARIAS INTENCIONES EN EL MISMO HORARIO (SIN CUPO MÁXIMO)
-        </label>
-        <p className="text-[10px] text-slate-500 normal-case">
+        </label>}
+        {!enCapilla && <p className="text-[10px] text-slate-500 normal-case">
           El precio base se usa al habilitar el tipo en una capilla; luego cada capilla tiene su propio precio. Un tipo común se habilita en todas las capillas activas al guardarlo.
-        </p>
+        </p>}
 
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Cancelar</button>

@@ -513,6 +513,9 @@ export interface TipoEventoCapilla {
   duracion_minutos: number | null;
   duracion_efectiva: number;
   estado: EstadoTipoEvento;
+  cuenta_contable: string | null;
+  /** Solo lo ofrece esta capilla: se puede cambiar su nombre y categoría sin afectar a otras */
+  tipo_propio: boolean;
 }
 export type EstadoEvento = 'PROGRAMADO' | 'CELEBRADO' | 'CANCELADO';
 

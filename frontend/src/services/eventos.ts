@@ -35,7 +35,7 @@ export const eventosService = {
 const TIPOS = '/liturgia/tipos-evento/';
 const OFERTAS = '/liturgia/tipos-evento-capilla/';
 
-// Catálogo de tipos de evento y precios por capilla (escritura: solo SUPERADMIN/ADMINISTRADOR, lo valida el backend)
+// Catálogo general: solo SUPERADMIN/ADMINISTRADOR. Tipos y precios de una capilla: también su RECTOR (lo valida el backend)
 export const tiposEventoService = {
   listar: async (): Promise<TipoEvento[]> => (await apiClient.get(TIPOS)).data,
   guardar: async (t: Partial<TipoEvento>, id?: string): Promise<TipoEvento> =>
@@ -50,6 +50,12 @@ export const tiposEventoService = {
     (await apiClient.post(OFERTAS, { capilla, tipo_evento, precio })).data,
   editarOferta: async (id: string, datos: Partial<Pick<TipoEventoCapilla, 'precio' | 'duracion_minutos'>>): Promise<TipoEventoCapilla> =>
     (await apiClient.patch(`${OFERTAS}${id}/`, datos)).data,
+  /** Tipo nuevo que solo ofrece esa capilla */
+  crearEnCapilla: async (capilla: string, t: Partial<TipoEvento>): Promise<TipoEventoCapilla> =>
+    (await apiClient.post(`${OFERTAS}nuevo-tipo/`, { ...t, capilla })).data,
+  /** Cambia un tipo propio de la capilla (`tipo_propio`) */
+  editarTipoPropio: async (oferta: string, t: Partial<TipoEvento>): Promise<TipoEventoCapilla> =>
+    (await apiClient.patch(`${OFERTAS}${oferta}/tipo/`, t)).data,
   cambiarEstadoOferta: async (o: TipoEventoCapilla) =>
     o.estado === 'INACTIVO' ? apiClient.patch(`${OFERTAS}${o.id}/`, { estado: 'ACTIVO' }) : apiClient.delete(`${OFERTAS}${o.id}/`),
 };

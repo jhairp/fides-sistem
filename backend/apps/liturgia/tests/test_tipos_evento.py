@@ -1,4 +1,7 @@
 """Catálogo de tipos de evento y su oferta por capilla: permisos, baja lógica, unicidad, datos iniciales y migración."""
+from importlib import import_module
+
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db.migrations.executor import MigrationExecutor
@@ -14,6 +17,7 @@ from apps.sacramentos.models import CapillaModel, ParroquiaModel
 URL_TIPOS = '/api/liturgia/tipos-evento/'
 URL_OFERTAS = '/api/liturgia/tipos-evento-capilla/'
 User = get_user_model()
+migracion_precios = import_module('apps.liturgia.migrations.0019_precios_por_capilla')
 
 
 def usuario(nombre, rol, capilla=None):
@@ -34,6 +38,7 @@ class TiposEventoTests(APITestCase):
         catalogo()
         cls.admin = usuario('admin', 'ADMINISTRADOR')
         cls.parroco = usuario('parroco', 'PARROCO', cls.rita)
+        cls.rector = usuario('rector', 'RECTOR', cls.rita)
         cls.secretario = usuario('secretario', 'SECRETARIO', cls.rita)
         cls.feligres = usuario('feligres', 'FELIGRES')
 
@@ -48,10 +53,73 @@ class TiposEventoTests(APITestCase):
         catalogo()  # idempotente
         self.assertEqual(TipoEventoCapillaModel.objects.count(), 21)
 
-    def test_anonimo_401_y_lectura_para_autenticados(self):
+    def test_catalogo_general_solo_lo_ve_la_administracion(self):
         self.assertEqual(self.client.get(URL_TIPOS).status_code, status.HTTP_401_UNAUTHORIZED)
-        self.client.force_authenticate(self.secretario)
+        for u in (self.rector, self.parroco, self.secretario, self.feligres):
+            self.client.force_authenticate(u)
+            self.assertEqual(self.client.get(URL_TIPOS).status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.admin)
         self.assertEqual(len(self.client.get(URL_TIPOS).data), 11)
+
+    def test_rector_edita_precio_y_estado_solo_en_su_capilla(self):
+        self.client.force_authenticate(self.rector)
+        propia, ajena = oferta(self.rita, 'MISA_SALUD'), oferta(self.gran_poder, 'MISA_SALUD')
+        r = self.client.patch(f'{URL_OFERTAS}{propia}/', {'precio': '300'}, format='json')
+        self.assertEqual((r.status_code, r.data['precio']), (status.HTTP_200_OK, '300.00'))
+        self.assertEqual(self.client.delete(f'{URL_OFERTAS}{propia}/').data['estado'], 'INACTIVO')
+        self.assertEqual(self.client.patch(f'{URL_OFERTAS}{ajena}/', {'precio': '1'}, format='json').status_code,
+                         status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.delete(f'{URL_OFERTAS}{ajena}/').status_code, status.HTTP_404_NOT_FOUND)
+        # El tipo es de todas: su nombre no se cambia desde una capilla
+        self.assertFalse(r.data['tipo_propio'])
+        self.assertEqual(self.client.patch(f'{URL_OFERTAS}{propia}/tipo/', {'nombre': 'X'}, format='json').status_code,
+                         status.HTTP_400_BAD_REQUEST)
+        # Habilitar tipos del catálogo general es de la administración
+        prestes = TipoEventoModel.objects.get(codigo='MISA_PRESTES_MAYORES')
+        r = self.client.post(URL_OFERTAS, {'capilla': str(self.rita.id), 'tipo_evento': str(prestes.id)}, format='json')
+        self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_rector_crea_y_edita_tipos_de_su_capilla(self):
+        url = f'{URL_OFERTAS}nuevo-tipo/'
+        datos = {'capilla': str(self.rita.id), 'nombre': 'misa de aspirantes', 'precio_base': '80', 'es_comun': True}
+        for u in (self.parroco, self.secretario, self.feligres):
+            self.client.force_authenticate(u)
+            self.assertEqual(self.client.post(url, datos, format='json').status_code, status.HTTP_403_FORBIDDEN)
+        self.client.force_authenticate(self.rector)
+        self.assertEqual(self.client.post(url, {**datos, 'capilla': str(self.gran_poder.id)}, format='json').status_code,
+                         status.HTTP_403_FORBIDDEN)
+        for mal in ({'nombre': ''}, {'capilla': 'x'}, {'precio_base': '-1'}):
+            self.assertEqual(self.client.post(url, {**datos, **mal}, format='json').status_code, status.HTTP_400_BAD_REQUEST)
+        r = self.client.post(url, datos, format='json')
+        self.assertEqual(r.status_code, status.HTTP_201_CREATED, r.data)
+        self.assertEqual((r.data['tipo_nombre'], r.data['tipo_codigo'], r.data['precio'], r.data['es_comun'], r.data['tipo_propio']),
+                         ('MISA DE ASPIRANTES', 'MISA_DE_ASPIRANTES', '80.00', False, True))
+        self.assertEqual(TipoEventoCapillaModel.objects.filter(tipo_evento_id=r.data['tipo_evento']).count(), 1)
+        self.assertEqual(self.client.post(url, datos, format='json').data['tipo_codigo'], 'MISA_DE_ASPIRANTES_2')
+        editar = f"{URL_OFERTAS}{r.data['id']}/tipo/"
+        e = self.client.patch(editar, {'nombre': 'misa nueva', 'precio_base': '90'}, format='json')
+        self.assertEqual((e.status_code, e.data['tipo_nombre'], e.data['precio']), (status.HTTP_200_OK, 'MISA NUEVA', '90.00'))
+        # Si la administración lo ofrece en otra capilla, el rector ya no cambia el tipo
+        TipoEventoCapillaModel.objects.create(capilla=self.gran_poder, tipo_evento_id=r.data['tipo_evento'])
+        self.assertEqual(self.client.patch(editar, {'nombre': 'OTRA'}, format='json').status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_migracion_de_precios_de_santisima_trinidad_y_santuario(self):
+        sede = CapillaModel.objects.create(nombre='SANTÍSIMA TRINIDAD', parroquia=self.parroquia, es_sede_principal=True)
+        catalogo()
+        migracion_precios.aplicar(apps, None)
+        migracion_precios.aplicar(apps, None)  # idempotente
+        activas = {o.tipo_evento.nombre: int(o.precio) for o in
+                   TipoEventoCapillaModel.objects.select_related('tipo_evento').filter(capilla=sede, estado='ACTIVO')}
+        self.assertEqual(activas, {
+            'BAUTISMO': 350, 'CONFIRMACIÓN PARA ADULTO': 200, 'BAUTIZO Y CONFIRMACIÓN PARA ADULTOS': 350,
+            'MISA DE DIFUNTO INDIVIDUAL': 120, 'MISA COMUNITARIA POR INTENCIÓN': 20, 'MISA DE PRESTES MAYORES': 600,
+            'MISA DE SALUD': 350, 'PRIMERA COMUNIÓN': 50})
+        santuario = dict(TipoEventoCapillaModel.objects.filter(capilla=self.gran_poder, estado='ACTIVO')
+                         .values_list('tipo_evento__codigo', 'precio'))
+        self.assertEqual({k: int(v) for k, v in santuario.items()}, {
+            'BAUTISMO': 350, 'MATRIMONIO': 500, 'MISA_DIFUNTO': 120, 'MISA_FIESTA': 500, 'MISA_PRESTES_MAYORES': 500,
+            'MISA_SALUD': 300})
+        self.assertFalse(TipoEventoCapillaModel.objects.filter(estado='ACTIVO', precio=0).exists())
 
     def test_solo_admin_crea_edita_y_da_de_baja_tipos(self):
         tipo = TipoEventoModel.objects.get(codigo='OTRO')

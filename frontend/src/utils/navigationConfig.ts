@@ -197,7 +197,7 @@ export const NAV_SECTIONS: NavSection[] = [
         path: '/tipos-evento',
         label: 'Tipos de evento',
         icon: Tags,
-        roles: ['SUPERADMIN', 'ADMINISTRADOR']
+        roles: ['SUPERADMIN', 'ADMINISTRADOR', 'RECTOR']
       }
     ]
   },

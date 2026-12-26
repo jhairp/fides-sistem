@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from django.utils.text import slugify
 
 from apps.liturgia.domain.evento import orden_celebrantes
 from apps.liturgia.domain.publico import ROLES_CLERO, faltantes_calendario
@@ -158,6 +159,16 @@ def ofrecer_tipos(tipos, capillas):
 def ofrecer_tipos_comunes(capilla):
     """Al crear una capilla: se le ofrecen los tipos comunes activos."""
     ofrecer_tipos(TipoEventoModel.objects.filter(es_comun=True, estado='ACTIVO'), [capilla])
+
+
+def codigo_libre(nombre):
+    """Código para un tipo creado desde una capilla: MISA DE ASPIRANTES -> MISA_DE_ASPIRANTES (o _2, _3... si ya existe)."""
+    base = slugify(nombre).replace('-', '_').upper()[:36] or 'TIPO'
+    usados = set(TipoEventoModel.objects.filter(codigo__startswith=base).values_list('codigo', flat=True))
+    codigo, n = base, 2
+    while codigo in usados:
+        codigo, n = f'{base}_{n}', n + 1
+    return codigo
 
 
 def _dias(inicio, fin):

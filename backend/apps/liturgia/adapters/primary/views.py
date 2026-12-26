@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Exists, OuterRef, Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework.exceptions import PermissionDenied
@@ -16,7 +16,7 @@ from apps.authentication.permissions import (
 from apps.liturgia.adapters.secondary.intercambios import (
     ROLES_CELEBRANTES, DjangoIntercambioRepository, eventos_nuevos, intercambios_vigentes, marcar_eventos_vistos,
 )
-from apps.liturgia.adapters.secondary.repositories import capillas_publicas, ofrecer_tipos
+from apps.liturgia.adapters.secondary.repositories import capillas_publicas, codigo_libre, ofrecer_tipos
 from apps.liturgia.domain.evento import EventoError, EventoNoEncontradoError, SinJurisdiccionEventoError
 from apps.liturgia.domain.horarios import BloqueoConEventosError
 from apps.liturgia.factories import (
@@ -33,6 +33,7 @@ from apps.liturgia.models import (
 )
 from apps.sacramentos.models import CapillaModel
 from .serializers import (
+    CapillaActivaSerializer,
     CancelarEventoSerializer, EventoAsignadoSerializer, EventoEscrituraSerializer, EventoPublicoSerializer, EventoSerializer,
     TipoEventoCapillaSerializer, TipoEventoSerializer, BloqueoSerializer, HorarioAtencionSerializer, HorarioMisaSerializer,
     EventosVistosSerializer, IntercambioSerializer, PedirIntercambioSerializer, AnularPagoSerializer, PagoCrearSerializer, PagoSerializer, ReservaCrearSerializer, ReservaEditarSerializer,
@@ -43,8 +44,10 @@ from .serializers import (
 # una capilla (decisión 2026-12-24); los horarios los consulta en el calendario público.
 ROLES_ESCRITURA = ROLES_GOBIERNO | {'SECRETARIO'}
 ROLES_LECTURA = ROLES_ESCRITURA | {'FELIGRES'}
-# Catálogo de tipos de evento y precios por capilla: solo administración (role-permissions.md)
+# Catálogo general de tipos de evento: solo administración, también para verlo (role-permissions.md)
 ROLES_CATALOGO = {'SUPERADMIN', 'ADMINISTRADOR'}
+# Tipos y precios de una capilla: administración en todas; el rector en las suyas (decisión 2026-12-25)
+ROLES_OFERTAS = ROLES_CATALOGO | {'RECTOR'}
 # Horarios, grilla de misas y bloqueos: administración en todo; párroco y rector en sus capillas
 ROLES_HORARIOS = ROLES_GOBIERNO
 MAX_DIAS_DISPONIBILIDAD = 31
@@ -286,13 +289,13 @@ class _BajaLogicaMixin:
 
 class TipoEventoViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
     """
-    Catálogo general de tipos de evento. Lectura: cualquier autenticado (?estado=, ?es_comun=true|false, ?search=).
-    Crear/editar/dar de baja: SUPERADMIN y ADMINISTRADOR. Dar de baja solo deja de ofrecerlo; los eventos se conservan.
+    Catálogo general de tipos de evento (?estado=, ?es_comun=true|false, ?search=).
+    Ver, crear, editar y dar de baja: SUPERADMIN y ADMINISTRADOR. Dar de baja solo deja de ofrecerlo; los eventos se conservan.
     Un tipo común nuevo (o que pasa a común) se ofrece en todas las capillas activas con su precio base.
     """
     serializer_class = TipoEventoSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
-    roles_escritura = ROLES_CATALOGO
+    roles_lectura = roles_escritura = ROLES_CATALOGO
     roles_por_accion = {'destroy': ROLES_CATALOGO}
     pagination_class = None
     filter_backends = [filters.SearchFilter]
@@ -325,18 +328,59 @@ class TipoEventoCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
     """
     Tipos de evento que ofrece cada capilla, con su precio. ?capilla=, ?estado=.
     Lectura: personal en su jurisdicción; FELIGRES ve las ofertas activas de todas las capillas.
-    Crear/editar precio/dar de baja: SUPERADMIN y ADMINISTRADOR.
+    Editar precio y duración, y dar de baja: SUPERADMIN y ADMINISTRADOR; RECTOR en sus capillas.
+    POST (habilitar un tipo del catálogo): solo SUPERADMIN y ADMINISTRADOR.
+    POST nuevo-tipo/ {capilla, nombre, precio_base, ...}: crea un tipo que solo ofrece esa capilla.
+    PATCH {id}/tipo/ {nombre, categoria, ...}: cambia el tipo; solo si ninguna otra capilla lo ofrece (`tipo_propio`).
     """
     serializer_class = TipoEventoCapillaSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
     roles_lectura = ROLES_LECTURA
-    roles_escritura = ROLES_CATALOGO
-    roles_por_accion = {'destroy': ROLES_CATALOGO}
+    roles_escritura = ROLES_OFERTAS
+    roles_por_accion = {'destroy': ROLES_OFERTAS, 'create': ROLES_CATALOGO}
     pagination_class = None
+    CAMPOS_TIPO = ('nombre', 'categoria', 'duracion_minutos', 'admite_varias_intenciones', 'precio_base', 'cuenta_contable')
+
+    def _datos_tipo(self):
+        return {c: self.request.data[c] for c in self.CAMPOS_TIPO if c in self.request.data}
+
+    @action(detail=False, methods=['post'], url_path='nuevo-tipo')
+    def nuevo_tipo(self, request):
+        c = CapillaActivaSerializer(data=request.data)
+        c.is_valid(raise_exception=True)
+        capilla = c.validated_data['capilla']
+        ids = capillas_en_jurisdiccion(request.user)
+        if ids is not None and str(capilla.id) not in ids:
+            raise PermissionDenied("No tiene jurisdicción sobre la capilla indicada.")
+        s = TipoEventoSerializer(data={**self._datos_tipo(), 'es_comun': False,
+                                       'codigo': codigo_libre(str(request.data.get('nombre') or ''))})
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            tipo = s.save()
+            oferta = TipoEventoCapillaModel.objects.create(capilla=capilla, tipo_evento=tipo, precio=tipo.precio_base)
+        return Response(self.get_serializer(oferta).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['patch'])
+    def tipo(self, request, pk=None):
+        oferta = self.get_object()
+        if oferta.tipo_evento.es_comun or oferta.tipo_compartido():
+            return Response({'detail': 'Otras capillas usan este tipo: aquí solo puede cambiar su precio y duración.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        s = TipoEventoSerializer(oferta.tipo_evento, data=self._datos_tipo(), partial=True)
+        s.is_valid(raise_exception=True)
+        with transaction.atomic():
+            tipo = s.save()
+            if 'precio_base' in s.validated_data:
+                oferta.precio = tipo.precio_base
+            if 'duracion_minutos' in s.validated_data:
+                oferta.duracion_minutos = None  # rige la del tipo
+            oferta.save(update_fields=['precio', 'duracion_minutos', 'updated_at'])
+        return Response(self.get_serializer(oferta).data)
 
     def get_queryset(self):
         user = self.request.user
-        qs = TipoEventoCapillaModel.objects.select_related('capilla', 'tipo_evento')
+        qs = TipoEventoCapillaModel.objects.select_related('capilla', 'tipo_evento').annotate(compartido=Exists(
+            TipoEventoCapillaModel.objects.filter(tipo_evento=OuterRef('tipo_evento')).exclude(pk=OuterRef('pk'))))
         if _es_feligres(user):
             qs = qs.filter(estado='ACTIVO', tipo_evento__estado='ACTIVO', capilla__estado='ACTIVA')
         else:

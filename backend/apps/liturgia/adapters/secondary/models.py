@@ -53,6 +53,9 @@ class TipoEventoCapillaModel(BaseModel):
     def duracion_efectiva(self):
         return self.duracion_minutos or self.tipo_evento.duracion_minutos
 
+    def tipo_compartido(self):
+        return TipoEventoCapillaModel.objects.filter(tipo_evento_id=self.tipo_evento_id).exclude(pk=self.pk).exists()
+
 
 class EventoLiturgicoModel(BaseModel):
     """Misa o celebración agendada en una capilla; las intenciones y solicitudes son reservas. Sin borrado físico: se cancela."""

@@ -4,6 +4,7 @@ import type { Capilla, TipoEvento } from '../../domain/types';
 import { tiposEventoService } from '../../services/eventos';
 import { institucionService } from '../../services/institucion';
 import { mensajeErrorApi } from '../../services/bautismos';
+import { useAuth } from '../../hooks/useAuth';
 import { useActionAlert } from '../../hooks/useActionAlert';
 import ActionOverlay from '../../components/common/ActionOverlay';
 import TopAlert from '../../components/common/TopAlert';
@@ -19,9 +20,14 @@ import { Transicion } from '../../components/common/Transicion';
 
 type Pestana = 'catalogo' | 'capillas';
 
-/** Catálogo de tipos de evento y precios por capilla. Solo SUPERADMIN/ADMINISTRADOR (el backend lo exige). */
+const ROLES_ADMIN = ['SUPERADMIN', 'ADMINISTRADOR'];
+
+/** Catálogo general (solo administración) y tipos y precios por capilla (también el rector, en las suyas). Lo exige el backend. */
 export const TiposEventoFeature: React.FC = () => {
-  const [pestana, setPestana] = useState<Pestana>('catalogo');
+  const { user } = useAuth();
+  const esAdmin = !!user && (user.is_superuser || ROLES_ADMIN.includes(user.role || ''));
+  const [elegida, setPestana] = useState<Pestana>('catalogo');
+  const pestana: Pestana = esAdmin ? elegida : 'capillas';
   const [tipos, setTipos] = useState<TipoEvento[]>([]);
   const [capillas, setCapillas] = useState<Capilla[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,12 +46,13 @@ export const TiposEventoFeature: React.FC = () => {
       .finally(() => setLoading(false)),
     [triggerAlert]);
 
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => { if (esAdmin) cargar(); }, [cargar, esAdmin]);
   useEffect(() => {
+    const mias = new Set((user?.capillas || []).map((c) => c.id));
     institucionService.getCapillas()
-      .then((c) => setCapillas(c.filter((x) => x.estado === 'ACTIVA').sort((a, b) => a.nombre.localeCompare(b.nombre))))
+      .then((c) => setCapillas(c.filter((x) => x.estado === 'ACTIVA' && (esAdmin || mias.has(x.id))).sort((a, b) => a.nombre.localeCompare(b.nombre))))
       .catch(() => setCapillas([]));
-  }, []);
+  }, [user, esAdmin]);
 
   const guardar = async (datos: Partial<TipoEvento>) => {
     setGuardando(true);
@@ -116,7 +123,8 @@ export const TiposEventoFeature: React.FC = () => {
 
       <FeatureHeader
         title="TIPOS DE EVENTO"
-        description="Catálogo de misas y celebraciones, y el precio que cobra cada capilla."
+        description={esAdmin ? 'Catálogo de misas y celebraciones, y el precio que cobra cada capilla.'
+          : 'Misas y celebraciones de su capilla, con su precio.'}
         icon={Tags}
         action={pestana === 'catalogo' ? (
           <button onClick={() => { setError(''); setModal({ tipo: null }); }}
@@ -126,14 +134,14 @@ export const TiposEventoFeature: React.FC = () => {
         ) : undefined}
       />
 
-      <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 w-fit">
+      {esAdmin && <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 w-fit">
         {([['catalogo', 'CATÁLOGO GENERAL'], ['capillas', 'PRECIOS POR CAPILLA']] as [Pestana, string][]).map(([p, label]) => (
           <button key={p} onClick={() => setPestana(p)}
             className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase cursor-pointer transition-all ${pestana === p ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 shadow' : 'text-slate-500'}`}>
             {label}
           </button>
         ))}
-      </div>
+      </div>}
 
       <Transicion clave={pestana} className="space-y-4">
       {pestana === 'catalogo' ? (

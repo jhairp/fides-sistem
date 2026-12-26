@@ -61,6 +61,10 @@ class TipoEventoSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class CapillaActivaSerializer(serializers.Serializer):
+    capilla = serializers.PrimaryKeyRelatedField(queryset=CapillaModel.objects.filter(estado='ACTIVA'))
+
+
 class TipoEventoCapillaSerializer(serializers.ModelSerializer):
     capilla_nombre = serializers.ReadOnlyField(source='capilla.nombre')
     tipo_codigo = serializers.ReadOnlyField(source='tipo_evento.codigo')
@@ -70,11 +74,19 @@ class TipoEventoCapillaSerializer(serializers.ModelSerializer):
     admite_varias_intenciones = serializers.ReadOnlyField(source='tipo_evento.admite_varias_intenciones')
     tipo_estado = serializers.ReadOnlyField(source='tipo_evento.estado')
     duracion_efectiva = serializers.ReadOnlyField()
+    cuenta_contable = serializers.ReadOnlyField(source='tipo_evento.cuenta_contable_id')
+    tipo_propio = serializers.SerializerMethodField()
+
+    def get_tipo_propio(self, obj):
+        """El tipo es solo de esta capilla: cambiar su nombre o categoría no afecta a otras."""
+        compartido = getattr(obj, 'compartido', None)  # anotado en el listado
+        return not obj.tipo_evento.es_comun and not (obj.tipo_compartido() if compartido is None else compartido)
 
     class Meta:
         model = TipoEventoCapillaModel
         fields = ['id', 'capilla', 'capilla_nombre', 'tipo_evento', 'tipo_codigo', 'tipo_nombre', 'categoria', 'es_comun',
-                  'admite_varias_intenciones', 'tipo_estado', 'precio', 'duracion_minutos', 'duracion_efectiva', 'estado']
+                  'admite_varias_intenciones', 'tipo_estado', 'precio', 'duracion_minutos', 'duracion_efectiva', 'estado',
+                  'cuenta_contable', 'tipo_propio']
 
     def validate_precio(self, valor):
         return _no_negativo(valor)
