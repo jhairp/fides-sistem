@@ -7,7 +7,7 @@ interface LogoProps {
   alt?: string;
   /** `auto` pasa a blanco en modo oscuro; `color` es siempre café (fondos claros) y `blanco`, siempre blanco (fondo café). */
   tono?: 'auto' | 'color' | 'blanco';
-  /** La paloma aletea (cargas y cambios de página); se queda quieta si la persona pidió menos movimiento. */
+  /** La paloma aletea (pantalla de carga); se queda quieta si la persona pidió menos movimiento. */
   aleteo?: boolean;
   className?: string;
 }
