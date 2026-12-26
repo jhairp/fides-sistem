@@ -82,7 +82,7 @@ class TiposEventoTests(APITestCase):
     def test_rector_crea_y_edita_tipos_de_su_capilla(self):
         url = f'{URL_OFERTAS}nuevo-tipo/'
         datos = {'capilla': str(self.rita.id), 'nombre': 'misa de aspirantes', 'precio_base': '80', 'es_comun': True}
-        for u in (self.parroco, self.secretario, self.feligres):
+        for u in (self.secretario, self.feligres):
             self.client.force_authenticate(u)
             self.assertEqual(self.client.post(url, datos, format='json').status_code, status.HTTP_403_FORBIDDEN)
         self.client.force_authenticate(self.rector)
@@ -102,6 +102,19 @@ class TiposEventoTests(APITestCase):
         # Si la administración lo ofrece en otra capilla, el rector ya no cambia el tipo
         TipoEventoCapillaModel.objects.create(capilla=self.gran_poder, tipo_evento_id=r.data['tipo_evento'])
         self.assertEqual(self.client.patch(editar, {'nombre': 'OTRA'}, format='json').status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_parroco_gestiona_los_tipos_solo_de_su_capilla(self):
+        self.client.force_authenticate(self.parroco)
+        propia, ajena = oferta(self.rita, 'BAUTISMO'), oferta(self.gran_poder, 'BAUTISMO')
+        r = self.client.patch(f'{URL_OFERTAS}{propia}/', {'precio': '310'}, format='json')
+        self.assertEqual((r.status_code, r.data['precio']), (status.HTTP_200_OK, '310.00'))
+        self.assertEqual(self.client.delete(f'{URL_OFERTAS}{propia}/').data['estado'], 'INACTIVO')
+        self.assertEqual(self.client.patch(f'{URL_OFERTAS}{ajena}/', {'precio': '1'}, format='json').status_code,
+                         status.HTTP_404_NOT_FOUND)
+        for capilla, codigo in ((self.rita, status.HTTP_201_CREATED), (self.gran_poder, status.HTTP_403_FORBIDDEN)):
+            r = self.client.post(f'{URL_OFERTAS}nuevo-tipo/', {'capilla': str(capilla.id), 'nombre': 'NUEVA', 'precio_base': '50'},
+                                 format='json')
+            self.assertEqual(r.status_code, codigo, r.data)
 
     def test_migracion_de_precios_de_santisima_trinidad_y_santuario(self):
         sede = CapillaModel.objects.create(nombre='SANTÍSIMA TRINIDAD', parroquia=self.parroquia, es_sede_principal=True)
@@ -123,7 +136,7 @@ class TiposEventoTests(APITestCase):
 
     def test_solo_admin_crea_edita_y_da_de_baja_tipos(self):
         tipo = TipoEventoModel.objects.get(codigo='OTRO')
-        for u in (self.parroco, self.secretario, self.feligres):
+        for u in (self.rector, self.parroco, self.secretario, self.feligres):
             self.client.force_authenticate(u)
             self.assertEqual(self.client.post(URL_TIPOS, {'codigo': 'X', 'nombre': 'X'}, format='json').status_code,
                              status.HTTP_403_FORBIDDEN)
@@ -163,9 +176,9 @@ class TiposEventoTests(APITestCase):
         self.assertEqual(self.client.post(URL_OFERTAS, {'capilla': str(self.rita.id)}, format='json').status_code,
                          status.HTTP_400_BAD_REQUEST)
 
-    def test_solo_admin_edita_precios_y_lectura_por_jurisdiccion(self):
+    def test_secretario_y_feligres_no_editan_precios_y_lectura_por_jurisdiccion(self):
         fila = oferta(self.rita, 'MISA_SALUD')
-        for u in (self.parroco, self.secretario, self.feligres):
+        for u in (self.secretario, self.feligres):
             self.client.force_authenticate(u)
             self.assertEqual(self.client.patch(f'{URL_OFERTAS}{fila}/', {'precio': '1'}, format='json').status_code,
                              status.HTTP_403_FORBIDDEN)

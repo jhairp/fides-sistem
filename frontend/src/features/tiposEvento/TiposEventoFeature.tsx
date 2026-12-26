@@ -22,7 +22,7 @@ type Pestana = 'catalogo' | 'capillas';
 
 const ROLES_ADMIN = ['SUPERADMIN', 'ADMINISTRADOR'];
 
-/** Catálogo general (solo administración) y tipos y precios por capilla (también el rector, en las suyas). Lo exige el backend. */
+/** Catálogo general (solo administración) y tipos y precios por capilla (también párroco y rector, en las suyas). Lo exige el backend. */
 export const TiposEventoFeature: React.FC = () => {
   const { user } = useAuth();
   const esAdmin = !!user && (user.is_superuser || ROLES_ADMIN.includes(user.role || ''));

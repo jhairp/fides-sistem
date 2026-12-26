@@ -35,7 +35,7 @@ export const eventosService = {
 const TIPOS = '/liturgia/tipos-evento/';
 const OFERTAS = '/liturgia/tipos-evento-capilla/';
 
-// Catálogo general: solo SUPERADMIN/ADMINISTRADOR. Tipos y precios de una capilla: también su RECTOR (lo valida el backend)
+// Catálogo general: solo SUPERADMIN/ADMINISTRADOR. Tipos y precios de una capilla: también su PARROCO o RECTOR (lo valida el backend)
 export const tiposEventoService = {
   listar: async (): Promise<TipoEvento[]> => (await apiClient.get(TIPOS)).data,
   guardar: async (t: Partial<TipoEvento>, id?: string): Promise<TipoEvento> =>

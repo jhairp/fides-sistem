@@ -46,8 +46,8 @@ ROLES_ESCRITURA = ROLES_GOBIERNO | {'SECRETARIO'}
 ROLES_LECTURA = ROLES_ESCRITURA | {'FELIGRES'}
 # Catálogo general de tipos de evento: solo administración, también para verlo (role-permissions.md)
 ROLES_CATALOGO = {'SUPERADMIN', 'ADMINISTRADOR'}
-# Tipos y precios de una capilla: administración en todas; el rector en las suyas (decisión 2026-12-25)
-ROLES_OFERTAS = ROLES_CATALOGO | {'RECTOR'}
+# Tipos y precios de una capilla: administración en todas; párroco y rector en las suyas (decisiones 2026-12-25 y 26)
+ROLES_OFERTAS = ROLES_CATALOGO | {'PARROCO', 'RECTOR'}
 # Horarios, grilla de misas y bloqueos: administración en todo; párroco y rector en sus capillas
 ROLES_HORARIOS = ROLES_GOBIERNO
 MAX_DIAS_DISPONIBILIDAD = 31
@@ -328,7 +328,7 @@ class TipoEventoCapillaViewSet(_BajaLogicaMixin, viewsets.ModelViewSet):
     """
     Tipos de evento que ofrece cada capilla, con su precio. ?capilla=, ?estado=.
     Lectura: personal en su jurisdicción; FELIGRES ve las ofertas activas de todas las capillas.
-    Editar precio y duración, y dar de baja: SUPERADMIN y ADMINISTRADOR; RECTOR en sus capillas.
+    Editar precio y duración, y dar de baja: SUPERADMIN y ADMINISTRADOR; PARROCO y RECTOR en sus capillas.
     POST (habilitar un tipo del catálogo): solo SUPERADMIN y ADMINISTRADOR.
     POST nuevo-tipo/ {capilla, nombre, precio_base, ...}: crea un tipo que solo ofrece esa capilla.
     PATCH {id}/tipo/ {nombre, categoria, ...}: cambia el tipo; solo si ninguna otra capilla lo ofrece (`tipo_propio`).

@@ -25,7 +25,7 @@ const seOfrece = (o: TipoEventoCapilla) => o.estado === 'ACTIVO' && o.tipo_estad
 
 interface Props {
   capillas: Capilla[];
-  /** Catálogo general, para habilitar otros tipos; vacío para el rector, que no lo ve */
+  /** Catálogo general, para habilitar otros tipos; vacío para párroco y rector, que no lo ven */
   tipos: TipoEvento[];
   avisar: Aviso;
 }
