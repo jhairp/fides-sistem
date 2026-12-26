@@ -62,7 +62,7 @@ const seccionCls = 'font-titulo text-2xl font-extrabold text-texto dark:text-sla
 const selectCls = 'min-h-10 max-w-full px-3 rounded-lg bg-white dark:bg-slate-800 border border-borde-campo dark:border-slate-600 text-base font-semibold text-texto dark:text-slate-100 cursor-pointer';
 const vacioCls = 'py-8 text-center text-base text-gris dark:text-slate-400';
 
-const VERBO: Record<AuditLog['accion'], string> = {
+const VERBO: Partial<Record<AuditLog['accion'], string>> = {
   CREACION: 'creó',
   MODIFICACION: 'modificó',
   RECTIFICACION: 'rectificó',
@@ -140,7 +140,7 @@ export const DashboardFeature: React.FC = () => {
       .then((e) => vivo && setEventos(e.filter((x) => x.estado === 'PROGRAMADO' && new Date(x.fecha_hora_fin) >= hoy).slice(0, 5)))
       .catch(() => vivo && setEventos([]));
     if (esGobierno) {
-      apiClient.get('/sacramentos/auditorias/', { params: { page_size: 6, capilla: capilla || undefined } })
+      apiClient.get('/sacramentos/auditorias/', { params: { page_size: 6, modulo: 'PARTIDAS', capilla: capilla || undefined } })
         .then((r) => vivo && setMovimientos(r.data.results || []))
         .catch(() => vivo && setMovimientos([]));
     }
@@ -374,7 +374,7 @@ export const DashboardFeature: React.FC = () => {
                 <span className="min-w-0 text-base">
                   <strong className="font-semibold">{m.usuario_username}</strong>{' '}
                   <span className={m.accion === 'ANULACION' ? 'text-anulada dark:text-rose-300' : ''}>{VERBO[m.accion] ?? oracion(m.accion).toLowerCase()}</span>{' '}
-                  una partida de {SACRAMENTO[m.tipo_sacramento] ?? (m.tipo_sacramento || '').toLowerCase()}
+                  una partida de {SACRAMENTO[m.tipo_sacramento ?? ''] ?? (m.tipo_sacramento || '').toLowerCase()}
                   <span className="text-gris dark:text-slate-400"> ({lugar(m.ubicacion)})</span>
                 </span>
                 <time dateTime={m.created_at} className="shrink-0 text-sm text-gris dark:text-slate-400">

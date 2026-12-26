@@ -19,6 +19,7 @@ from .adapters.secondary.models import (
     PrecioCertificadoModel,
     NotaMarginalModel,
     AuditoriaPartidaModel,
+    AuditoriaCambioModel,
 )
 
 __all__ = [
@@ -38,4 +39,5 @@ __all__ = [
     'PrecioCertificadoModel',
     'NotaMarginalModel',
     'AuditoriaPartidaModel',
+    'AuditoriaCambioModel',
 ]

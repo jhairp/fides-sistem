@@ -742,8 +742,12 @@ export interface EventoPayload {
 export interface AuditLog {
   id: string;
   usuario_username: string;
-  accion: 'CREACION' | 'MODIFICACION' | 'RECTIFICACION' | 'ANULACION' | 'IMPRESION';
-  tipo_sacramento: string;
+  accion: 'CREACION' | 'MODIFICACION' | 'ACTIVACION' | 'DESACTIVACION' | 'RECTIFICACION' | 'ANULACION' | 'ELIMINACION' | 'IMPRESION';
+  modulo: string;
+  /** Qué se cambió: «PARTIDA DE BAUTISMO», «CAPILLA», «USUARIO»... */
+  elemento: string;
+  /** Solo en las partidas */
+  tipo_sacramento: string | null;
   ubicacion: string;
   motivo_justificacion?: string | null;
   datos_anteriores?: Record<string, unknown> | null;

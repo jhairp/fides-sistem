@@ -82,6 +82,7 @@ Está estrictamente prohibido ejecutar SQL `DELETE` o permitir peticiones HTTP `
 | **`SacerdoteParroquiaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (deja de ofrecerse; las partidas y eventos lo conservan) |
 | **`NotaMarginalModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`AuditoriaPartidaModel`** | *(Sin campo)* | - | Registro histórico inmutable | - | Retorna `HTTP 405 Method Not Allowed` |
+| **`AuditoriaCambioModel`** | *(Sin campo)* | - | Registro histórico inmutable | - | Solo lectura: sin `DELETE` |
 | **`RolModel`** | *(Sin campo)* | - | No aplica | - | Retorna `HTTP 405 Method Not Allowed` |
 | **`TipoEventoModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (deja de ofrecerse; los eventos se conservan) |
 | **`TipoEventoCapillaModel`** | `estado` | `CharField(20)` | `'ACTIVO'`, `'INACTIVO'` | **Masculino** | Baja lógica: `estado = 'INACTIVO'` (la capilla deja de ofrecer el tipo) |

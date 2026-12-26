@@ -9,10 +9,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from apps.common.auditoria import MODULO_DE_TABLA, MODULO_PARTIDAS
 from apps.common.pagination import SacramentoPagination
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from apps.authentication.models import User
 from apps.authentication.permissions import (
     CanManageSacramentosPermission, RolRequeridoPermission, ROLES_GOBIERNO, capillas_en_jurisdiccion,
     exigir_roles_de_baja, puede_enlazar_propios,
@@ -42,7 +44,7 @@ from apps.sacramentos.models import (
     ImpresionCertificadoModel,
     PrecioCertificadoModel,
     NotaMarginalModel,
-    AuditoriaPartidaModel
+    AuditoriaCambioModel, AuditoriaPartidaModel
 )
 from apps.sacramentos.adapters.secondary.fotos import MAX_FOTOS, FotoInvalida, ids_fotos, precargar_fotos, preparar_foto
 from apps.sacramentos.domain.plantillas_base import elementos_base
@@ -58,7 +60,7 @@ from .serializers import (
     PartidaBautismoSerializer,
     PartidaMatrimonioSerializer,
     NotaMarginalSerializer,
-    AuditoriaPartidaSerializer,
+    AuditoriaCambioSerializer, AuditoriaPartidaSerializer,
     BusquedaSacramentoListSerializer,
     BusquedaSacramentoDetalleSerializer,
     BusquedaSacramentoSerializer,
@@ -848,24 +850,63 @@ class PrecioCertificadoViewSet(viewsets.ModelViewSet):
 
 class AuditoriaPartidaViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    Pista de auditoría (solo lectura): SUPERADMIN, ADMINISTRADOR, PARROCO y RECTOR, en su jurisdicción.
-    ?accion=, ?capilla=, ?search= (usuario, folio o partida).
+    Pista de auditoría de todo el sistema (solo lectura): SUPERADMIN, ADMINISTRADOR, PARROCO y RECTOR, en su
+    jurisdicción. Une las partidas (auditoria_partidas) y lo demás (auditoria_cambios) en una lista por fecha.
+    ?modulo=, ?accion=, ?capilla=, ?search= (usuario, registro, folio, partida o motivo).
     """
-    serializer_class = AuditoriaPartidaSerializer
     permission_classes = [IsAuthenticated, RolRequeridoPermission]
     roles_lectura = ROLES_GOBIERNO
-    filter_backends = [filters.SearchFilter]
-    search_fields = ['usuario__username', 'partida__numero_folio', 'partida__numero_partida', 'motivo_justificacion']
 
-    def get_queryset(self):
-        qs = AuditoriaPartidaModel.objects.select_related('usuario', 'partida__libro__capilla').order_by('-created_at', 'id')
-        ids = capillas_en_jurisdiccion(self.request.user)
-        if ids is not None:
-            qs = qs.filter(partida__libro__capilla_id__in=ids)
-        if self.request.query_params.get('capilla'):
-            qs = qs.filter(partida__libro__capilla_id=self.request.query_params['capilla'])
-        accion = self.request.query_params.get('accion')
-        return qs.filter(accion=accion.upper()) if accion else qs
+    def _partidas(self, ids):
+        qs = AuditoriaPartidaModel.objects.select_related('usuario', 'partida__libro__capilla')
+        return qs if ids is None else qs.filter(partida__libro__capilla_id__in=ids)
+
+    def _cambios(self, ids):
+        qs = AuditoriaCambioModel.objects.select_related('usuario', 'capilla')
+        if ids is None:
+            return qs
+        # Lo que no pertenece a una capilla (personas, cuentas...) lo ve el gobierno de quien hizo el cambio
+        ajenas = CapillaModel.objects.exclude(id__in=ids)
+        autores = User.objects.filter(capillas__in=ids).exclude(capillas__in=ajenas)
+        return qs.filter(Q(capilla_id__in=ids) | Q(capilla__isnull=True)
+                         & (Q(usuario=self.request.user) | Q(usuario__in=autores)))
+
+    def list(self, request, *args, **kwargs):
+        ids, p = capillas_en_jurisdiccion(request.user), request.query_params
+        partidas, cambios = self._partidas(ids), self._cambios(ids)
+        if p.get('modulo'):
+            modulo = p['modulo'].upper()
+            cambios = cambios.filter(tabla__in=[t for t, m in MODULO_DE_TABLA.items() if m == modulo])
+            if modulo != MODULO_PARTIDAS:
+                partidas = partidas.none()
+        if p.get('accion'):
+            partidas, cambios = partidas.filter(accion=p['accion'].upper()), cambios.filter(accion=p['accion'].upper())
+        if p.get('capilla'):
+            partidas = partidas.filter(partida__libro__capilla_id=p['capilla'])
+            cambios = cambios.filter(capilla_id=p['capilla'])
+        for palabra in p.get('search', '').split():
+            partidas = partidas.filter(
+                Q(usuario__username__icontains=palabra) | Q(partida__numero_folio__icontains=palabra)
+                | Q(partida__numero_partida__icontains=palabra) | Q(motivo_justificacion__icontains=palabra))
+            cambios = cambios.filter(
+                Q(usuario__username__icontains=palabra) | Q(registro__icontains=palabra)
+                | Q(capilla__nombre__icontains=palabra) | Q(datos_nuevos__motivo_anulacion__icontains=palabra))
+        # Se pagina sobre las claves de las dos tablas y solo se cargan las filas de la página
+        claves = [q.order_by().annotate(fuente=Value(f)).values('created_at', 'id', 'fuente')
+                  for q, f in ((partidas, 'P'), (cambios, 'C'))]
+        pagina = self.paginate_queryset(claves[0].union(claves[1], all=True).order_by('-created_at', 'id'))
+        filas = {}
+        for fuente, qs, serializador in (('P', partidas, AuditoriaPartidaSerializer), ('C', cambios, AuditoriaCambioSerializer)):
+            de_la_pagina = qs.filter(pk__in=[c['id'] for c in pagina if c['fuente'] == fuente])
+            filas.update({fila['id']: fila for fila in serializador(de_la_pagina, many=True).data})
+        return self.get_paginated_response([filas[str(c['id'])] for c in pagina])
+
+    def retrieve(self, request, pk=None):
+        ids = capillas_en_jurisdiccion(request.user)
+        partida = self._partidas(ids).filter(pk=pk).first()
+        if partida:
+            return Response(AuditoriaPartidaSerializer(partida).data)
+        return Response(AuditoriaCambioSerializer(get_object_or_404(self._cambios(ids), pk=pk)).data)
 
 
 

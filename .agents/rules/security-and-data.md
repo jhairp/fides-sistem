@@ -55,6 +55,10 @@ Los registros eclesiásticos de bautismos, matrimonios, filiación y notas margi
   - `datos_anteriores` y `datos_nuevos` en formato JSON.
   - IP de origen y justificación canónica.
 
-> [!NOTE]
-> **Estado Actual del Módulo:**
-> La tabla `auditoria_partidas` está modelada en base de datos pero su poblamiento automático mediante señales o casos de uso está pendiente de implementación en la siguiente fase de desarrollo. Mientras tanto, queda prohibido eliminar o truncar dicha tabla.
+### Resto del sistema (`auditoria_cambios`, decisión 2026-12-26)
+
+- Todo lo que se crea, edita, da de baja o borra en una petición queda en `auditoria_cambios` (`AuditoriaCambioModel`) con usuario, IP y valores de antes y después. Lo hace `backend/apps/common/auditoria.py` sin que cada vista lo pida; los comandos, migraciones e importaciones no se registran.
+- **Modelo nuevo:** debe tener `AuditoriaManager` (lo hereda de `BaseModel`), un `__str__` legible y su tabla en `MODULO_DE_TABLA` (o en `SIN_AUDITAR`, con motivo); si no, falla `test_auditoria_sistema`. Prohibido escribir con SQL directo: no se auditaría.
+- Las contraseñas nunca se guardan: solo consta que cambiaron. Tampoco el contenido de las fotos.
+- `/api/sacramentos/auditorias/` une las dos tablas (solo lectura, `SUPERADMIN` a `RECTOR`). Lo que no pertenece a una capilla (personas, cuentas, roles) lo ven la administración, quien lo hizo y el `PARROCO` o `RECTOR` que tiene todas las capillas del autor.
+- Queda prohibido eliminar o truncar ambas tablas.

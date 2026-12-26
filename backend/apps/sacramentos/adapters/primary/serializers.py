@@ -1,5 +1,7 @@
+from django.apps import apps
 from rest_framework import serializers
 from apps.authentication.permissions import capillas_en_jurisdiccion
+from apps.common.auditoria import MODULO_DE_TABLA, MODULO_PARTIDAS
 from apps.sacramentos.models import (
     ParroquiaModel,
     CapillaModel,
@@ -14,7 +16,7 @@ from apps.sacramentos.models import (
     ImpresionCertificadoModel,
     PrecioCertificadoModel,
     NotaMarginalModel,
-    AuditoriaPartidaModel
+    AuditoriaCambioModel, AuditoriaPartidaModel
 )
 from apps.sacramentos.domain.plantillas_base import ALINEACIONES, CAMPOS_CERTIFICADO, FUENTES
 from apps.sacramentos.domain.tipos_sacramento import MOTIVOS_EDICION
@@ -595,8 +597,45 @@ class AuditoriaPartidaSerializer(serializers.ModelSerializer):
         p = obj.partida
         return f'{p.libro.capilla.nombre} · LIBRO {p.libro.numero_libro} · FOLIO {p.numero_folio} · PARTIDA {p.numero_partida}'
 
+    modulo = serializers.ReadOnlyField(default=MODULO_PARTIDAS)
+    elemento = serializers.SerializerMethodField()
+
+    def get_elemento(self, obj):
+        return f'PARTIDA DE {obj.partida.libro.get_tipo_sacramento_display()}'.upper()
+
     class Meta:
         model = AuditoriaPartidaModel
+        fields = '__all__'
+
+
+class AuditoriaCambioSerializer(serializers.ModelSerializer):
+    """Mismas claves que AuditoriaPartidaSerializer: la vista muestra las dos en una sola lista."""
+    usuario_username = serializers.SerializerMethodField()
+    modulo = serializers.SerializerMethodField()
+    elemento = serializers.SerializerMethodField()
+    ubicacion = serializers.SerializerMethodField()
+    motivo_justificacion = serializers.SerializerMethodField()
+    tipo_sacramento = serializers.ReadOnlyField(default=None)
+
+    def get_usuario_username(self, obj):
+        return obj.usuario.username if obj.usuario else 'REGISTRO PÚBLICO'
+
+    def get_modulo(self, obj):
+        return MODULO_DE_TABLA.get(obj.tabla, obj.tabla.upper())
+
+    def get_elemento(self, obj):
+        return next((m._meta.verbose_name.upper() for m in apps.get_models() if m._meta.db_table == obj.tabla), obj.tabla.upper())
+
+    def get_ubicacion(self, obj):
+        if obj.capilla and obj.capilla.nombre not in obj.registro:
+            return f'{obj.capilla.nombre} · {obj.registro}'
+        return obj.registro
+
+    def get_motivo_justificacion(self, obj):
+        return (obj.datos_nuevos or {}).get('motivo_anulacion')
+
+    class Meta:
+        model = AuditoriaCambioModel
         fields = '__all__'
 
 

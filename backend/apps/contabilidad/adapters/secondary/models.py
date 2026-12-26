@@ -69,6 +69,9 @@ class MovimientoContableModel(BaseModel):
         ]
         indexes = [models.Index(fields=['capilla', 'fecha'], name='idx_movimientos_capilla_fecha')]
 
+    def __str__(self):
+        return f'{self.tipo} · {self.monto} Bs · {self.detalle or self.cuenta}'
+
 
 class CierreMensualModel(BaseModel):
     """Cierre de un mes de una capilla: congela totales y saldos. Solo administración lo reabre (REABIERTO)."""
@@ -93,3 +96,6 @@ class CierreMensualModel(BaseModel):
             models.UniqueConstraint(fields=['capilla', 'anio', 'mes'], name='uq_cierre_capilla_mes'),
             models.CheckConstraint(condition=models.Q(mes__gte=1, mes__lte=12), name='ck_cierre_mes'),
         ]
+
+    def __str__(self):
+        return f'{self.mes:02d}/{self.anio}'

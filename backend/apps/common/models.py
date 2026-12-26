@@ -2,6 +2,8 @@ import uuid
 
 from django.db import models
 
+from .auditoria import AuditoriaManager
+
 
 class BaseModel(models.Model):
     """
@@ -11,6 +13,8 @@ class BaseModel(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True, help_text="Fecha y hora de creación del registro")
     updated_at = models.DateTimeField(auto_now=True, help_text="Fecha y hora de última modificación")
+
+    objects = AuditoriaManager()
 
     class Meta:
         abstract = True

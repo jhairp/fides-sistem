@@ -1,7 +1,9 @@
 import uuid
 from django.db import models
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 
+from apps.common.auditoria import AuditoriaManager
 from apps.common.models import BaseModel
 
 
@@ -14,6 +16,8 @@ class ParroquiaModel(models.Model):
     estado = models.CharField(max_length=20, default='ACTIVA', choices=[('ACTIVA', 'Activa'), ('INACTIVA', 'Inactiva')])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = AuditoriaManager()
 
     class Meta:
         db_table = 'parroquias'
@@ -60,6 +64,8 @@ class CapillaModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = AuditoriaManager()
+
     class Meta:
         db_table = 'capillas'
         verbose_name = 'Capilla'
@@ -83,6 +89,9 @@ class CapillaFotoModel(BaseModel):
         verbose_name = 'Foto de Capilla'
         verbose_name_plural = 'Fotos de Capilla'
         ordering = ['created_at']
+
+    def __str__(self):
+        return f'Foto de {self.capilla.nombre}'
 
 
 class PersonaModel(models.Model):
@@ -119,6 +128,8 @@ class PersonaModel(models.Model):
     legacy_ref = models.CharField(max_length=80, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = AuditoriaManager()
 
     class Meta:
         db_table = 'personas'
@@ -172,6 +183,8 @@ class LibroSacramentalModel(models.Model):
     fecha_cierre = models.DateField(blank=True, null=True)
     estado = models.CharField(max_length=20, default='ABIERTO', choices=[('ABIERTO', 'Abierto'), ('CERRADO', 'Cerrado'), ('ARCHIVADO', 'Archivado')])
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = AuditoriaManager()
 
     class Meta:
         db_table = 'libros_sacramentales'
@@ -313,6 +326,8 @@ class PlantillaCertificadoModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    objects = AuditoriaManager()
+
     class Meta:
         db_table = 'plantillas_certificado'
         verbose_name = 'Plantilla de Certificado'
@@ -336,6 +351,8 @@ class PrecioCertificadoModel(models.Model):
     estado = models.CharField(max_length=20, default='ACTIVO', choices=[('ACTIVO', 'Activo'), ('INACTIVO', 'Inactivo')])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = AuditoriaManager()
 
     class Meta:
         db_table = 'precios_certificado'
@@ -412,3 +429,30 @@ class AuditoriaPartidaModel(models.Model):
         db_table = 'auditoria_partidas'
         verbose_name = 'Auditoría de Partida'
         verbose_name_plural = 'Auditorías de Partidas'
+
+
+class AuditoriaCambioModel(models.Model):
+    """
+    Cambios de todo lo que no es una partida (las partidas van a `auditoria_partidas`): quién creó, editó o dio de
+    baja qué registro, con los valores de antes y después. Las filas las escribe apps/common/auditoria.py.
+    """
+    ACCIONES = [('CREACION', 'Creación'), ('MODIFICACION', 'Modificación'), ('ACTIVACION', 'Activación'),
+                ('DESACTIVACION', 'Desactivación'), ('ANULACION', 'Anulación'), ('ELIMINACION', 'Eliminación')]
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tabla = models.CharField(max_length=60, help_text='db_table del registro cambiado')
+    registro_id = models.CharField(max_length=40)
+    registro = models.CharField(max_length=250, help_text='Nombre del registro al momento del cambio')
+    capilla = models.ForeignKey(CapillaModel, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                help_text='Vacía = el registro no pertenece a una capilla')
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+                                help_text='Vacío = registro público de un feligrés')
+    accion = models.CharField(max_length=20, choices=ACCIONES)
+    datos_anteriores = models.JSONField(blank=True, null=True, encoder=DjangoJSONEncoder)
+    datos_nuevos = models.JSONField(blank=True, null=True, encoder=DjangoJSONEncoder)
+    ip_origen = models.GenericIPAddressField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'auditoria_cambios'
+        verbose_name = 'Auditoría de Cambio'
+        verbose_name_plural = 'Auditoría de Cambios'

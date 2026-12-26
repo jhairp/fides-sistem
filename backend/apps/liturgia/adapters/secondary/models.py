@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.common.models import BaseModel
 from apps.liturgia.domain.evento import CATEGORIAS_TIPO, ESTADOS, ESTADOS_TIPO
@@ -8,6 +9,10 @@ from apps.liturgia.domain.horarios import CLASES_HORARIO, ESTADOS_BLOQUEO, MOTIV
 from apps.liturgia.domain.reservas import ESTADOS_PAGO, ESTADOS_RESERVA, METODOS_PAGO, ORIGENES
 
 _ESTADOS_TIPO = [(e, e.title()) for e in ESTADOS_TIPO]
+
+
+def _fecha_hora(momento):
+    return f'{timezone.localtime(momento):%d/%m/%Y %H:%M}'
 
 
 class TipoEventoModel(BaseModel):
@@ -49,6 +54,9 @@ class TipoEventoCapillaModel(BaseModel):
         ordering = ['tipo_evento__nombre']
         constraints = [models.UniqueConstraint(fields=['capilla', 'tipo_evento'], name='uq_tipo_evento_capilla')]
 
+    def __str__(self):
+        return self.tipo_evento.nombre
+
     @property
     def duracion_efectiva(self):
         return self.duracion_minutos or self.tipo_evento.duracion_minutos
@@ -83,6 +91,9 @@ class EventoLiturgicoModel(BaseModel):
             models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_evento_legacy'),
         ]
 
+    def __str__(self):
+        return f'{self.titulo} · {_fecha_hora(self.fecha_hora_inicio)}'
+
 
 _DIAS = [(0, 'Lunes'), (1, 'Martes'), (2, 'Miércoles'), (3, 'Jueves'), (4, 'Viernes'), (5, 'Sábado'), (6, 'Domingo')]
 
@@ -104,6 +115,9 @@ class HorarioAtencionModel(BaseModel):
         constraints = [models.CheckConstraint(condition=models.Q(hora_fin__gt=models.F('hora_inicio')),
                                               name='ck_horario_atencion_fin_mayor')]
 
+    def __str__(self):
+        return f'{self.get_dia_semana_display()} {self.hora_inicio:%H:%M} a {self.hora_fin:%H:%M} · {self.clase}'
+
 
 class HorarioMisaModel(BaseModel):
     """Misa fija de la grilla semanal de una capilla. Sin borrado físico: INACTIVO."""
@@ -122,6 +136,9 @@ class HorarioMisaModel(BaseModel):
         verbose_name = 'Horario de Misa'
         verbose_name_plural = 'Horarios de Misa'
         ordering = ['capilla', 'dia_semana', 'hora']
+
+    def __str__(self):
+        return f'{self.get_dia_semana_display()} {self.hora:%H:%M} · {self.tipo_evento_capilla}'
 
 
 class BloqueoCalendarioModel(BaseModel):
@@ -144,6 +161,9 @@ class BloqueoCalendarioModel(BaseModel):
         constraints = [models.CheckConstraint(condition=models.Q(fin__gt=models.F('inicio')), name='ck_bloqueo_fin_mayor')]
         indexes = [models.Index(fields=['inicio', 'fin'], name='idx_bloqueos_rango')]
 
+    def __str__(self):
+        return f'{self.descripcion or self.motivo} · {_fecha_hora(self.inicio)}'
+
 
 class IntercambioEventoModel(BaseModel):
     """Pedido de un sacerdote a otro para que celebre un evento suyo; el otro confirma. Sin borrado físico: RETIRADO."""
@@ -161,6 +181,9 @@ class IntercambioEventoModel(BaseModel):
         ordering = ['created_at']
         constraints = [models.UniqueConstraint(fields=['evento'], condition=models.Q(estado='PENDIENTE'),
                                                name='uq_intercambio_pendiente')]
+
+    def __str__(self):
+        return f'{self.evento} · de {self.solicitante} a {self.destino}'
 
 
 class EventoVistoModel(BaseModel):
@@ -212,6 +235,9 @@ class ReservaEventoModel(BaseModel):
             models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_reserva_legacy'),
         ]
 
+    def __str__(self):
+        return f'{self.solicitante_nombre} · {self.evento}'
+
 
 class PagoReservaModel(BaseModel):
     """Pago (total o anticipo) de una reserva, en QR o efectivo. Sin borrado físico: ANULADO con motivo."""
@@ -238,3 +264,6 @@ class PagoReservaModel(BaseModel):
             models.CheckConstraint(condition=models.Q(monto__gt=0), name='ck_pago_monto_positivo'),
             models.UniqueConstraint(fields=['legacy_source', 'legacy_ref'], condition=~models.Q(legacy_source=''), name='uq_pago_legacy'),
         ]
+
+    def __str__(self):
+        return f'{self.monto} Bs · {self.reserva}'
